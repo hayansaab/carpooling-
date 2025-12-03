@@ -1,0 +1,187 @@
+const API_BASE = '/api';
+
+interface RequestOptions extends RequestInit {
+  params?: Record<string, string | undefined>;
+}
+
+class ApiClient {
+  private token: string | null = null;
+
+  setToken(token: string | null) {
+    this.token = token;
+    if (token) {
+      localStorage.setItem('token', token);
+    } else {
+      localStorage.removeItem('token');
+    }
+  }
+
+  getToken(): string | null {
+    if (!this.token) {
+      this.token = localStorage.getItem('token');
+    }
+    return this.token;
+  }
+
+  private async request<T>(
+    endpoint: string,
+    options: RequestOptions = {}
+  ): Promise<T> {
+    const { params, ...fetchOptions } = options;
+    
+    let url = `${API_BASE}${endpoint}`;
+    
+    if (params) {
+      const searchParams = new URLSearchParams();
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined) {
+          searchParams.append(key, value);
+        }
+      });
+      const queryString = searchParams.toString();
+      if (queryString) {
+        url += `?${queryString}`;
+      }
+    }
+
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      ...fetchOptions.headers,
+    };
+
+    const token = this.getToken();
+    if (token) {
+      (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(url, {
+      ...fetchOptions,
+      headers,
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: 'Request failed' }));
+      throw new Error(error.error || error.message || 'Request failed');
+    }
+
+    return response.json();
+  }
+
+  // Auth
+  async register(data: { email: string; password: string; name: string }) {
+    return this.request<{ token: string; user: any }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async login(data: { email: string; password: string }) {
+    return this.request<{ token: string; user: any }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getMe() {
+    return this.request<{ user: any }>('/auth/me');
+  }
+
+  // Rides
+  async getRides(filters?: {
+    origin?: string;
+    destination?: string;
+    dateFrom?: string;
+    dateTo?: string;
+  }) {
+    return this.request<{ rides: any[] }>('/rides', {
+      params: filters as Record<string, string | undefined>,
+    });
+  }
+
+  async getRide(id: string) {
+    return this.request<{ ride: any }>(`/rides/${id}`);
+  }
+
+  async createRide(data: any) {
+    return this.request<{ ride: any }>('/rides', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async claimSeat(rideId: string, seatsRequested: number = 1) {
+    return this.request<{ participant: any }>(`/rides/${rideId}/claim`, {
+      method: 'POST',
+      body: JSON.stringify({ seatsRequested }),
+    });
+  }
+
+  async updateClaim(rideId: string, claimId: string, status: 'CONFIRMED' | 'REJECTED') {
+    return this.request(`/rides/${rideId}/claims/${claimId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  async cancelRide(id: string) {
+    return this.request(`/rides/${id}`, { method: 'DELETE' });
+  }
+
+  // Ride Requests
+  async getRideRequests(filters?: { destination?: string; dateFrom?: string; dateTo?: string }) {
+    return this.request<{ requests: any[] }>('/ride-requests', {
+      params: filters as Record<string, string | undefined>,
+    });
+  }
+
+  async createRideRequest(data: any) {
+    return this.request<{ request: any }>('/ride-requests', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async offerRide(requestId: string, rideId: string) {
+    return this.request(`/ride-requests/${requestId}/offer`, {
+      method: 'POST',
+      body: JSON.stringify({ rideId }),
+    });
+  }
+
+  // Users
+  async getMyRides() {
+    return this.request<{ driving: any[]; riding: any[]; requests: any[] }>('/users/me/rides');
+  }
+
+  async updateProfile(data: any) {
+    return this.request<{ user: any }>('/users/me', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getUser(id: string) {
+    return this.request<{ user: any }>(`/users/${id}`);
+  }
+
+  // Reports
+  async submitReport(data: { reportedUserId?: string; reportedRideId?: string; reason: string; description?: string }) {
+    return this.request('/reports', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  // Admin
+  async getAdminStats() {
+    return this.request<any>('/admin/stats');
+  }
+
+  async getReports(status?: string) {
+    return this.request<{ reports: any[] }>('/admin/reports', {
+      params: { status },
+    });
+  }
+}
+
+export const api = new ApiClient();

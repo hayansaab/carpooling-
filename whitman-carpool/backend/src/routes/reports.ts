@@ -1,0 +1,75 @@
+import { Router, Response } from 'express';
+import { z } from 'zod';
+import { PrismaClient } from '@prisma/client';
+import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
+
+const router = Router();
+
+// All routes require authentication
+router.use(authMiddleware);
+
+// Validation schema
+const createReportSchema = z.object({
+  reportedUserId: z.string().uuid().optional(),
+  reportedRideId: z.string().uuid().optional(),
+  reason: z.string().min(5).max(100),
+  description: z.string().max(1000).optional(),
+}).refine(
+  (data) => data.reportedUserId || data.reportedRideId,
+  { message: 'Must report either a user or a ride' }
+);
+
+// POST /reports - Submit a report
+router.post('/', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const prisma: PrismaClient = req.app.locals.prisma;
+    
+    const validation = createReportSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({ 
+        error: 'Validation failed', 
+        details: validation.error.errors 
+      });
+    }
+
+    const { reportedUserId, reportedRideId, reason, description } = validation.data;
+
+    // Verify reported entities exist
+    if (reportedUserId) {
+      const user = await prisma.user.findUnique({ where: { id: reportedUserId } });
+      if (!user) {
+        return res.status(404).json({ error: 'Reported user not found' });
+      }
+      if (reportedUserId === req.user!.id) {
+        return res.status(400).json({ error: 'Cannot report yourself' });
+      }
+    }
+
+    if (reportedRideId) {
+      const ride = await prisma.ride.findUnique({ where: { id: reportedRideId } });
+      if (!ride) {
+        return res.status(404).json({ error: 'Reported ride not found' });
+      }
+    }
+
+    const report = await prisma.report.create({
+      data: {
+        reporterId: req.user!.id,
+        reportedUserId,
+        reportedRideId,
+        reason,
+        description,
+      },
+    });
+
+    res.status(201).json({ 
+      message: 'Report submitted successfully. Our team will review it.',
+      reportId: report.id,
+    });
+  } catch (error) {
+    console.error('Create report error:', error);
+    res.status(500).json({ error: 'Failed to submit report' });
+  }
+});
+
+export default router;

@@ -1,0 +1,235 @@
+# Whitman Carpool 🚗
+
+A secure, mobile-first carpooling platform for Whitman College students. Share rides, save money, reduce emissions, and build community.
+
+![Whitman Carpool](https://img.shields.io/badge/Whitman-Carpool-002855?style=for-the-badge)
+
+## Features
+
+- **🔐 Secure Authentication** - Whitman-only access with @whitman.edu email verification
+- **🚗 Ride Offers** - Post rides with seats, dates, and contribution suggestions
+- **🙋 Ride Requests** - Request rides when no suitable offers exist
+- **📊 Admin Dashboard** - Track platform metrics and sustainability impact
+- **🌱 Sustainability Metrics** - CO₂ saved, miles reduced, equivalent trees planted
+- **📱 Mobile-First Design** - Responsive UI that works on all devices
+- **🛡️ Safety Features** - User verification, ride reporting, contact privacy
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|------------|
+| Frontend | React 18 + TypeScript + Tailwind CSS |
+| Backend | Node.js + Express + TypeScript |
+| Database | PostgreSQL + Prisma ORM |
+| Auth | JWT + bcrypt (SSO-ready abstraction) |
+
+## Quick Start
+
+### Prerequisites
+
+- Node.js 18+
+- PostgreSQL 14+
+- npm or yarn
+
+### 1. Clone & Install
+
+```bash
+# Clone the repository
+git clone <repo-url>
+cd whitman-carpool
+
+# Install backend dependencies
+cd backend
+npm install
+
+# Install frontend dependencies
+cd ../frontend
+npm install
+```
+
+### 2. Database Setup
+
+```bash
+# Create PostgreSQL database
+createdb whitman_carpool
+
+# Or with psql
+psql -c "CREATE DATABASE whitman_carpool;"
+```
+
+### 3. Environment Configuration
+
+```bash
+# Backend
+cd backend
+cp .env.example .env
+
+# Edit .env with your database URL and secrets
+# DATABASE_URL="postgresql://username:password@localhost:5432/whitman_carpool"
+# JWT_SECRET="your-secure-secret-key"
+```
+
+### 4. Run Database Migrations
+
+```bash
+cd backend
+npx prisma migrate dev --name init
+```
+
+### 5. Seed Sample Data (Optional)
+
+```bash
+cd backend
+npm run db:seed
+```
+
+This creates test accounts:
+- **Admin**: `sustainability@whitman.edu` / `password123`
+- **User**: `johnson_alex@whitman.edu` / `password123`
+- **User**: `chen_maya@whitman.edu` / `password123`
+
+### 6. Start Development Servers
+
+```bash
+# Terminal 1: Backend
+cd backend
+npm run dev
+
+# Terminal 2: Frontend
+cd frontend
+npm run dev
+```
+
+Access the app at **http://localhost:5173**
+
+## Project Structure
+
+```
+whitman-carpool/
+├── backend/
+│   ├── src/
+│   │   ├── index.ts           # Express server entry
+│   │   ├── routes/            # API route handlers
+│   │   │   ├── auth.ts        # Authentication
+│   │   │   ├── rides.ts       # Ride CRUD & claims
+│   │   │   ├── rideRequests.ts
+│   │   │   ├── users.ts       # Profile management
+│   │   │   ├── admin.ts       # Dashboard stats
+│   │   │   └── reports.ts     # Safety reports
+│   │   └── middleware/
+│   │       └── auth.ts        # JWT verification
+│   ├── prisma/
+│   │   ├── schema.prisma      # Database schema
+│   │   └── seed.ts            # Sample data
+│   └── package.json
+│
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx            # Routes & auth guards
+│   │   ├── main.tsx           # React entry
+│   │   ├── components/
+│   │   │   └── Layout.tsx     # Navigation shell
+│   │   ├── pages/
+│   │   │   ├── LoginPage.tsx
+│   │   │   ├── RegisterPage.tsx
+│   │   │   ├── BrowseRidesPage.tsx
+│   │   │   ├── PostRidePage.tsx
+│   │   │   ├── RideDetailsPage.tsx
+│   │   │   ├── RideRequestsPage.tsx
+│   │   │   ├── MyRidesPage.tsx
+│   │   │   ├── ProfilePage.tsx
+│   │   │   └── AdminDashboard.tsx
+│   │   ├── context/
+│   │   │   └── AuthContext.tsx
+│   │   ├── utils/
+│   │   │   └── api.ts         # API client
+│   │   └── types/
+│   │       └── index.ts
+│   └── package.json
+│
+└── ARCHITECTURE.md            # Detailed system design
+```
+
+## API Endpoints
+
+### Authentication
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/auth/register` | Create account |
+| POST | `/auth/login` | Get JWT token |
+| GET | `/auth/me` | Get current user |
+
+### Rides
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/rides` | List rides (with filters) |
+| POST | `/rides` | Create ride offer |
+| GET | `/rides/:id` | Get ride details |
+| POST | `/rides/:id/claim` | Request a seat |
+| PATCH | `/rides/:id/claims/:claimId` | Accept/reject request |
+| DELETE | `/rides/:id` | Cancel ride |
+
+### Ride Requests
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/ride-requests` | List open requests |
+| POST | `/ride-requests` | Create ride request |
+| POST | `/ride-requests/:id/offer` | Offer to fulfill |
+
+### Users
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/users/me` | Get profile |
+| PATCH | `/users/me` | Update profile |
+| GET | `/users/me/rides` | My rides & requests |
+
+### Admin
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/admin/stats` | Dashboard metrics |
+| GET | `/admin/reports` | View reports |
+
+## Sustainability Metrics
+
+The platform tracks environmental impact:
+
+- **Vehicle Miles Saved**: Each confirmed seat = one less car making the trip
+- **CO₂ Avoided**: `miles_saved × 0.404 kg/mile` (EPA average)
+- **Equivalent Trees**: `co2_avoided / 21.77 kg/year/tree` (EPA estimate)
+
+## Future Enhancements
+
+1. **Whitman SSO Integration**
+   - Replace email/password with SAML/OAuth
+   - The `AuthProvider` interface is ready for swap
+
+2. **Notifications**
+   - Email/SMS for ride confirmations
+   - Push notifications for mobile
+
+3. **Rating System**
+   - Post-ride feedback (1-5 stars)
+   - Trust scores displayed on profiles
+
+4. **Enhanced Sustainability**
+   - Integration with campus carbon tracking
+   - Gamification (badges, leaderboards)
+
+5. **Campus Integration**
+   - Embed in Whitman portal
+   - Sync with academic calendar for break periods
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make changes and test locally
+4. Submit a pull request
+
+## License
+
+Built for Whitman College Sustainability Office.
+
+---
+
+Made with 💙💛 for the Whitman community

@@ -1,0 +1,145 @@
+// Prisma Schema for Whitman Carpool Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  phone        String?
+  classYear    Int?
+  major        String?
+  pronouns     String?
+  isVerified   Boolean  @default(true) // Auto-verified for @whitman.edu
+  isAdmin      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  ridesAsDriver      Ride[]             @relation("DriverRides")
+  rideParticipations RideParticipant[]
+  rideRequests       RideRequest[]
+  reportsFiled       Report[]           @relation("ReporterReports")
+  reportsAgainst     Report[]           @relation("ReportedUserReports")
+
+  @@index([email])
+}
+
+model Ride {
+  id                 String   @id @default(uuid())
+  driverId           String
+  origin             String
+  destination        String
+  departureDate      DateTime
+  departureTime      String   // e.g., "14:30"
+  totalSeats         Int
+  availableSeats     Int
+  contributionAmount Float?   // Suggested cost share in dollars
+  notes              String?
+  estimatedMiles     Float?   // For sustainability calculations
+  status             RideStatus @default(ACTIVE)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  // Relations
+  driver       User              @relation("DriverRides", fields: [driverId], references: [id])
+  participants RideParticipant[]
+  requests     RideRequest[]     @relation("FulfilledRequests")
+  reports      Report[]
+
+  @@index([departureDate])
+  @@index([destination])
+  @@index([origin])
+  @@index([status])
+}
+
+enum RideStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+model RideParticipant {
+  id             String            @id @default(uuid())
+  rideId         String
+  passengerId    String
+  seatsRequested Int               @default(1)
+  status         ParticipantStatus @default(PENDING)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  // Relations
+  ride      Ride @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  passenger User @relation(fields: [passengerId], references: [id])
+
+  @@unique([rideId, passengerId])
+  @@index([status])
+}
+
+enum ParticipantStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  CANCELLED
+}
+
+model RideRequest {
+  id               String        @id @default(uuid())
+  requesterId      String
+  origin           String
+  destination      String
+  preferredDate    DateTime
+  flexibleDates    String?       // JSON or comma-separated dates
+  notes            String?
+  status           RequestStatus @default(OPEN)
+  fulfilledByRideId String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  // Relations
+  requester     User  @relation(fields: [requesterId], references: [id])
+  fulfilledByRide Ride? @relation("FulfilledRequests", fields: [fulfilledByRideId], references: [id])
+
+  @@index([preferredDate])
+  @@index([status])
+}
+
+enum RequestStatus {
+  OPEN
+  FULFILLED
+  CANCELLED
+}
+
+model Report {
+  id             String       @id @default(uuid())
+  reporterId     String
+  reportedUserId String?
+  reportedRideId String?
+  reason         String
+  description    String?
+  status         ReportStatus @default(PENDING)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  // Relations
+  reporter     User  @relation("ReporterReports", fields: [reporterId], references: [id])
+  reportedUser User? @relation("ReportedUserReports", fields: [reportedUserId], references: [id])
+  reportedRide Ride? @relation(fields: [reportedRideId], references: [id])
+
+  @@index([status])
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
