@@ -1,7 +1,8 @@
 // Prisma Schema for Whitman Carpool Platform
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
 datasource db {
@@ -18,7 +19,9 @@ model User {
   classYear    Int?
   major        String?
   pronouns     String?
-  isVerified   Boolean  @default(true) // Auto-verified for @whitman.edu
+  isVerified   Boolean  @default(false) // Requires email verification
+  verificationCode String?
+  verificationCodeExpiresAt DateTime?
   isAdmin      Boolean  @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -50,10 +53,10 @@ model Ride {
   updatedAt          DateTime @updatedAt
 
   // Relations
-  driver       User              @relation("DriverRides", fields: [driverId], references: [id])
-  participants RideParticipant[]
-  requests     RideRequest[]     @relation("FulfilledRequests")
-  reports      Report[]
+  driver             User              @relation("DriverRides", fields: [driverId], references: [id])
+  participants       RideParticipant[]
+  requests           RideRequest[]     @relation("FulfilledRequests")
+  reports            Report[]
 
   @@index([departureDate])
   @@index([destination])
@@ -143,3 +146,4 @@ enum ReportStatus {
   RESOLVED
   DISMISSED
 }
+

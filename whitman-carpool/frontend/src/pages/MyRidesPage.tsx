@@ -76,6 +76,18 @@ export default function MyRidesPage() {
     { id: 'requests' as const, label: 'My Requests', icon: Hand, count: data?.requests.length || 0 },
   ];
 
+  const handleCancelRequest = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this request?')) return;
+    try {
+      await api.cancelRideRequest(id);
+      // Reload data
+      const result = await api.getMyRides();
+      setData(result);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to delete request');
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="animate-pulse">
@@ -291,15 +303,25 @@ export default function MyRidesPage() {
                 {request.notes && (
                   <p className="text-sm text-gray-500">{request.notes}</p>
                 )}
-                {request.fulfilledByRide && (
-                  <Link
-                    to={`/rides/${request.fulfilledByRide.id}`}
-                    className="mt-2 text-sm text-whitman-blue hover:underline flex items-center gap-1"
-                  >
-                    View matched ride
-                    <ChevronRight size={14} />
-                  </Link>
-                )}
+                <div className="flex justify-between items-center mt-2">
+                  {request.fulfilledByRide ? (
+                    <Link
+                      to={`/rides/${request.fulfilledByRide.id}`}
+                      className="text-sm text-whitman-blue hover:underline flex items-center gap-1"
+                    >
+                      View matched ride
+                      <ChevronRight size={14} />
+                    </Link>
+                  ) : <div />}
+                  {request.status !== 'CANCELLED' && (
+                    <button
+                      onClick={() => handleCancelRequest(request.id)}
+                      className="text-sm text-red-600 hover:text-red-700 font-medium"
+                    >
+                      Delete Request
+                    </button>
+                  )}
+                </div>
               </div>
             ))
           )}

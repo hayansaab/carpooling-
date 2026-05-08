@@ -1,4 +1,4 @@
-const API_BASE = '/api';
+const API_BASE = import.meta.env.VITE_API_URL || '';
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | undefined>;
@@ -28,9 +28,9 @@ class ApiClient {
     options: RequestOptions = {}
   ): Promise<T> {
     const { params, ...fetchOptions } = options;
-    
+
     let url = `${API_BASE}${endpoint}`;
-    
+
     if (params) {
       const searchParams = new URLSearchParams();
       Object.entries(params).forEach(([key, value]) => {
@@ -69,14 +69,21 @@ class ApiClient {
 
   // Auth
   async register(data: { email: string; password: string; name: string }) {
-    return this.request<{ token: string; user: any }>('/auth/register', {
+    return this.request<any>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(data),
     });
   }
 
   async login(data: { email: string; password: string }) {
-    return this.request<{ token: string; user: any }>('/auth/login', {
+    return this.request<any>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async verifyEmail(data: { email: string; code: string }) {
+    return this.request<{ token: string; user: any }>('/auth/verify', {
       method: 'POST',
       body: JSON.stringify(data),
     });
@@ -127,6 +134,10 @@ class ApiClient {
     return this.request(`/rides/${id}`, { method: 'DELETE' });
   }
 
+  async cancelSeatClaim(rideId: string) {
+    return this.request(`/rides/${rideId}/claims`, { method: 'DELETE' });
+  }
+
   // Ride Requests
   async getRideRequests(filters?: { destination?: string; dateFrom?: string; dateTo?: string }) {
     return this.request<{ requests: any[] }>('/ride-requests', {
@@ -146,6 +157,10 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify({ rideId }),
     });
+  }
+
+  async cancelRideRequest(id: string) {
+    return this.request(`/ride-requests/${id}`, { method: 'DELETE' });
   }
 
   // Users

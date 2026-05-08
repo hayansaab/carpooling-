@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
+import { sendVerificationEmail } from '../services/email.js';
 
 const router = Router();
 
@@ -30,7 +31,7 @@ const generateToken = (userId: string): string => {
   return jwt.sign(
     { userId },
     process.env.JWT_SECRET!,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' } as jwt.SignOptions
   );
 };
 
@@ -38,12 +39,12 @@ const generateToken = (userId: string): string => {
 router.post('/register', async (req: Request, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
-    
+
     const validation = registerSchema.safeParse(req.body);
     if (!validation.success) {
-      return res.status(400).json({ 
-        error: 'Validation failed', 
-        details: validation.error.errors 
+      return res.status(400).json({
+        error: 'Validation failed',
+        details: validation.error.errors
       });
     }
 
@@ -70,7 +71,6 @@ router.post('/register', async (req: Request, res: Response) => {
         classYear,
         major,
         pronouns,
-        isVerified: true, // Auto-verified for @whitman.edu
       },
       select: {
         id: true,
@@ -85,12 +85,21 @@ router.post('/register', async (req: Request, res: Response) => {
       },
     });
 
-    const token = generateToken(user.id);
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        verificationCode: code,
+        verificationCodeExpiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 mins
+      }
+    });
+    // Send verification email via Mailgun
+    await sendVerificationEmail(user.email, code);
 
     res.status(201).json({
       message: 'Registration successful',
-      token,
-      user,
+      status: 'pending_verification',
+      email: user.email,
     });
   } catch (error) {
     console.error('Register error:', error);
@@ -102,12 +111,12 @@ router.post('/register', async (req: Request, res: Response) => {
 router.post('/login', async (req: Request, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
-    
+
     const validation = loginSchema.safeParse(req.body);
     if (!validation.success) {
-      return res.status(400).json({ 
-        error: 'Validation failed', 
-        details: validation.error.errors 
+      return res.status(400).json({
+        error: 'Validation failed',
+        details: validation.error.errors
       });
     }
 
@@ -126,6 +135,26 @@ router.post('/login', async (req: Request, res: Response) => {
     const isValidPassword = await bcrypt.compare(password, user.passwordHash);
     if (!isValidPassword) {
       return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    // Check if verified
+    if (!user.isVerified) {
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          verificationCode: code,
+          verificationCodeExpiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 mins
+        }
+      });
+      // Send verification email via Mailgun
+      await sendVerificationEmail(user.email, code);
+      
+      return res.json({
+        message: 'Verification required',
+        status: 'pending_verification',
+        email: user.email,
+      });
     }
 
     const token = generateToken(user.id);
@@ -150,11 +179,83 @@ router.post('/login', async (req: Request, res: Response) => {
   }
 });
 
+const verifySchema = z.object({
+  email: z.string().email(),
+  code: z.string().length(6),
+});
+
+// POST /auth/verify
+router.post('/verify', async (req: Request, res: Response) => {
+  try {
+    const prisma: PrismaClient = req.app.locals.prisma;
+
+    const validation = verifySchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({
+        error: 'Validation failed',
+        details: validation.error.errors
+      });
+    }
+
+    const { email, code } = validation.data;
+
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: 'Invalid user' });
+    }
+
+    if (user.isVerified) {
+      return res.status(400).json({ error: 'User already verified' });
+    }
+
+    if (user.verificationCode !== code) {
+      return res.status(400).json({ error: 'Invalid verification code' });
+    }
+
+    if (!user.verificationCodeExpiresAt || user.verificationCodeExpiresAt < new Date()) {
+      return res.status(400).json({ error: 'Verification code expired' });
+    }
+
+    // Verify user
+    const updatedUser = await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        isVerified: true,
+        verificationCode: null,
+        verificationCodeExpiresAt: null,
+      },
+    });
+
+    const token = generateToken(updatedUser.id);
+
+    res.json({
+      message: 'Verification successful',
+      token,
+      user: {
+        id: updatedUser.id,
+        email: updatedUser.email,
+        name: updatedUser.name,
+        classYear: updatedUser.classYear,
+        major: updatedUser.major,
+        pronouns: updatedUser.pronouns,
+        isVerified: updatedUser.isVerified,
+        isAdmin: updatedUser.isAdmin,
+      },
+    });
+  } catch (error) {
+    console.error('Verify error:', error);
+    res.status(500).json({ error: 'Verification failed' });
+  }
+});
+
 // GET /auth/me - Get current user
 router.get('/me', authMiddleware, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
-    
+
     const user = await prisma.user.findUnique({
       where: { id: req.user!.id },
       select: {

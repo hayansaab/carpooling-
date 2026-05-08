@@ -83,6 +83,19 @@ export default function RideDetailsPage() {
     }
   };
 
+  const handleCancelSeatClaim = async () => {
+    if (!id || !confirm('Are you sure you want to cancel your seat request?')) return;
+    setActionLoading('cancel-claim');
+    try {
+      await api.cancelSeatClaim(id);
+      await fetchRide();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to cancel seat request');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const handleReport = async () => {
     if (!id || !reportReason.trim()) return;
     setActionLoading('report');
@@ -290,6 +303,15 @@ export default function RideDetailsPage() {
                 {userParticipation.status === 'PENDING' && '⏳ Your request is pending driver approval'}
                 {userParticipation.status === 'REJECTED' && '✗ Your request was not accepted'}
               </p>
+              {userParticipation.status !== 'REJECTED' && (
+                <button
+                  onClick={handleCancelSeatClaim}
+                  disabled={actionLoading === 'cancel-claim'}
+                  className="mt-3 text-sm font-medium text-red-600 hover:text-red-700 underline underline-offset-2 disabled:opacity-50"
+                >
+                  {actionLoading === 'cancel-claim' ? 'Canceling...' : 'Cancel my request'}
+                </button>
+              )}
             </div>
           )}
 
@@ -322,9 +344,18 @@ export default function RideDetailsPage() {
                       </div>
                       <div>
                         <p className="font-medium text-gray-900">{participant.passenger.name}</p>
-                        <p className="text-sm text-gray-500">
-                          {participant.seatsRequested} seat{participant.seatsRequested > 1 ? 's' : ''}
-                        </p>
+                        <div className="flex items-center gap-2 text-sm text-gray-500">
+                          <span>{participant.seatsRequested} seat{participant.seatsRequested > 1 ? 's' : ''}</span>
+                          {participant.passenger.phone && (
+                            <>
+                              <span>•</span>
+                              <a href={`tel:${participant.passenger.phone}`} className="flex items-center gap-1 hover:text-whitman-blue">
+                                <Phone size={12} />
+                                {participant.passenger.phone}
+                              </a>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
                     <div className="flex gap-2">

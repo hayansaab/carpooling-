@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Environment (keep .env.example and .env.development)
+.env
+!.env.example
+!.env.development
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Prisma local DB
+prisma/*.db
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

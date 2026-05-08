@@ -128,56 +128,6 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Sustainability Section */}
-      <div className="card overflow-hidden">
-        <div className="bg-gradient-to-r from-green-600 to-emerald-600 p-6">
-          <div className="flex items-center gap-3 text-white">
-            <Leaf size={28} />
-            <div>
-              <h2 className="text-xl font-semibold">Sustainability Impact</h2>
-              <p className="text-green-100">Environmental benefits from carpooling</p>
-            </div>
-          </div>
-        </div>
-        <div className="p-6">
-          <div className="grid sm:grid-cols-3 gap-6">
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-3">
-                <Car className="text-green-600" size={28} />
-              </div>
-              <p className="text-3xl font-bold text-gray-900">
-                {stats.sustainability.vehicleMilesSaved.toLocaleString()}
-              </p>
-              <p className="text-sm text-gray-500">Vehicle Miles Saved</p>
-            </div>
-
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-3">
-                <Leaf className="text-green-600" size={28} />
-              </div>
-              <p className="text-3xl font-bold text-gray-900">
-                {stats.sustainability.co2AvoidedKg.toLocaleString()}
-              </p>
-              <p className="text-sm text-gray-500">kg CO₂ Avoided</p>
-              <p className="text-xs text-gray-400 mt-1">
-                ({stats.sustainability.co2AvoidedLbs.toLocaleString()} lbs)
-              </p>
-            </div>
-
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-3">
-                <TreePine className="text-green-600" size={28} />
-              </div>
-              <p className="text-3xl font-bold text-gray-900">
-                {stats.sustainability.equivalentTreesPlanted}
-              </p>
-              <p className="text-sm text-gray-500">Equivalent Trees Planted</p>
-              <p className="text-xs text-gray-400 mt-1">(annual absorption)</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Two Column Section */}
       <div className="grid lg:grid-cols-2 gap-6">
         {/* Top Destinations */}
@@ -284,6 +234,56 @@ export default function AdminDashboard() {
             })}
           </div>
         )}
+      </div>
+
+      {/* Sustainability Section */}
+      <div className="card overflow-hidden">
+        <div className="bg-gradient-to-r from-green-600 to-emerald-600 p-6">
+          <div className="flex items-center gap-3 text-white">
+            <Leaf size={28} />
+            <div>
+              <h2 className="text-xl font-semibold">Sustainability Impact</h2>
+              <p className="text-green-100">Environmental benefits from carpooling</p>
+            </div>
+          </div>
+        </div>
+        <div className="p-6">
+          <div className="grid sm:grid-cols-3 gap-6">
+            <div className="text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-3">
+                <Car className="text-green-600" size={28} />
+              </div>
+              <p className="text-3xl font-bold text-gray-900">
+                {stats.sustainability.vehicleMilesSaved.toLocaleString()}
+              </p>
+              <p className="text-sm text-gray-500">Vehicle Miles Saved</p>
+            </div>
+
+            <div className="text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-3">
+                <Leaf className="text-green-600" size={28} />
+              </div>
+              <p className="text-3xl font-bold text-gray-900">
+                {stats.sustainability.co2AvoidedKg.toLocaleString()}
+              </p>
+              <p className="text-sm text-gray-500">kg CO₂ Avoided</p>
+              <p className="text-xs text-gray-400 mt-1">
+                ({stats.sustainability.co2AvoidedLbs.toLocaleString()} lbs)
+              </p>
+            </div>
+
+            <div className="text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-3">
+                <TreePine className="text-green-600" size={28} />
+              </div>
+              <p className="text-3xl font-bold text-gray-900">
+                {stats.sustainability.equivalentTreesPlanted}
+              </p>
+              <p className="text-sm text-gray-500">Equivalent Trees Planted</p>
+              <p className="text-xs text-gray-400 mt-1">(annual absorption)</p>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Data Note */}

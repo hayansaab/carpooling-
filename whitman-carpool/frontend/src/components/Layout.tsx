@@ -43,10 +43,9 @@ export default function Layout() {
           to={to}
           onClick={() => mobile && setMobileMenuOpen(false)}
           className={({ isActive }) =>
-            `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-              isActive
-                ? 'bg-whitman-blue text-white'
-                : 'text-gray-600 hover:bg-gray-100'
+            `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${isActive
+              ? 'bg-whitman-blue text-white'
+              : 'text-gray-600 hover:bg-gray-100'
             } ${mobile ? 'w-full' : ''}`
           }
         >
@@ -58,7 +57,7 @@ export default function Layout() {
   );
 
   return (
-    <div className="min-h-screen bg-whitman-cream">
+    <div className="min-h-screen flex flex-col bg-whitman-cream">
       {/* Header */}
       <header className="bg-white border-b border-gray-200 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -85,10 +84,9 @@ export default function Layout() {
               <NavLink
                 to="/profile"
                 className={({ isActive }) =>
-                  `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-whitman-blue text-white'
-                      : 'text-gray-600 hover:bg-gray-100'
+                  `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${isActive
+                    ? 'bg-whitman-blue text-white'
+                    : 'text-gray-600 hover:bg-gray-100'
                   }`
                 }
               >
@@ -132,7 +130,7 @@ export default function Layout() {
       <footer className="bg-white border-t border-gray-200 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-gray-500">
-            <p>© {new Date().getFullYear()} Whitman College Sustainability Office</p>
+            <p>© {new Date().getFullYear()} Whitman College ASWC sustainability</p>
             <div className="flex items-center gap-4">
               <span className="flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-green-500"></span>

@@ -6,8 +6,9 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, name: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<any>;
+  verify: (email: string, code: string) => Promise<void>;
+  register: (email: string, password: string, name: string) => Promise<any>;
   logout: () => void;
   updateUser: (updates: Partial<User>) => void;
 }
@@ -34,15 +35,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    const { token, user } = await api.login({ email, password });
+    const response = await api.login({ email, password });
+    if (response.status === 'pending_verification') {
+      return response;
+    }
+    const { token, user } = response;
+    api.setToken(token);
+    setUser(user);
+    return response;
+  };
+
+  const verify = async (email: string, code: string) => {
+    const { token, user } = await api.verifyEmail({ email, code });
     api.setToken(token);
     setUser(user);
   };
 
   const register = async (email: string, password: string, name: string) => {
-    const { token, user } = await api.register({ email, password, name });
+    const response = await api.register({ email, password, name });
+    if (response.status === 'pending_verification') {
+      return response;
+    }
+    const { token, user } = response;
     api.setToken(token);
     setUser(user);
+    return response;
   };
 
   const logout = () => {
@@ -63,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         isAuthenticated: !!user,
         login,
+        verify,
         register,
         logout,
         updateUser,

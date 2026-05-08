@@ -32,11 +32,45 @@ const updateClaimSchema = z.object({
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
-    
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // Cleanup past rides: remove from the database
+    try {
+      const pastRides = await prisma.ride.findMany({
+        where: { departureDate: { lt: today } },
+        select: { id: true }
+      });
+      
+      if (pastRides.length > 0) {
+        const pastRideIds = pastRides.map((r: { id: string }) => r.id);
+        
+        // Nullify relations that restrict deletion
+        await prisma.rideRequest.updateMany({
+          where: { fulfilledByRideId: { in: pastRideIds } },
+          data: { fulfilledByRideId: null, status: 'OPEN' }
+        });
+        
+        await prisma.report.updateMany({
+          where: { reportedRideId: { in: pastRideIds } },
+          data: { reportedRideId: null }
+        });
+        
+        // Delete the past rides (RideParticipant has cascade delete)
+        await prisma.ride.deleteMany({
+          where: { id: { in: pastRideIds } }
+        });
+      }
+    } catch (cleanupError) {
+      console.error('Failed to cleanup past rides:', cleanupError);
+    }
+
     const { origin, destination, dateFrom, dateTo, status } = req.query;
 
     const where: any = {
       status: status === 'all' ? undefined : RideStatus.ACTIVE,
+      departureDate: { gte: today }, // Ensure we don't return past rides
     };
 
     if (origin) {
@@ -63,6 +97,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
             major: true,
             pronouns: true,
             isVerified: true,
+  
           },
         },
         participants: {
@@ -97,12 +132,12 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
-    
+
     const validation = createRideSchema.safeParse(req.body);
     if (!validation.success) {
-      return res.status(400).json({ 
-        error: 'Validation failed', 
-        details: validation.error.errors 
+      return res.status(400).json({
+        error: 'Validation failed',
+        details: validation.error.errors
       });
     }
 
@@ -143,7 +178,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
 router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
-    
+
     const ride = await prisma.ride.findUnique({
       where: { id: req.params.id },
       include: {
@@ -197,21 +232,21 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
       },
       participants: isDriver
         ? ride.participants.map((p) => ({
+          ...p,
+          passenger: {
+            ...p.passenger,
+            phone: p.passenger.phone, // Driver can see phone for all requests (pending or confirmed)
+          },
+        }))
+        : ride.participants
+          .filter((p) => p.status === ParticipantStatus.CONFIRMED)
+          .map((p) => ({
             ...p,
             passenger: {
               ...p.passenger,
-              phone: p.status === ParticipantStatus.CONFIRMED ? p.passenger.phone : null,
+              phone: shouldShowContacts ? p.passenger.phone : null,
             },
-          }))
-        : ride.participants
-            .filter((p) => p.status === ParticipantStatus.CONFIRMED)
-            .map((p) => ({
-              ...p,
-              passenger: {
-                ...p.passenger,
-                phone: shouldShowContacts ? p.passenger.phone : null,
-              },
-            })),
+          })),
       isDriver,
       userParticipation: userParticipation
         ? { status: userParticipation.status, seatsRequested: userParticipation.seatsRequested }
@@ -229,12 +264,12 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
 router.post('/:id/claim', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
-    
+
     const validation = claimSeatSchema.safeParse(req.body);
     if (!validation.success) {
-      return res.status(400).json({ 
-        error: 'Validation failed', 
-        details: validation.error.errors 
+      return res.status(400).json({
+        error: 'Validation failed',
+        details: validation.error.errors
       });
     }
 
@@ -293,9 +328,9 @@ router.post('/:id/claim', async (req: AuthenticatedRequest, res: Response) => {
       },
     });
 
-    res.status(201).json({ 
+    res.status(201).json({
       message: 'Seat request submitted',
-      participant 
+      participant
     });
   } catch (error) {
     console.error('Claim seat error:', error);
@@ -307,12 +342,12 @@ router.post('/:id/claim', async (req: AuthenticatedRequest, res: Response) => {
 router.patch('/:id/claims/:claimId', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
-    
+
     const validation = updateClaimSchema.safeParse(req.body);
     if (!validation.success) {
-      return res.status(400).json({ 
-        error: 'Validation failed', 
-        details: validation.error.errors 
+      return res.status(400).json({
+        error: 'Validation failed',
+        details: validation.error.errors
       });
     }
 
@@ -375,11 +410,59 @@ router.patch('/:id/claims/:claimId', async (req: AuthenticatedRequest, res: Resp
   }
 });
 
+// DELETE /rides/:id/claims - Cancel a passenger's own claim
+router.delete('/:id/claims', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const prisma: PrismaClient = req.app.locals.prisma;
+    const rideId = req.params.id;
+    const passengerId = req.user!.id;
+
+    // Find the claim
+    const claim = await prisma.rideParticipant.findFirst({
+      where: {
+        rideId,
+        passengerId,
+      },
+    });
+
+    if (!claim) {
+      return res.status(404).json({ error: 'Claim not found' });
+    }
+
+    if (claim.status === ParticipantStatus.CANCELLED) {
+      return res.status(400).json({ error: 'Claim is already cancelled' });
+    }
+
+    // If it was confirmed, we should return the seats back to available
+    if (claim.status === ParticipantStatus.CONFIRMED) {
+      await prisma.$transaction([
+        prisma.rideParticipant.delete({
+          where: { id: claim.id },
+        }),
+        prisma.ride.update({
+          where: { id: rideId },
+          data: { availableSeats: { increment: claim.seatsRequested } },
+        }),
+      ]);
+    } else {
+      // Just delete the pending/rejected claim
+      await prisma.rideParticipant.delete({
+        where: { id: claim.id },
+      });
+    }
+
+    res.json({ message: 'Claim cancelled successfully' });
+  } catch (error) {
+    console.error('Cancel claim error:', error);
+    res.status(500).json({ error: 'Failed to cancel claim' });
+  }
+});
+
 // DELETE /rides/:id - Cancel a ride (driver only)
 router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
-    
+
     const ride = await prisma.ride.findUnique({
       where: { id: req.params.id },
     });

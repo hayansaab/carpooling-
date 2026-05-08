@@ -57,35 +57,24 @@ export default function HomePage() {
       </div>
 
       {/* Features */}
-      <div className="grid sm:grid-cols-3 gap-6">
-        <div className="card p-6 text-center">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-green-100 rounded-xl mb-4">
+      <div className="flex justify-center gap-10">
+        <div className="flex flex-col items-center w-24">
+          <div className="inline-flex items-center justify-center w-12 h-12 bg-green-100 rounded-xl">
             <Leaf className="text-green-600" size={24} />
           </div>
-          <h3 className="font-semibold text-gray-900 mb-2">Sustainable</h3>
-          <p className="text-sm text-gray-600">
-            Every shared ride reduces carbon emissions and supports Whitman's climate goals.
-          </p>
+          <span className="text-sm font-semibold text-gray-700 mt-2">Sustainable</span>
         </div>
-
-        <div className="card p-6 text-center">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-blue-100 rounded-xl mb-4">
+        <div className="flex flex-col items-center w-24">
+          <div className="inline-flex items-center justify-center w-12 h-12 bg-blue-100 rounded-xl">
             <Shield className="text-blue-600" size={24} />
           </div>
-          <h3 className="font-semibold text-gray-900 mb-2">Safe & Verified</h3>
-          <p className="text-sm text-gray-600">
-            Only Whitman students with verified accounts can access the platform.
-          </p>
+          <span className="text-sm font-semibold text-gray-700 mt-2">Verified</span>
         </div>
-
-        <div className="card p-6 text-center">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-purple-100 rounded-xl mb-4">
+        <div className="flex flex-col items-center w-24">
+          <div className="inline-flex items-center justify-center w-12 h-12 bg-purple-100 rounded-xl">
             <Users className="text-purple-600" size={24} />
           </div>
-          <h3 className="font-semibold text-gray-900 mb-2">Community</h3>
-          <p className="text-sm text-gray-600">
-            Connect with students across all years and build lasting relationships.
-          </p>
+          <span className="text-sm font-semibold text-gray-700 mt-2">Community</span>
         </div>
       </div>
     </div>
