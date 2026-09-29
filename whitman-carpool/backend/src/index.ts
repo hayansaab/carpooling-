@@ -29,17 +29,19 @@ app.use(express.json());
 app.locals.prisma = prisma;
 
 // Health check
-app.get('/health', (req, res) => {
+const healthCheck = (_req: express.Request, res: express.Response) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
+};
+app.get('/api/health', healthCheck);
+app.get('/health', healthCheck);
 
 // API Routes
-app.use('/auth', authRoutes);
-app.use('/rides', rideRoutes);
-app.use('/ride-requests', rideRequestRoutes);
-app.use('/users', userRoutes);
-app.use('/admin', adminRoutes);
-app.use('/reports', reportRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/rides', rideRoutes);
+app.use('/api/ride-requests', rideRequestRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/reports', reportRoutes);
 
 // Error handling middleware
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -50,14 +52,14 @@ app.use((err: Error, req: express.Request, res: express.Response, next: express.
   });
 });
 
-// Serve frontend static files in production
-const frontendPath = path.join(__dirname, '../../frontend/dist');
-app.use(express.static(frontendPath));
-
-// SPA catch-all — serve index.html for all unmatched GET requests
-app.get('*', (_req, res) => {
-  res.sendFile(path.join(frontendPath, 'index.html'));
-});
+// The existing single-server deployment still serves the built frontend locally.
+if (!process.env.VERCEL) {
+  const frontendPath = path.join(__dirname, '../../frontend/dist');
+  app.use(express.static(frontendPath));
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(frontendPath, 'index.html'));
+  });
+}
 
 // Graceful shutdown
 process.on('SIGTERM', async () => {
@@ -66,8 +68,11 @@ process.on('SIGTERM', async () => {
   process.exit(0);
 });
 
-app.listen(PORT, () => {
-  console.log(`🚗 Whitman Carpool API running on http://localhost:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`🚗 Whitman Carpool API running on http://localhost:${PORT}`);
+  });
+}
 
 export { app, prisma };
+export default app;

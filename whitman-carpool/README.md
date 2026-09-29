@@ -102,6 +102,27 @@ npm run dev
 
 Access the app at **http://localhost:5173**
 
+### Deploy on Vercel
+
+Create a Vercel project with this repository's root as the project root. The
+root `vercel.json` builds `whitman-carpool/backend` as an Express service and
+`whitman-carpool/frontend` as a Vite service. Public `/api/*` requests go to the
+backend, and all other paths go to the frontend. The frontend's own rewrite
+serves `index.html` for client-side routes such as `/rides/123`.
+
+Set `DATABASE_URL` and `JWT_SECRET` in the Vercel project environment. Set
+`RESEND_API_KEY` and `RESEND_FROM` if email verification is enabled. Before the
+first deployment against a new database, apply the checked-in migrations with
+`npx prisma migrate deploy` from `whitman-carpool/backend` using that database's
+`DATABASE_URL`. Repeat when new migrations are added. The backend generates the
+Prisma client during dependency installation.
+
+The browser uses same-origin `/api` URLs. It cannot use a service binding because
+bindings are only available to server-side functions at runtime. The current
+backend has no calls to the frontend or another internal service, so this
+project does not declare any service bindings. For local integration through
+Vercel's routing, run `vercel dev -L` from the repository root.
+
 ## Project Structure
 
 ```
