@@ -11,7 +11,6 @@ import RideRequestsPage from './pages/RideRequestsPage';
 import MyRidesPage from './pages/MyRidesPage';
 import ProfilePage from './pages/ProfilePage';
 import AdminDashboard from './pages/AdminDashboard';
-import HomePage from './pages/HomePage';
 
 function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -90,7 +89,7 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<HomePage />} />
+        <Route index element={<Navigate to="/rides" replace />} />
         <Route path="rides" element={<BrowseRidesPage />} />
         <Route path="rides/:id" element={<RideDetailsPage />} />
         <Route path="post-ride" element={<PostRidePage />} />

@@ -266,16 +266,6 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
-
-      {/* Privacy Note */}
-      <div className="mt-6 card p-4 bg-blue-50 border-blue-200">
-        <h3 className="font-medium text-blue-900 mb-2">Privacy & Safety</h3>
-        <ul className="text-sm text-blue-800 space-y-1">
-          <li>• Your phone number is only visible to confirmed ride partners</li>
-          <li>• All users must have a verified @whitman.edu email</li>
-          <li>• You can report concerns about any user or ride</li>
-        </ul>
-      </div>
     </div>
   );
 }
