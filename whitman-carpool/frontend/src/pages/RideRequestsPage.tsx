@@ -85,15 +85,18 @@ export default function RideRequestsPage({ embedded = false, onOfferRide, onBrow
   return (
     <div className="animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          {embedded ? (
-            <h2 className="font-display text-2xl font-bold text-whitman-blue">Ride Requests</h2>
-          ) : (
+      {/* When embedded, Browse Rides' own header shows the title instead */}
+      <div
+        className={`flex flex-col sm:flex-row sm:items-center gap-4 mb-6 ${
+          embedded ? 'sm:justify-end' : 'justify-between'
+        }`}
+      >
+        {!embedded && (
+          <div>
             <h1 className="font-display text-3xl font-bold text-whitman-blue">Ride Requests</h1>
-          )}
-          <p className="text-gray-600 mt-1">Students looking for rides, can you help?</p>
-        </div>
+            <p className="text-gray-600 mt-1">Students looking for rides, can you help?</p>
+          </div>
+        )}
         <button onClick={() => setShowCreateModal(true)} className="btn-primary gap-2">
           <Plus size={18} />
           Request a Ride

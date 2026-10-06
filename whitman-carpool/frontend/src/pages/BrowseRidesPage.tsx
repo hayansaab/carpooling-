@@ -82,8 +82,14 @@ export default function BrowseRidesPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="font-display text-3xl font-bold text-whitman-blue">Browse Rides</h1>
-          <p className="text-gray-600 mt-1">Find your next ride with fellow Whitman students</p>
+          <h1 className="font-display text-3xl font-bold text-whitman-blue">
+            {activePanel === 'requests' ? 'Ride Requests' : 'Browse Rides'}
+          </h1>
+          <p className="text-gray-600 mt-1">
+            {activePanel === 'requests'
+              ? 'Students looking for rides, can you help?'
+              : 'Find your next ride with fellow Whitman students'}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -200,14 +206,11 @@ export default function BrowseRidesPage() {
                 <Search className="text-gray-400" size={28} />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">No rides found</h3>
-              <p className="text-gray-600 mb-4">
+              <p className="text-gray-600">
                 {destination || dateFrom || dateTo
                   ? 'Try adjusting your filters or check back later.'
                   : 'Be the first to offer a ride!'}
               </p>
-              <button onClick={() => setActivePanel('add')} className="btn-primary">
-                Post a Ride
-              </button>
             </div>
           ) : (
             /* Rides Grid */
