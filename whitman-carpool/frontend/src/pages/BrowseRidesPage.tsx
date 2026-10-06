@@ -83,12 +83,18 @@ export default function BrowseRidesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="font-display text-3xl font-bold text-whitman-blue">
-            {activePanel === 'requests' ? 'Ride Requests' : 'Browse Rides'}
+            {activePanel === 'requests'
+              ? 'Ride Requests'
+              : activePanel === 'add'
+                ? 'Post a Ride'
+                : 'Browse'}
           </h1>
           <p className="text-gray-600 mt-1">
             {activePanel === 'requests'
               ? 'Students looking for rides, can you help?'
-              : 'Find your next ride with fellow Whitman students'}
+              : activePanel === 'add'
+                ? 'Share your trip with fellow Whitman students'
+                : 'Find your next ride with fellow Whitman students'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

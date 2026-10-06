@@ -109,11 +109,11 @@ export default function RideRequestsPage({ embedded = false, onOfferRide, onBrow
           <strong>Looking for a ride?</strong> First check the{' '}
           {onBrowse ? (
             <button type="button" onClick={onBrowse} className="underline">
-              Browse Rides
+              Browse
             </button>
           ) : (
             <Link to="/rides" className="underline">
-              Browse Rides
+              Browse
             </Link>
           )}{' '}
           page. If you can't find what you need, post a request here and drivers may offer to help!

@@ -229,7 +229,7 @@ export default function MyRidesPage() {
                 You haven't joined any rides yet. Browse available rides!
               </p>
               <Link to="/rides" className="btn-primary">
-                Browse Rides
+                Browse
               </Link>
             </div>
           ) : (

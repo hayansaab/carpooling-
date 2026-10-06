@@ -76,14 +76,13 @@ export default function PostRidePage({ embedded = false }: PostRidePageProps = {
 
   return (
     <div className="max-w-2xl mx-auto animate-fade-in">
-      <div className={embedded ? 'mb-6' : 'mb-8'}>
-        {embedded ? (
-          <h2 className="font-display text-2xl font-bold text-whitman-blue">Post a Ride</h2>
-        ) : (
+      {/* When embedded, the parent page header shows the title instead */}
+      {!embedded && (
+        <div className="mb-8">
           <h1 className="font-display text-3xl font-bold text-whitman-blue">Post a Ride</h1>
-        )}
-        <p className="text-gray-600 mt-1">Share your trip with fellow Whitman students</p>
-      </div>
+          <p className="text-gray-600 mt-1">Share your trip with fellow Whitman students</p>
+        </div>
+      )}
 
       {error && (
         <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2 text-red-700">

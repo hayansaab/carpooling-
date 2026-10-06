@@ -24,7 +24,7 @@ export default function Layout() {
   };
 
   const navItems = [
-    { to: '/rides', label: 'Browse Rides', icon: Search, alsoActiveOn: ['/post-ride', '/requests'] },
+    { to: '/rides', label: 'Browse', icon: Search, alsoActiveOn: ['/post-ride', '/requests'] },
     { to: '/my-rides', label: 'My Rides', icon: Calendar, alsoActiveOn: [] as string[] },
   ];
 
