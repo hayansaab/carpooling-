@@ -50,7 +50,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-whitman-blue to-primary-700 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-whitman-blue flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
@@ -58,7 +58,6 @@ export default function LoginPage() {
             <Car className="text-whitman-blue" size={32} />
           </div>
           <h1 className="font-display text-3xl font-bold text-white">Whitman Carpool</h1>
-          <p className="text-primary-200 mt-2">Share rides, save money, reduce emissions</p>
         </div>
 
         {/* Form Card */}
@@ -193,11 +192,6 @@ export default function LoginPage() {
             </p>
           )}
         </div>
-
-        {/* Demo hint */}
-        <p className="mt-4 text-center text-sm text-primary-200">
-          Demo: Use any @whitman.edu email with password "password123"
-        </p>
       </div>
     </div>
   );
