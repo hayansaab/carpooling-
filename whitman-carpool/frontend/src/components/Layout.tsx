@@ -1,10 +1,8 @@
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   Car,
   Search,
-  PlusCircle,
-  Hand,
   Calendar,
   User,
   BarChart3,
@@ -17,6 +15,7 @@ import { useState } from 'react';
 export default function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleLogout = () => {
@@ -25,25 +24,23 @@ export default function Layout() {
   };
 
   const navItems = [
-    { to: '/rides', label: 'Browse Rides', icon: Search },
-    { to: '/post-ride', label: 'Post a Ride', icon: PlusCircle },
-    { to: '/requests', label: 'Requests', icon: Hand },
-    { to: '/my-rides', label: 'My Rides', icon: Calendar },
+    { to: '/rides', label: 'Browse Rides', icon: Search, alsoActiveOn: ['/post-ride', '/requests'] },
+    { to: '/my-rides', label: 'My Rides', icon: Calendar, alsoActiveOn: [] as string[] },
   ];
 
   if (user?.isAdmin) {
-    navItems.push({ to: '/admin', label: 'Admin', icon: BarChart3 });
+    navItems.push({ to: '/admin', label: 'Admin', icon: BarChart3, alsoActiveOn: [] });
   }
 
   const NavLinks = ({ mobile = false }: { mobile?: boolean }) => (
     <>
-      {navItems.map(({ to, label, icon: Icon }) => (
+      {navItems.map(({ to, label, icon: Icon, alsoActiveOn }) => (
         <NavLink
           key={to}
           to={to}
           onClick={() => mobile && setMobileMenuOpen(false)}
           className={({ isActive }) =>
-            `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${isActive
+            `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${isActive || alsoActiveOn.includes(pathname)
               ? 'bg-whitman-blue text-white'
               : 'text-gray-600 hover:bg-gray-100'
             } ${mobile ? 'w-full' : ''}`

@@ -11,6 +11,8 @@ import {
   CheckCircle,
   Filter,
   X,
+  Plus,
+  Hand,
 } from 'lucide-react';
 
 export default function BrowseRidesPage() {
@@ -74,18 +76,28 @@ export default function BrowseRidesPage() {
           <h1 className="font-display text-3xl font-bold text-whitman-blue">Browse Rides</h1>
           <p className="text-gray-600 mt-1">Find your next ride with fellow Whitman students</p>
         </div>
-        <button
-          onClick={() => setShowFilters(!showFilters)}
-          className={`btn ${showFilters ? 'btn-primary' : 'btn-secondary'} gap-2`}
-        >
-          <Filter size={18} />
-          Filters
-          {(destination || dateFrom || dateTo) && (
-            <span className="bg-whitman-gold text-whitman-navy text-xs px-2 py-0.5 rounded-full">
-              Active
-            </span>
-          )}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setShowFilters(!showFilters)}
+            className={`btn ${showFilters ? 'btn-primary' : 'btn-secondary'} gap-2`}
+          >
+            <Filter size={18} />
+            Filters
+            {(destination || dateFrom || dateTo) && (
+              <span className="bg-whitman-gold text-whitman-navy text-xs px-2 py-0.5 rounded-full">
+                Active
+              </span>
+            )}
+          </button>
+          <Link to="/requests" className="btn-secondary gap-2">
+            <Hand size={18} />
+            Requests
+          </Link>
+          <Link to="/post-ride" className="btn-primary gap-2">
+            <Plus size={18} />
+            Add Ride
+          </Link>
+        </div>
       </div>
 
       {/* Filters Panel */}
