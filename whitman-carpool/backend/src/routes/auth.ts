@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
-import { sendVerificationEmail, sendPasswordResetEmail } from '../services/email.js';
+import { sendVerificationEmail, sendPasswordResetEmail, EmailSendError } from '../services/email.js';
 
 const router = Router();
 
@@ -33,6 +33,30 @@ const generateToken = (userId: string): string => {
     process.env.JWT_SECRET!,
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' } as jwt.SignOptions
   );
+};
+
+// Reuse the user's current code while it still has a couple of minutes left, so that
+// requesting another email (e.g. signing in twice) doesn't invalidate the code already sent.
+const issueCode = async (
+  prisma: PrismaClient,
+  user: { id: string; verificationCode: string | null; verificationCodeExpiresAt: Date | null }
+): Promise<string> => {
+  if (
+    user.verificationCode &&
+    user.verificationCodeExpiresAt &&
+    user.verificationCodeExpiresAt.getTime() - Date.now() > 2 * 60 * 1000
+  ) {
+    return user.verificationCode;
+  }
+  const code = Math.floor(100000 + Math.random() * 900000).toString();
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      verificationCode: code,
+      verificationCodeExpiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 mins
+    }
+  });
+  return code;
 };
 
 // POST /auth/register
@@ -85,16 +109,17 @@ router.post('/register', async (req: Request, res: Response) => {
       },
     });
 
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        verificationCode: code,
-        verificationCodeExpiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 mins
+    const code = await issueCode(prisma, { id: user.id, verificationCode: null, verificationCodeExpiresAt: null });
+    try {
+      await sendVerificationEmail(user.email, code);
+    } catch (error) {
+      if (error instanceof EmailSendError) {
+        return res.status(502).json({
+          error: "Your account was created, but we couldn't send the verification email. Please try signing in again in a few minutes.",
+        });
       }
-    });
-    // Send verification email via Mailgun
-    await sendVerificationEmail(user.email, code);
+      throw error;
+    }
 
     res.status(201).json({
       message: 'Registration successful',
@@ -139,17 +164,19 @@ router.post('/login', async (req: Request, res: Response) => {
 
     // Check if verified
     if (!user.isVerified) {
-      const code = Math.floor(100000 + Math.random() * 900000).toString();
-      await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          verificationCode: code,
-          verificationCodeExpiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 mins
+      const code = await issueCode(prisma, user);
+      try {
+        await sendVerificationEmail(user.email, code);
+      } catch (error) {
+        if (error instanceof EmailSendError) {
+          return res.status(502).json({
+            error: "We couldn't send your verification email. Please try again in a few minutes.",
+          });
         }
-      });
-      // Send verification email via Mailgun
-      await sendVerificationEmail(user.email, code);
-      
+        throw error;
+      }
+
+
       return res.json({
         message: 'Verification required',
         status: 'pending_verification',
@@ -282,14 +309,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
 
     // Respond the same way whether or not the account exists, so this can't be used to look up emails
     if (user) {
-      const code = Math.floor(100000 + Math.random() * 900000).toString();
-      await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          verificationCode: code,
-          verificationCodeExpiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 mins
-        }
-      });
+      const code = await issueCode(prisma, user);
       await sendPasswordResetEmail(user.email, code);
     }
 
