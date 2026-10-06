@@ -35,7 +35,12 @@ const QUICK_PICKS = POPULAR_DESTINATIONS.slice(0, 4).map((dest) => ({
   label: dest.replace(/ International Airport.*| Airport.*/, '').replace('Seattle-Tacoma', 'Sea-Tac'),
 }));
 
-export default function PostRidePage() {
+interface PostRidePageProps {
+  // When rendered inside Browse as a toggleable panel
+  embedded?: boolean;
+}
+
+export default function PostRidePage({ embedded = false }: PostRidePageProps = {}) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
@@ -87,10 +92,13 @@ export default function PostRidePage() {
 
   return (
     <div>
-      <PageHeader
-        title="Offer a ride"
-        description="Post your trip and students heading the same way can request a seat."
-      />
+      {/* When embedded, the Browse page header shows the title instead */}
+      {!embedded && (
+        <PageHeader
+          title="Offer a ride"
+          description="Post your trip and students heading the same way can request a seat."
+        />
+      )}
 
       {error && (
         <Alert className="mb-6" onDismiss={() => setError('')}>

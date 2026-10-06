@@ -1,14 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, ChevronDown, Hand, ListChecks, LogOut, Plus, Search, User } from 'lucide-react';
+import { BarChart3, ChevronDown, ListChecks, LogOut, Search, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Wordmark } from './ui';
 
+// Posting a ride and ride requests live inside Browse, so its tab also stays
+// active on their standalone routes.
 const NAV = [
-  { to: '/rides', label: 'Find a ride', short: 'Find', icon: Search },
-  { to: '/post-ride', label: 'Offer a ride', short: 'Offer', icon: Plus },
-  { to: '/requests', label: 'Requests', short: 'Requests', icon: Hand },
-  { to: '/my-rides', label: 'My rides', short: 'My rides', icon: ListChecks },
+  { to: '/rides', label: 'Browse', short: 'Browse', icon: Search, alsoActiveOn: ['/post-ride', '/requests'] },
+  { to: '/my-rides', label: 'My rides', short: 'My rides', icon: ListChecks, alsoActiveOn: [] as string[] },
 ];
 
 function AccountMenu() {
@@ -103,6 +103,7 @@ function AccountMenu() {
 
 export default function Layout() {
   const { pathname } = useLocation();
+  const active = (isActive: boolean, alsoActiveOn: string[]) => isActive || alsoActiveOn.includes(pathname);
 
   // Keep each new page starting at the top.
   useEffect(() => {
@@ -120,18 +121,18 @@ export default function Layout() {
 
       <header className="sticky top-0 z-50 border-b border-line bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6 lg:px-8">
-          <Link to="/rides" className="rounded-control" aria-label="Whitman Carpool, find a ride">
+          <Link to="/rides" className="rounded-control" aria-label="Whitman Carpool, browse rides">
             <Wordmark />
           </Link>
 
           <nav aria-label="Main" className="hidden h-full items-stretch gap-1 md:flex">
-            {NAV.map(({ to, label }) => (
+            {NAV.map(({ to, label, alsoActiveOn }) => (
               <NavLink
                 key={to}
                 to={to}
                 className={({ isActive }) =>
                   `group relative flex items-center px-3 text-[0.9375rem] font-semibold transition-colors duration-fast ${
-                    isActive ? 'text-whitman-blue' : 'text-ink-soft hover:text-whitman-blue'
+                    active(isActive, alsoActiveOn) ? 'text-whitman-blue' : 'text-ink-soft hover:text-whitman-blue'
                   }`
                 }
               >
@@ -141,7 +142,7 @@ export default function Layout() {
                     <span
                       aria-hidden="true"
                       className={`absolute inset-x-3 bottom-0 h-[3px] rounded-t-full bg-whitman-blue transition-transform duration-base ease-out-soft ${
-                        isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-50'
+                        active(isActive, alsoActiveOn) ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-50'
                       }`}
                     />
                   </>
@@ -167,14 +168,14 @@ export default function Layout() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <div className="grid grid-cols-4">
-          {NAV.map(({ to, short, icon: Icon }) => (
+        <div className="grid grid-cols-2">
+          {NAV.map(({ to, short, icon: Icon, alsoActiveOn }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) =>
                 `relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors duration-fast ${
-                  isActive ? 'text-whitman-blue' : 'text-ink-soft'
+                  active(isActive, alsoActiveOn) ? 'text-whitman-blue' : 'text-ink-soft'
                 }`
               }
             >
@@ -183,10 +184,10 @@ export default function Layout() {
                   <span
                     aria-hidden="true"
                     className={`absolute inset-x-6 top-0 h-[3px] rounded-b-full bg-whitman-blue transition-transform duration-base ease-out-soft ${
-                      isActive ? 'scale-x-100' : 'scale-x-0'
+                      active(isActive, alsoActiveOn) ? 'scale-x-100' : 'scale-x-0'
                     }`}
                   />
-                  <Icon size={22} strokeWidth={isActive ? 2.4 : 2} aria-hidden="true" />
+                  <Icon size={22} strokeWidth={active(isActive, alsoActiveOn) ? 2.4 : 2} aria-hidden="true" />
                   {short}
                 </>
               )}

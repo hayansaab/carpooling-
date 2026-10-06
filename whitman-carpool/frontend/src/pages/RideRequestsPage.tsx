@@ -6,7 +6,13 @@ import { RideRequest } from '../types';
 import { formatShortDate } from '../utils/format';
 import { Alert, Avatar, Dialog, EmptyState, PageHeader, RouteLine, Spinner, StatusBadge } from '../components/ui';
 
-export default function RideRequestsPage() {
+interface RideRequestsPageProps {
+  // When rendered inside Browse as a toggleable panel
+  embedded?: boolean;
+  onOfferRide?: () => void;
+}
+
+export default function RideRequestsPage({ embedded = false, onOfferRide }: RideRequestsPageProps = {}) {
   const [requests, setRequests] = useState<RideRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -76,16 +82,26 @@ export default function RideRequestsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Ride requests"
-        description="Students who still need a ride. If you’re driving their way, offer them a seat."
-        actions={
+      {/* When embedded, the Browse page header shows the title instead */}
+      {embedded ? (
+        <div className="mb-6 flex sm:justify-end">
           <button type="button" onClick={openCreate} className="btn-primary">
             <Plus size={18} aria-hidden="true" />
             Request a ride
           </button>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title="Ride requests"
+          description="Students who still need a ride. If you’re driving their way, offer them a seat."
+          actions={
+            <button type="button" onClick={openCreate} className="btn-primary">
+              <Plus size={18} aria-hidden="true" />
+              Request a ride
+            </button>
+          }
+        />
+      )}
 
       <div className="mb-6 space-y-3 empty:hidden">
         {notice && (
@@ -120,7 +136,7 @@ export default function RideRequestsPage() {
             </button>
           }
         >
-          Can’t find a ride on the Find a ride page? Post where you’re headed and when.
+          Can’t find a ride on the Browse page? Post where you’re headed and when.
         </EmptyState>
       ) : (
         <ul className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -163,7 +179,16 @@ export default function RideRequestsPage() {
                     )}
                   </div>
                 </div>
-                {request.status === 'OPEN' && (
+                {request.status === 'OPEN' && onOfferRide ? (
+                  <button
+                    type="button"
+                    onClick={onOfferRide}
+                    className="btn-secondary min-h-[40px] shrink-0 px-3 text-sm"
+                    aria-label={`Offer ${request.requester.name} a ride`}
+                  >
+                    Offer a ride
+                  </button>
+                ) : request.status === 'OPEN' && (
                   <Link
                     to="/post-ride"
                     className="btn-secondary min-h-[40px] shrink-0 px-3 text-sm"

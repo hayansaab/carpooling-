@@ -269,7 +269,7 @@ export default function MyRidesPage() {
                   title="You haven’t joined any rides"
                   action={
                     <Link to="/rides" className="btn-primary">
-                      Find a ride
+                      Browse
                     </Link>
                   }
                 >
