@@ -1,18 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { BadgeCheck, Pencil, Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
-import {
-  User,
-  Mail,
-  Phone,
-  GraduationCap,
-  BookOpen,
-  UserCircle,
-  CheckCircle,
-  Shield,
-  Save,
-  AlertCircle,
-} from 'lucide-react';
+import { Alert, Avatar, PageHeader, Spinner } from '../components/ui';
 
 export default function ProfilePage() {
   const { user, updateUser } = useAuth();
@@ -20,6 +10,8 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const nameRef = useRef<HTMLInputElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
 
   // Form state
   const [name, setName] = useState(user?.name || '');
@@ -28,7 +20,19 @@ export default function ProfilePage() {
   const [major, setMajor] = useState(user?.major || '');
   const [pronouns, setPronouns] = useState(user?.pronouns || '');
 
-  const handleSave = async () => {
+  useEffect(() => {
+    if (isEditing) nameRef.current?.focus();
+  }, [isEditing]);
+
+  useEffect(() => {
+    if (!success) return;
+    const t = setTimeout(() => setSuccess(''), 4000);
+    return () => clearTimeout(t);
+  }, [success]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSaving) return;
     setIsSaving(true);
     setError('');
     setSuccess('');
@@ -43,8 +47,8 @@ export default function ProfilePage() {
       });
       updateUser(updatedUser);
       setIsEditing(false);
-      setSuccess('Profile updated successfully!');
-      setTimeout(() => setSuccess(''), 3000);
+      setSuccess('Profile saved.');
+      requestAnimationFrame(() => editButtonRef.current?.focus());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update profile');
     } finally {
@@ -60,117 +64,99 @@ export default function ProfilePage() {
     setPronouns(user?.pronouns || '');
     setIsEditing(false);
     setError('');
+    requestAnimationFrame(() => editButtonRef.current?.focus());
   };
 
-  return (
-    <div className="max-w-2xl mx-auto animate-fade-in">
-      <h1 className="font-display text-3xl font-bold text-whitman-blue mb-6">Profile</h1>
+  const notSet = <span className="font-normal text-ink-soft">Not set</span>;
+  const details = [
+    { label: 'Phone', value: user?.phone, hint: 'Shared only with confirmed ride partners.' },
+    { label: 'Class year', value: user?.classYear ? `Class of ${user.classYear}` : null },
+    { label: 'Major', value: user?.major },
+    { label: 'Pronouns', value: user?.pronouns },
+  ];
 
-      {/* Status Messages */}
-      {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2 text-red-700">
-          <AlertCircle size={18} className="shrink-0 mt-0.5" />
-          <span>{error}</span>
-        </div>
-      )}
-      {success && (
-        <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-start gap-2 text-green-700">
-          <CheckCircle size={18} className="shrink-0 mt-0.5" />
-          <span>{success}</span>
-        </div>
-      )}
+  return (
+    <div className="max-w-3xl">
+      <PageHeader title="Profile" description="This is what other students see on your rides and requests." />
+
+      <div className="mb-4 space-y-3 empty:hidden">
+        {error && <Alert>{error}</Alert>}
+        {success && <Alert tone="success">{success}</Alert>}
+      </div>
 
       <div className="card overflow-hidden">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-whitman-blue to-primary-600 p-6">
-          <div className="flex items-center gap-4">
-            <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center text-whitman-blue text-3xl font-bold">
-              {user?.name?.charAt(0)}
-            </div>
-            <div className="text-white">
-              <h2 className="text-2xl font-semibold">{user?.name}</h2>
-              <p className="text-primary-200">{user?.email}</p>
-              <div className="flex items-center gap-2 mt-2">
+        <div className="flex flex-wrap items-center gap-4 border-b border-line p-6 sm:p-8">
+          <Avatar name={user?.name ?? '?'} size="lg" />
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-heading">{user?.name}</h2>
+            <p className="truncate text-ink-soft">{user?.email}</p>
+            {(user?.isVerified || user?.isAdmin) && (
+              <div className="mt-2 flex flex-wrap gap-2">
                 {user?.isVerified && (
-                  <span className="inline-flex items-center gap-1 text-xs bg-white/20 px-2 py-1 rounded-full">
-                    <CheckCircle size={12} />
-                    Verified Whitman Account
+                  <span className="badge-verified">
+                    <BadgeCheck size={13} aria-hidden="true" />
+                    Verified Whitman account
                   </span>
                 )}
                 {user?.isAdmin && (
-                  <span className="inline-flex items-center gap-1 text-xs bg-whitman-gold text-whitman-navy px-2 py-1 rounded-full">
-                    <Shield size={12} />
+                  <span className="badge bg-accent-100 text-accent-800">
+                    <Shield size={13} aria-hidden="true" />
                     Admin
                   </span>
                 )}
               </div>
-            </div>
+            )}
           </div>
+          {!isEditing && (
+            <button ref={editButtonRef} type="button" onClick={() => setIsEditing(true)} className="btn-secondary">
+              <Pencil size={16} aria-hidden="true" />
+              Edit profile
+            </button>
+          )}
         </div>
 
-        {/* Form */}
-        <div className="p-6 space-y-6">
-          <div className="grid sm:grid-cols-2 gap-6">
-            {/* Name */}
-            <div>
-              <label className="label flex items-center gap-1">
-                <User size={14} />
-                Full Name
-              </label>
-              {isEditing ? (
+        {isEditing ? (
+          <form key="edit" onSubmit={handleSave} className="animate-fade-in p-6 sm:p-8" aria-busy={isSaving}>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="label" htmlFor="name">
+                  Full name
+                </label>
                 <input
+                  ref={nameRef}
+                  id="name"
                   type="text"
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="input"
                   required
                 />
-              ) : (
-                <p className="text-gray-900 py-2">{user?.name}</p>
-              )}
-            </div>
-
-            {/* Email (read-only) */}
-            <div>
-              <label className="label flex items-center gap-1">
-                <Mail size={14} />
-                Email
-              </label>
-              <p className="text-gray-900 py-2">{user?.email}</p>
-            </div>
-
-            {/* Phone */}
-            <div>
-              <label className="label flex items-center gap-1">
-                <Phone size={14} />
-                Phone Number
-              </label>
-              {isEditing ? (
+              </div>
+              <div>
+                <label className="label" htmlFor="phone">
+                  Phone
+                </label>
                 <input
+                  id="phone"
                   type="tel"
+                  autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className="input"
-                  placeholder="e.g., 509-555-0123"
+                  placeholder="509-555-0123"
+                  aria-describedby="phone-hint"
                 />
-              ) : (
-                <p className="text-gray-900 py-2">
-                  {user?.phone || <span className="text-gray-400">Not set</span>}
+                <p id="phone-hint" className="hint">
+                  Shared only with confirmed ride partners.
                 </p>
-              )}
-              <p className="text-xs text-gray-500 mt-1">
-                Only visible to confirmed ride partners
-              </p>
-            </div>
-
-            {/* Class Year */}
-            <div>
-              <label className="label flex items-center gap-1">
-                <GraduationCap size={14} />
-                Class Year
-              </label>
-              {isEditing ? (
+              </div>
+              <div>
+                <label className="label" htmlFor="class-year">
+                  Class year
+                </label>
                 <select
+                  id="class-year"
                   value={classYear}
                   onChange={(e) => setClassYear(e.target.value)}
                   className="input"
@@ -182,89 +168,61 @@ export default function ProfilePage() {
                     </option>
                   ))}
                 </select>
-              ) : (
-                <p className="text-gray-900 py-2">
-                  {user?.classYear ? `Class of ${user.classYear}` : <span className="text-gray-400">Not set</span>}
-                </p>
-              )}
-            </div>
-
-            {/* Major */}
-            <div>
-              <label className="label flex items-center gap-1">
-                <BookOpen size={14} />
-                Major
-              </label>
-              {isEditing ? (
+              </div>
+              <div>
+                <label className="label" htmlFor="major">
+                  Major
+                </label>
                 <input
+                  id="major"
                   type="text"
                   value={major}
                   onChange={(e) => setMajor(e.target.value)}
                   className="input"
-                  placeholder="e.g., Computer Science"
                 />
-              ) : (
-                <p className="text-gray-900 py-2">
-                  {user?.major || <span className="text-gray-400">Not set</span>}
-                </p>
-              )}
-            </div>
-
-            {/* Pronouns */}
-            <div>
-              <label className="label flex items-center gap-1">
-                <UserCircle size={14} />
-                Pronouns
-              </label>
-              {isEditing ? (
+              </div>
+              <div>
+                <label className="label" htmlFor="pronouns">
+                  Pronouns
+                </label>
                 <input
+                  id="pronouns"
                   type="text"
                   value={pronouns}
                   onChange={(e) => setPronouns(e.target.value)}
                   className="input"
-                  placeholder="e.g., they/them, she/her, he/him"
+                  placeholder="they/them, she/her, he/him"
                 />
-              ) : (
-                <p className="text-gray-900 py-2">
-                  {user?.pronouns || <span className="text-gray-400">Not set</span>}
-                </p>
-              )}
+              </div>
             </div>
-          </div>
 
-          {/* Actions */}
-          <div className="flex gap-3 pt-4 border-t border-gray-100">
-            {isEditing ? (
-              <>
-                <button
-                  onClick={handleCancel}
-                  className="btn-secondary flex-1"
-                  disabled={isSaving}
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSave}
-                  className="btn-primary flex-1 gap-2"
-                  disabled={isSaving}
-                >
-                  {isSaving ? (
-                    <>Saving...</>
-                  ) : (
-                    <>
-                      <Save size={16} />
-                      Save Changes
-                    </>
-                  )}
-                </button>
-              </>
-            ) : (
-              <button onClick={() => setIsEditing(true)} className="btn-primary">
-                Edit Profile
+            <div className="mt-8 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" onClick={handleCancel} className="btn-secondary" disabled={isSaving}>
+                Cancel
               </button>
-            )}
-          </div>
-        </div>
+              <button type="submit" className="btn-primary sm:min-w-[140px]" disabled={isSaving}>
+                {isSaving ? (
+                  <>
+                    <Spinner />
+                    Saving…
+                  </>
+                ) : (
+                  'Save changes'
+                )}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <dl key="view" className="animate-fade-in grid gap-x-8 gap-y-6 p-6 sm:grid-cols-2 sm:p-8">
+            {details.map(({ label, value, hint }) => (
+              <div key={label}>
+                <dt className="text-sm text-ink-soft">{label}</dt>
+                <dd className="mt-1 font-semibold text-ink">{value || notSet}</dd>
+                {hint && <dd className="mt-1 text-sm text-ink-soft">{hint}</dd>}
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
     </div>
   );

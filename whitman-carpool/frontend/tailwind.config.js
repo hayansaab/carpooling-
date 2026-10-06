@@ -9,12 +9,21 @@ export default {
       colors: {
         // Whitman College colors
         whitman: {
-          blue: '#002855',      // Primary blue
-          gold: '#B5A36A',      // Accent gold
-          cream: '#F5F3EF',     // Background cream
-          navy: '#001a3a',      // Dark navy
+          blue: '#002855',      // Primary navy: brand, primary actions
+          gold: '#B5A36A',      // Accent gold: destination markers, small highlights
+          cream: '#F4F6F8',     // Cool off-white page background (name kept for compatibility)
+          navy: '#001a3a',      // Deep navy: pressed states, login panel
         },
-        // Semantic colors
+        ink: {
+          DEFAULT: '#1A2333',   // Body text
+          soft: '#4F5B6B',      // Secondary text (≥ 6:1 on off-white)
+          faint: '#8892A0',     // Decorative only, never body text
+        },
+        line: '#DCE2E9',        // Hairlines and input borders
+        sky: {
+          DEFAULT: '#255FC4',   // Links, focus rings, origin markers
+          50: '#EEF3FC',
+        },
         primary: {
           50: '#e6eef7',
           100: '#ccddef',
@@ -41,8 +50,32 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Inter var', 'system-ui', 'sans-serif'],
-        display: ['Playfair Display', 'Georgia', 'serif'],
+        // Overpass is an open-source revival of Highway Gothic, the US road-sign face.
+        sans: ['Overpass', 'system-ui', 'sans-serif'],
+        display: ['Overpass', 'system-ui', 'sans-serif'],
+      },
+      fontSize: {
+        // 1.25 modular scale from a 16px base
+        'title': ['2rem', { lineHeight: '2.375rem', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'heading': ['1.5625rem', { lineHeight: '1.875rem', letterSpacing: '-0.01em', fontWeight: '700' }],
+        'subhead': ['1.25rem', { lineHeight: '1.625rem', fontWeight: '600' }],
+      },
+      borderRadius: {
+        'control': '10px',
+        'panel': '14px',
+      },
+      boxShadow: {
+        'card': '0 1px 2px rgba(0, 40, 85, 0.06), 0 0 0 1px rgba(0, 40, 85, 0.06)',
+        'raised': '0 10px 28px -10px rgba(0, 40, 85, 0.22), 0 0 0 1px rgba(0, 40, 85, 0.06)',
+        'dialog': '0 24px 60px -16px rgba(0, 26, 58, 0.35)',
+      },
+      transitionTimingFunction: {
+        'out-soft': 'cubic-bezier(0.2, 0.7, 0.2, 1)',
+      },
+      transitionDuration: {
+        'fast': '160ms',
+        'base': '220ms',
+        'slow': '320ms',
       },
     },
   },

@@ -1,40 +1,47 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  BadgeCheck,
+  Check,
+  CheckCircle2,
+  Clock3,
+  Flag,
+  Hourglass,
+  Phone,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { api } from '../utils/api';
 import { Ride } from '../types';
-import {
-  Calendar,
-  Clock,
-  Users,
-  DollarSign,
-  CheckCircle,
-  Phone,
-  ArrowLeft,
-  AlertCircle,
-  Flag,
-  XCircle,
-  Check,
-  X,
-} from 'lucide-react';
+import { formatLongDate, formatTime, plural } from '../utils/format';
+import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, RouteLine, SeatPips, Spinner } from '../components/ui';
+
+type Confirming = 'cancel-ride' | 'cancel-claim' | null;
 
 export default function RideDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [ride, setRide] = useState<Ride | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState('');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<Confirming>(null);
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('');
+  const reportRef = useRef<HTMLTextAreaElement>(null);
 
-  const fetchRide = async () => {
+  const fetchRide = async (showSkeleton = true) => {
     if (!id) return;
-    setIsLoading(true);
+    if (showSkeleton) setIsLoading(true);
+    setLoadError('');
     try {
       const { ride } = await api.getRide(id);
       setRide(ride);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load ride');
+      setLoadError(err instanceof Error ? err.message : 'Failed to load ride');
     } finally {
       setIsLoading(false);
     }
@@ -44,110 +51,114 @@ export default function RideDetailsPage() {
     fetchRide();
   }, [id]);
 
-  const handleClaimSeat = async () => {
-    if (!id) return;
-    setActionLoading('claim');
+  const runAction = async (key: string, action: () => Promise<unknown>, fallback: string) => {
+    setActionLoading(key);
+    setActionError('');
+    setNotice('');
     try {
-      await api.claimSeat(id, 1);
-      await fetchRide();
+      await action();
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to claim seat');
+      setActionError(err instanceof Error ? err.message : fallback);
+      return false;
     } finally {
       setActionLoading(null);
+    }
+  };
+
+  const handleClaimSeat = async () => {
+    if (!id) return;
+    const ok = await runAction('claim', () => api.claimSeat(id, 1), 'Failed to request a seat');
+    if (ok) {
+      setNotice('Seat requested. The driver will confirm it.');
+      await fetchRide(false);
     }
   };
 
   const handleUpdateClaim = async (claimId: string, status: 'CONFIRMED' | 'REJECTED') => {
     if (!id) return;
-    setActionLoading(claimId);
-    try {
-      await api.updateClaim(id, claimId, status);
-      await fetchRide();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update claim');
-    } finally {
-      setActionLoading(null);
-    }
+    const ok = await runAction(claimId, () => api.updateClaim(id, claimId, status), 'Failed to update request');
+    if (ok) await fetchRide(false);
   };
 
   const handleCancelRide = async () => {
-    if (!id || !confirm('Are you sure you want to cancel this ride?')) return;
-    setActionLoading('cancel');
-    try {
-      await api.cancelRide(id);
-      navigate('/my-rides');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to cancel ride');
-    } finally {
-      setActionLoading(null);
-    }
+    if (!id) return;
+    const ok = await runAction('cancel', () => api.cancelRide(id), 'Failed to cancel ride');
+    setConfirming(null);
+    if (ok) navigate('/my-rides');
   };
 
   const handleCancelSeatClaim = async () => {
-    if (!id || !confirm('Are you sure you want to cancel your seat request?')) return;
-    setActionLoading('cancel-claim');
-    try {
-      await api.cancelSeatClaim(id);
-      await fetchRide();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to cancel seat request');
-    } finally {
-      setActionLoading(null);
+    if (!id) return;
+    const ok = await runAction('cancel-claim', () => api.cancelSeatClaim(id), 'Failed to cancel seat request');
+    setConfirming(null);
+    if (ok) {
+      setNotice('Your seat request was cancelled.');
+      await fetchRide(false);
     }
   };
 
-  const handleReport = async () => {
+  const handleReport = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!id || !reportReason.trim()) return;
-    setActionLoading('report');
-    try {
-      await api.submitReport({
-        reportedRideId: id,
-        reason: reportReason,
-      });
+    const ok = await runAction(
+      'report',
+      () => api.submitReport({ reportedRideId: id, reason: reportReason }),
+      'Failed to submit report'
+    );
+    if (ok) {
       setShowReportModal(false);
       setReportReason('');
-      alert('Report submitted. Our team will review it.');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to submit report');
-    } finally {
-      setActionLoading(null);
+      setNotice('Report sent. A Whitman Carpool admin will review it.');
     }
-  };
-
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-    });
   };
 
   if (isLoading) {
     return (
-      <div className="max-w-3xl mx-auto animate-pulse">
-        <div className="h-8 bg-gray-200 rounded w-1/3 mb-4"></div>
-        <div className="card p-6">
-          <div className="h-6 bg-gray-200 rounded w-2/3 mb-4"></div>
-          <div className="h-4 bg-gray-200 rounded w-1/2 mb-2"></div>
-          <div className="h-4 bg-gray-200 rounded w-1/3"></div>
+      <div aria-hidden="true">
+        <div className="skeleton mb-6 h-5 w-24" />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="card overflow-hidden">
+            <div className="h-44 bg-primary-50" />
+            <div className="grid gap-6 p-6 sm:grid-cols-2">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i}>
+                  <div className="skeleton mb-2 h-3 w-20" />
+                  <div className="skeleton h-5 w-40" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="card h-48 p-6">
+            <div className="skeleton mb-4 h-5 w-32" />
+            <div className="skeleton h-11 w-full" />
+          </div>
         </div>
       </div>
     );
   }
 
-  if (error || !ride) {
+  if (loadError || !ride) {
     return (
-      <div className="max-w-3xl mx-auto">
-        <div className="card p-8 text-center">
-          <AlertCircle className="mx-auto text-red-500 mb-4" size={48} />
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">
-            {error || 'Ride not found'}
-          </h2>
-          <Link to="/rides" className="btn-primary mt-4">
-            Back to Rides
-          </Link>
-        </div>
+      <div className="mx-auto max-w-xl">
+        <EmptyState
+          icon={<XCircle size={22} />}
+          title={loadError ? 'This ride couldn’t be loaded' : 'Ride not found'}
+          action={
+            <div className="flex gap-2">
+              {loadError && (
+                <button type="button" onClick={() => fetchRide()} className="btn-secondary">
+                  Try again
+                </button>
+              )}
+              <Link to="/rides" className="btn-primary">
+                Back to rides
+              </Link>
+            </div>
+          }
+        >
+          {loadError || 'It may have been cancelled or removed.'}
+        </EmptyState>
       </div>
     );
   }
@@ -159,318 +170,382 @@ export default function RideDetailsPage() {
   const confirmedPassengers = ride.participants?.filter((p) => p.status === 'CONFIRMED') || [];
 
   return (
-    <div className="max-w-3xl mx-auto animate-fade-in">
-      {/* Back Button */}
+    <div className={canClaim ? 'pb-20 md:pb-0' : ''}>
       <Link
         to="/rides"
-        className="inline-flex items-center gap-1 text-gray-600 hover:text-whitman-blue mb-4 transition-colors"
+        className="-ml-2 mb-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-control px-2 font-semibold text-ink-soft transition-colors hover:text-whitman-blue"
       >
-        <ArrowLeft size={18} />
-        Back to rides
+        <ArrowLeft size={18} aria-hidden="true" />
+        All rides
       </Link>
 
-      {/* Main Card */}
-      <div className="card overflow-hidden">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-whitman-blue to-primary-600 p-6 text-white">
-          <div className="flex items-start gap-4">
-            <div className="flex flex-col items-center">
-              <div className="w-3 h-3 rounded-full bg-white"></div>
-              <div className="w-0.5 h-12 bg-white/50"></div>
-              <div className="w-3 h-3 rounded-full bg-whitman-gold"></div>
-            </div>
-            <div className="flex-1">
-              <p className="text-primary-200 text-sm">{ride.origin}</p>
-              <div className="my-2"></div>
-              <p className="text-2xl font-semibold">{ride.destination}</p>
-            </div>
-          </div>
-        </div>
+      <div className="space-y-4">
+        {actionError && <Alert onDismiss={() => setActionError('')}>{actionError}</Alert>}
+        {notice && (
+          <Alert tone="success" onDismiss={() => setNotice('')}>
+            {notice}
+          </Alert>
+        )}
+        {ride.status !== 'ACTIVE' && (
+          <Alert tone="info">This ride has been {ride.status === 'COMPLETED' ? 'completed' : 'cancelled'}.</Alert>
+        )}
+      </div>
 
-        {/* Details */}
-        <div className="p-6">
-          {/* Status Badge */}
-          {ride.status !== 'ACTIVE' && (
-            <div className={`mb-4 px-3 py-2 rounded-lg text-sm font-medium ${
-              ride.status === 'COMPLETED' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-            }`}>
-              This ride has been {ride.status.toLowerCase()}
-            </div>
-          )}
+      <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        {/* Trip */}
+        <article className="card overflow-hidden">
+          <header className="bg-whitman-blue px-6 pb-7 pt-6 text-white sm:px-8">
+            <p className="mb-5 text-primary-100">
+              {formatLongDate(ride.departureDate)} at{' '}
+              <span className="font-semibold text-white">{formatTime(ride.departureTime)}</span>
+            </p>
+            <h1 className="sr-only">
+              Ride from {ride.origin} to {ride.destination}
+            </h1>
+            <RouteLine origin={ride.origin} destination={ride.destination} size="lg" tone="light" />
+          </header>
 
-          {/* Key Info */}
-          <div className="grid sm:grid-cols-2 gap-4 mb-6">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-100 rounded-lg">
-                <Calendar className="text-gray-600" size={20} />
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Date</p>
-                <p className="font-medium">{formatDate(ride.departureDate)}</p>
-              </div>
+          <dl className="grid gap-x-8 gap-y-6 px-6 py-6 sm:grid-cols-2 sm:px-8">
+            <div>
+              <dt className="text-sm text-ink-soft">Seats</dt>
+              <dd className="mt-1 flex items-center gap-3 font-semibold">
+                <SeatPips available={ride.availableSeats} total={ride.totalSeats} />
+                {ride.availableSeats === 0 ? 'Full' : `${ride.availableSeats} of ${ride.totalSeats} open`}
+              </dd>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-100 rounded-lg">
-                <Clock className="text-gray-600" size={20} />
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Departure Time</p>
-                <p className="font-medium">{ride.departureTime}</p>
-              </div>
+            <div>
+              <dt className="text-sm text-ink-soft">Suggested contribution</dt>
+              <dd className="mt-1 font-semibold">
+                {ride.contributionAmount ? `$${ride.contributionAmount} per passenger` : 'None set'}
+              </dd>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-100 rounded-lg">
-                <Users className="text-gray-600" size={20} />
-              </div>
+            {ride.estimatedMiles ? (
               <div>
-                <p className="text-sm text-gray-500">Available Seats</p>
-                <p className="font-medium">
-                  {ride.availableSeats} of {ride.totalSeats} available
-                </p>
+                <dt className="text-sm text-ink-soft">Distance</dt>
+                <dd className="mt-1 font-semibold">About {ride.estimatedMiles} miles</dd>
               </div>
-            </div>
-            {ride.contributionAmount && (
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-gray-100 rounded-lg">
-                  <DollarSign className="text-gray-600" size={20} />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-500">Suggested Contribution</p>
-                  <p className="font-medium">${ride.contributionAmount} per person</p>
-                </div>
-              </div>
-            )}
-          </div>
+            ) : null}
+          </dl>
 
-          {/* Notes */}
           {ride.notes && (
-            <div className="mb-6">
-              <h3 className="font-medium text-gray-900 mb-2">Notes from driver</h3>
-              <p className="text-gray-600 bg-gray-50 p-3 rounded-lg">{ride.notes}</p>
-            </div>
+            <section className="border-t border-line px-6 py-6 sm:px-8">
+              <h2 className="mb-2 text-base font-bold">Notes from the driver</h2>
+              <p className="max-w-prose whitespace-pre-line leading-relaxed text-ink">{ride.notes}</p>
+            </section>
           )}
 
-          {/* Driver Info */}
-          <div className="border-t border-gray-100 pt-6 mb-6">
-            <h3 className="font-medium text-gray-900 mb-3">Driver</h3>
-            <div className="flex items-center justify-between">
+          <section className="border-t border-line px-6 py-6 sm:px-8">
+            <h2 className="mb-3 text-base font-bold">Driver</h2>
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-whitman-blue rounded-full flex items-center justify-center text-white font-semibold text-lg">
-                  {ride.driver.name.charAt(0)}
-                </div>
+                <Avatar name={ride.driver.name} />
                 <div>
-                  <p className="font-medium text-gray-900 flex items-center gap-2">
+                  <p className="flex items-center gap-1.5 font-semibold text-ink">
                     {ride.driver.name}
                     {ride.driver.isVerified && (
-                      <CheckCircle className="text-green-500" size={16} />
+                      <BadgeCheck size={17} className="text-sky" aria-label="Verified Whitman account" />
                     )}
                   </p>
-                  <p className="text-sm text-gray-500">
-                    {ride.driver.classYear && `Class of ${ride.driver.classYear}`}
-                    {ride.driver.major && ` · ${ride.driver.major}`}
+                  <p className="text-sm text-ink-soft">
+                    {[ride.driver.classYear && `Class of ${ride.driver.classYear}`, ride.driver.major, ride.driver.pronouns]
+                      .filter(Boolean)
+                      .join(', ')}
                   </p>
                 </div>
               </div>
-              {ride.driver.phone && (
-                <a
-                  href={`tel:${ride.driver.phone}`}
-                  className="btn-secondary gap-2"
-                >
-                  <Phone size={16} />
-                  Contact
+              {ride.driver.phone && !isDriver && (
+                <a href={`tel:${ride.driver.phone}`} className="btn-secondary">
+                  <Phone size={16} aria-hidden="true" />
+                  Call {ride.driver.name.split(' ')[0]}
                 </a>
               )}
             </div>
-          </div>
+          </section>
 
-          {/* User Status / Actions */}
-          {userParticipation && (
-            <div className={`mb-6 p-4 rounded-lg ${
-              userParticipation.status === 'CONFIRMED'
-                ? 'bg-green-50 border border-green-200'
-                : userParticipation.status === 'PENDING'
-                ? 'bg-yellow-50 border border-yellow-200'
-                : 'bg-red-50 border border-red-200'
-            }`}>
-              <p className={`font-medium ${
-                userParticipation.status === 'CONFIRMED'
-                  ? 'text-green-800'
-                  : userParticipation.status === 'PENDING'
-                  ? 'text-yellow-800'
-                  : 'text-red-800'
-              }`}>
-                {userParticipation.status === 'CONFIRMED' && '✓ Your seat is confirmed!'}
-                {userParticipation.status === 'PENDING' && '⏳ Your request is pending driver approval'}
-                {userParticipation.status === 'REJECTED' && '✗ Your request was not accepted'}
-              </p>
-              {userParticipation.status !== 'REJECTED' && (
-                <button
-                  onClick={handleCancelSeatClaim}
-                  disabled={actionLoading === 'cancel-claim'}
-                  className="mt-3 text-sm font-medium text-red-600 hover:text-red-700 underline underline-offset-2 disabled:opacity-50"
-                >
-                  {actionLoading === 'cancel-claim' ? 'Canceling...' : 'Cancel my request'}
-                </button>
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-6">
+            <button type="button" onClick={() => setShowReportModal(true)} className="btn-ghost text-sm">
+              <Flag size={15} aria-hidden="true" />
+              Report a problem
+            </button>
+            {isDriver && ride.status === 'ACTIVE' && (
+              <button
+                type="button"
+                onClick={() => setConfirming('cancel-ride')}
+                className="btn-ghost text-sm text-red-700 hover:bg-red-50 hover:text-red-800"
+              >
+                <XCircle size={15} aria-hidden="true" />
+                Cancel this ride
+              </button>
+            )}
+          </footer>
+        </article>
+
+        {/* Actions */}
+        <aside className="space-y-4 lg:sticky lg:top-24" aria-label="Your seat">
+          {!isDriver && (
+            <div className="card p-6">
+              {userParticipation ? (
+                <ParticipationStatus
+                  status={userParticipation.status}
+                  seats={userParticipation.seatsRequested}
+                  busy={actionLoading === 'cancel-claim'}
+                  onCancel={() => setConfirming('cancel-claim')}
+                />
+              ) : canClaim ? (
+                <>
+                  <h2 className="text-subhead">Want a seat?</h2>
+                  <p className="mt-1 text-ink-soft">
+                    {ride.driver.name.split(' ')[0]} will see your request and confirm it.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleClaimSeat}
+                    disabled={actionLoading === 'claim'}
+                    className="btn-primary mt-5 w-full"
+                  >
+                    {actionLoading === 'claim' ? (
+                      <>
+                        <Spinner />
+                        Requesting…
+                      </>
+                    ) : (
+                      'Request a seat'
+                    )}
+                  </button>
+                </>
+              ) : ride.status === 'ACTIVE' ? (
+                <>
+                  <h2 className="text-subhead">This ride is full</h2>
+                  <p className="mt-1 text-ink-soft">Post a request and drivers heading the same way can offer you a seat.</p>
+                  <Link to="/requests" className="btn-secondary mt-5 w-full">
+                    Request a ride
+                  </Link>
+                </>
+              ) : (
+                <p className="text-ink-soft">Seat requests are closed for this ride.</p>
               )}
             </div>
           )}
 
-          {/* Claim Button */}
-          {canClaim && (
-            <button
-              onClick={handleClaimSeat}
-              disabled={actionLoading === 'claim'}
-              className="btn-primary w-full py-3 mb-4"
-            >
-              {actionLoading === 'claim' ? 'Requesting...' : 'Request a Seat'}
-            </button>
-          )}
+          {isDriver && (
+            <div className="card p-6">
+              <h2 className="text-subhead">Your passengers</h2>
 
-          {/* Driver: Pending Requests */}
-          {isDriver && pendingRequests.length > 0 && (
-            <div className="border-t border-gray-100 pt-6 mb-6">
-              <h3 className="font-medium text-gray-900 mb-3">
-                Pending Requests ({pendingRequests.length})
+              <h3 className="mt-5 text-sm font-semibold text-ink-soft">
+                Waiting for you{pendingRequests.length > 0 && ` (${pendingRequests.length})`}
               </h3>
-              <div className="space-y-3">
-                {pendingRequests.map((participant) => (
-                  <div
-                    key={participant.id}
-                    className="flex items-center justify-between p-3 bg-yellow-50 rounded-lg"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-whitman-blue rounded-full flex items-center justify-center text-white font-medium">
-                        {participant.passenger.name.charAt(0)}
-                      </div>
-                      <div>
-                        <p className="font-medium text-gray-900">{participant.passenger.name}</p>
-                        <div className="flex items-center gap-2 text-sm text-gray-500">
-                          <span>{participant.seatsRequested} seat{participant.seatsRequested > 1 ? 's' : ''}</span>
-                          {participant.passenger.phone && (
-                            <>
-                              <span>•</span>
-                              <a href={`tel:${participant.passenger.phone}`} className="flex items-center gap-1 hover:text-whitman-blue">
-                                <Phone size={12} />
-                                {participant.passenger.phone}
-                              </a>
-                            </>
-                          )}
+              {pendingRequests.length === 0 ? (
+                <p className="mt-2 text-sm text-ink-soft">No seat requests right now.</p>
+              ) : (
+                <ul className="mt-3 space-y-3">
+                  {pendingRequests.map((participant) => (
+                    <li key={participant.id} className="animate-pop rounded-control border border-amber-200 bg-amber-50/60 p-3">
+                      <div className="flex items-center gap-3">
+                        <Avatar name={participant.passenger.name} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-ink">{participant.passenger.name}</p>
+                          <p className="text-sm text-ink-soft">{plural(participant.seatsRequested, 'seat')}</p>
                         </div>
                       </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => handleUpdateClaim(participant.id, 'CONFIRMED')}
-                        disabled={actionLoading === participant.id}
-                        className="btn bg-green-500 text-white hover:bg-green-600 p-2"
-                        title="Accept"
-                      >
-                        <Check size={18} />
-                      </button>
-                      <button
-                        onClick={() => handleUpdateClaim(participant.id, 'REJECTED')}
-                        disabled={actionLoading === participant.id}
-                        className="btn bg-red-500 text-white hover:bg-red-600 p-2"
-                        title="Decline"
-                      >
-                        <X size={18} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+                      {participant.passenger.phone && (
+                        <a
+                          href={`tel:${participant.passenger.phone}`}
+                          className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-sky hover:underline"
+                        >
+                          <Phone size={13} aria-hidden="true" />
+                          {participant.passenger.phone}
+                        </a>
+                      )}
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateClaim(participant.id, 'REJECTED')}
+                          disabled={actionLoading === participant.id}
+                          className="btn-secondary"
+                          aria-label={`Decline ${participant.passenger.name}`}
+                        >
+                          <X size={16} aria-hidden="true" />
+                          Decline
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateClaim(participant.id, 'CONFIRMED')}
+                          disabled={actionLoading === participant.id}
+                          className="btn-primary"
+                          aria-label={`Accept ${participant.passenger.name}`}
+                        >
+                          {actionLoading === participant.id ? <Spinner /> : <Check size={16} aria-hidden="true" />}
+                          Accept
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
-          {/* Driver: Confirmed Passengers */}
-          {isDriver && confirmedPassengers.length > 0 && (
-            <div className="border-t border-gray-100 pt-6 mb-6">
-              <h3 className="font-medium text-gray-900 mb-3">
-                Confirmed Passengers ({confirmedPassengers.length})
+              <h3 className="mt-6 text-sm font-semibold text-ink-soft">
+                Confirmed{confirmedPassengers.length > 0 && ` (${confirmedPassengers.length})`}
               </h3>
-              <div className="space-y-3">
-                {confirmedPassengers.map((participant) => (
-                  <div
-                    key={participant.id}
-                    className="flex items-center justify-between p-3 bg-green-50 rounded-lg"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-whitman-blue rounded-full flex items-center justify-center text-white font-medium">
-                        {participant.passenger.name.charAt(0)}
+              {confirmedPassengers.length === 0 ? (
+                <p className="mt-2 text-sm text-ink-soft">No confirmed passengers yet.</p>
+              ) : (
+                <ul className="mt-3 divide-y divide-line">
+                  {confirmedPassengers.map((participant) => (
+                    <li key={participant.id} className="flex items-center gap-3 py-3">
+                      <Avatar name={participant.passenger.name} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-ink">{participant.passenger.name}</p>
+                        <p className="text-sm text-ink-soft">{plural(participant.seatsRequested, 'seat')}</p>
                       </div>
-                      <div>
-                        <p className="font-medium text-gray-900">{participant.passenger.name}</p>
-                        <p className="text-sm text-gray-500">
-                          {participant.seatsRequested} seat{participant.seatsRequested > 1 ? 's' : ''}
-                        </p>
-                      </div>
-                    </div>
-                    {participant.passenger.phone && (
-                      <a
-                        href={`tel:${participant.passenger.phone}`}
-                        className="btn-ghost gap-1 text-sm"
-                      >
-                        <Phone size={14} />
-                        {participant.passenger.phone}
-                      </a>
-                    )}
-                  </div>
-                ))}
-              </div>
+                      {participant.passenger.phone && (
+                        <a
+                          href={`tel:${participant.passenger.phone}`}
+                          className="btn-ghost btn-icon"
+                          aria-label={`Call ${participant.passenger.name}`}
+                        >
+                          <Phone size={17} />
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
-
-          {/* Actions Footer */}
-          <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-            {isDriver && ride.status === 'ACTIVE' && (
-              <button
-                onClick={handleCancelRide}
-                disabled={actionLoading === 'cancel'}
-                className="btn text-red-600 hover:bg-red-50 gap-1"
-              >
-                <XCircle size={16} />
-                Cancel Ride
-              </button>
-            )}
-            <button
-              onClick={() => setShowReportModal(true)}
-              className="btn-ghost gap-1 text-sm ml-auto"
-            >
-              <Flag size={14} />
-              Report an issue
-            </button>
-          </div>
-        </div>
+        </aside>
       </div>
 
-      {/* Report Modal */}
-      {showReportModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-md w-full p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Report an Issue</h3>
-            <textarea
-              value={reportReason}
-              onChange={(e) => setReportReason(e.target.value)}
-              className="input min-h-[100px] mb-4"
-              placeholder="Please describe the issue..."
-            />
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowReportModal(false)}
-                className="btn-secondary flex-1"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleReport}
-                disabled={!reportReason.trim() || actionLoading === 'report'}
-                className="btn-primary flex-1"
-              >
-                {actionLoading === 'report' ? 'Submitting...' : 'Submit Report'}
-              </button>
-            </div>
-          </div>
+      {/* On phones the seat panel sits below the trip, so keep the main action in reach. */}
+      {canClaim && (
+        <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-white px-4 py-3 md:hidden">
+          <button
+            type="button"
+            onClick={handleClaimSeat}
+            disabled={actionLoading === 'claim'}
+            data-loading={actionLoading === 'claim' || undefined}
+            className="btn-primary w-full"
+          >
+            {actionLoading === 'claim' ? (
+              <>
+                <Spinner />
+                Requesting…
+              </>
+            ) : (
+              `Request a seat, ${ride.availableSeats} open`
+            )}
+          </button>
         </div>
+      )}
+
+      <ConfirmDialog
+        open={confirming === 'cancel-ride'}
+        title="Cancel this ride?"
+        description="Passengers who requested seats will no longer see it. This can’t be undone."
+        confirmLabel="Cancel ride"
+        busy={actionLoading === 'cancel'}
+        onConfirm={handleCancelRide}
+        onCancel={() => setConfirming(null)}
+      />
+      <ConfirmDialog
+        open={confirming === 'cancel-claim'}
+        title="Cancel your seat request?"
+        description="Your spot will open up for other students."
+        confirmLabel="Cancel request"
+        busy={actionLoading === 'cancel-claim'}
+        onConfirm={handleCancelSeatClaim}
+        onCancel={() => setConfirming(null)}
+      />
+
+      <Dialog
+        open={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        title="Report a problem"
+        description="Tell us what happened. Reports go to Whitman Carpool admins, not the driver."
+        initialFocusRef={reportRef}
+      >
+        <form onSubmit={handleReport}>
+          <label className="label" htmlFor="report-reason">
+            What’s wrong?
+          </label>
+          <textarea
+            ref={reportRef}
+            id="report-reason"
+            value={reportReason}
+            onChange={(e) => setReportReason(e.target.value)}
+            className="input min-h-[120px] resize-y"
+            required
+          />
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => setShowReportModal(false)} className="btn-secondary">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={!reportReason.trim() || actionLoading === 'report'}
+              className="btn-primary"
+            >
+              {actionLoading === 'report' && <Spinner />}
+              Send report
+            </button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
+  );
+}
+
+function ParticipationStatus({
+  status,
+  seats,
+  busy,
+  onCancel,
+}: {
+  status: 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED';
+  seats: number;
+  busy: boolean;
+  onCancel: () => void;
+}) {
+  const content = {
+    CONFIRMED: {
+      Icon: CheckCircle2,
+      color: 'text-emerald-700',
+      title: 'Your seat is confirmed',
+      body: `You have ${plural(seats, 'seat')} on this ride.`,
+    },
+    PENDING: {
+      Icon: Hourglass,
+      color: 'text-amber-700',
+      title: 'Waiting for the driver',
+      body: 'You’ll see the confirmation here and in My rides.',
+    },
+    REJECTED: {
+      Icon: XCircle,
+      color: 'text-red-700',
+      title: 'Request not accepted',
+      body: 'The driver couldn’t take you on this trip. Try another ride or post a request.',
+    },
+    CANCELLED: {
+      Icon: Clock3,
+      color: 'text-ink-soft',
+      title: 'Request cancelled',
+      body: 'You cancelled your seat request.',
+    },
+  }[status];
+
+  return (
+    <div className="animate-pop">
+      <div className="flex items-start gap-3">
+        <content.Icon size={24} className={`mt-0.5 shrink-0 ${content.color}`} aria-hidden="true" />
+        <div>
+          <h2 className="text-subhead">{content.title}</h2>
+          <p className="mt-1 text-ink-soft">{content.body}</p>
+        </div>
+      </div>
+      {(status === 'PENDING' || status === 'CONFIRMED') && (
+        <button type="button" onClick={onCancel} disabled={busy} className="btn-danger mt-5 w-full">
+          {busy && <Spinner />}
+          Cancel my request
+        </button>
       )}
     </div>
   );

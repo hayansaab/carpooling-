@@ -1,0 +1,420 @@
+import { ReactNode, RefObject, useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { AlertCircle, CheckCircle2, Info, RefreshCw, X } from 'lucide-react';
+import { splitPlace } from '../utils/format';
+
+/* ------------------------------------------------------------------ */
+/* Brand                                                               */
+/* ------------------------------------------------------------------ */
+
+/** Route mark: an origin dot joined to a destination pin by a road curve. */
+export function Logo({ tone = 'dark', size = 36 }: { tone?: 'dark' | 'light'; size?: number }) {
+  const bg = tone === 'dark' ? '#002855' : '#FFFFFF';
+  const road = tone === 'dark' ? '#FFFFFF' : '#002855';
+  return (
+    <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true" className="shrink-0">
+      <rect width="36" height="36" rx="10" fill={bg} />
+      <path
+        d="M10 26c0-6 4-7 8-8s8-2 8-8"
+        fill="none"
+        stroke={road}
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeDasharray="0.1 4.4"
+      />
+      <circle cx="10" cy="26.5" r="3" fill="#6E9BE6" />
+      <circle cx="26" cy="9.5" r="3.5" fill="#B5A36A" />
+    </svg>
+  );
+}
+
+export function Wordmark({ tone = 'dark' }: { tone?: 'dark' | 'light' }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <Logo tone={tone} />
+      <span
+        className={`text-lg font-bold tracking-[-0.01em] ${tone === 'dark' ? 'text-whitman-blue' : 'text-white'}`}
+      >
+        Whitman Carpool
+      </span>
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Layout pieces                                                       */
+/* ------------------------------------------------------------------ */
+
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+      <div className="max-w-2xl">
+        <h1 className="text-title">{title}</h1>
+        {description && <p className="mt-1.5 text-ink-soft">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Feedback                                                            */
+/* ------------------------------------------------------------------ */
+
+const ALERT_STYLES = {
+  error: { box: 'border-red-200 bg-red-50 text-red-800', Icon: AlertCircle },
+  success: { box: 'border-emerald-200 bg-emerald-50 text-emerald-800', Icon: CheckCircle2 },
+  info: { box: 'border-sky/20 bg-sky-50 text-whitman-blue', Icon: Info },
+} as const;
+
+export function Alert({
+  tone = 'error',
+  children,
+  onRetry,
+  onDismiss,
+  className = '',
+}: {
+  tone?: keyof typeof ALERT_STYLES;
+  children: ReactNode;
+  onRetry?: () => void;
+  onDismiss?: () => void;
+  className?: string;
+}) {
+  const { box, Icon } = ALERT_STYLES[tone];
+  return (
+    <div
+      role={tone === 'error' ? 'alert' : 'status'}
+      className={`animate-pop flex items-start gap-3 rounded-control border px-4 py-3 text-[0.9375rem] ${box} ${className}`}
+    >
+      <Icon size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <div className="min-w-0 flex-1">{children}</div>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="-my-1 inline-flex min-h-[32px] items-center gap-1.5 rounded-md px-2 font-semibold underline-offset-2 hover:underline"
+        >
+          <RefreshCw size={14} aria-hidden="true" />
+          Try again
+        </button>
+      )}
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="-m-1 rounded-md p-1 opacity-70 transition-opacity hover:opacity-100"
+          aria-label="Dismiss"
+        >
+          <X size={16} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon,
+  title,
+  children,
+  action,
+}: {
+  icon: ReactNode;
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="animate-fade-in rounded-panel border border-dashed border-[#C7D0DB] px-6 py-12 text-center">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-white text-whitman-blue shadow-card">
+        {icon}
+      </div>
+      <h2 className="text-subhead text-whitman-blue">{title}</h2>
+      {children && <p className="mx-auto mt-1.5 max-w-sm text-ink-soft">{children}</p>}
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
+    </div>
+  );
+}
+
+export function Spinner({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" fill="none" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* People & status                                                     */
+/* ------------------------------------------------------------------ */
+
+export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+  const dims = { sm: 'h-8 w-8 text-sm', md: 'h-10 w-10 text-base', lg: 'h-16 w-16 text-2xl' }[size];
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-primary-50 font-bold text-whitman-blue ${dims}`}
+    >
+      {name.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+const STATUS: Record<string, { label: string; className: string }> = {
+  CONFIRMED: { label: 'Confirmed', className: 'bg-emerald-50 text-emerald-800' },
+  PENDING: { label: 'Pending', className: 'bg-amber-50 text-amber-800' },
+  REJECTED: { label: 'Declined', className: 'bg-red-50 text-red-800' },
+  ACTIVE: { label: 'Active', className: 'bg-sky-50 text-sky' },
+  COMPLETED: { label: 'Completed', className: 'bg-slate-100 text-slate-700' },
+  CANCELLED: { label: 'Cancelled', className: 'bg-red-50 text-red-800' },
+  OPEN: { label: 'Open', className: 'bg-sky-50 text-sky' },
+  FULFILLED: { label: 'Matched', className: 'bg-emerald-50 text-emerald-800' },
+};
+
+export function StatusBadge({ status }: { status: string }) {
+  const s = STATUS[status] ?? { label: status, className: 'bg-slate-100 text-slate-700' };
+  return <span className={`badge ${s.className}`}>{s.label}</span>;
+}
+
+/* ------------------------------------------------------------------ */
+/* Route line                                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Vertical route: origin dot, dotted road, destination pin. Used on ride
+ * cards and the ride detail header so trips read the same everywhere.
+ */
+export function RouteLine({
+  origin,
+  destination,
+  size = 'md',
+  tone = 'dark',
+}: {
+  origin: string;
+  destination: string;
+  size?: 'md' | 'lg';
+  tone?: 'dark' | 'light';
+}) {
+  const dest = splitPlace(destination);
+  const lg = size === 'lg';
+  const muted = tone === 'dark' ? 'text-ink-soft' : 'text-primary-100';
+  const strong = tone === 'dark' ? 'text-whitman-blue' : 'text-white';
+  const road = tone === 'dark' ? 'border-[#B9C4D2]' : 'border-white/40';
+
+  return (
+    <div className="flex gap-3">
+      <div className={`flex flex-col items-center ${lg ? 'pt-1.5' : 'pt-1'}`} aria-hidden="true">
+        <span className={`rounded-full border-2 border-sky bg-white ${lg ? 'h-3.5 w-3.5' : 'h-3 w-3'}`} />
+        <span className={`my-1 w-0 flex-1 border-l-2 border-dotted ${road}`} />
+        <svg width={lg ? 16 : 14} height={lg ? 20 : 17} viewBox="0 0 14 17" className="shrink-0">
+          <path d="M7 16.5S1 10.6 1 6.6a6 6 0 1 1 12 0c0 4-6 9.9-6 9.9Z" fill="#B5A36A" />
+          <circle cx="7" cy="6.5" r="2.2" fill={tone === 'dark' ? '#FFFFFF' : '#002855'} />
+        </svg>
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className={`truncate ${lg ? 'text-base' : 'text-sm'} ${muted}`}>
+          <span className="sr-only">From </span>
+          {origin}
+        </p>
+        <p
+          className={`mt-2 font-bold leading-tight ${strong} ${lg ? 'text-heading' : 'text-[1.1875rem]'}`}
+        >
+          <span className="sr-only">To </span>
+          {dest.name}
+          {dest.code && (
+            <span
+              className={`ml-2 inline-block translate-y-[-2px] rounded px-1.5 py-0.5 align-middle text-xs font-bold tracking-wide ${
+                tone === 'dark' ? 'bg-whitman-blue text-white' : 'bg-white text-whitman-blue'
+              }`}
+            >
+              {dest.code}
+            </span>
+          )}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Seats                                                               */
+/* ------------------------------------------------------------------ */
+
+/** One pip per seat: filled pips are open seats. */
+export function SeatPips({ available, total }: { available: number; total: number }) {
+  return (
+    <span className="inline-flex gap-1" aria-hidden="true">
+      {Array.from({ length: total }, (_, i) => (
+        <span
+          key={i}
+          className={`h-2.5 w-2.5 rounded-full ${i < available ? 'bg-sky' : 'border border-[#B9C4D2] bg-transparent'}`}
+        />
+      ))}
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Dialog                                                              */
+/* ------------------------------------------------------------------ */
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Modal dialog with a focus trap, Escape to close, scroll lock, and focus
+ * returned to the element that opened it.
+ */
+export function Dialog({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  initialFocusRef,
+  size = 'md',
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description?: ReactNode;
+  children: ReactNode;
+  initialFocusRef?: RefObject<HTMLElement>;
+  size?: 'sm' | 'md';
+}) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const descId = useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const panel = panelRef.current;
+    const first = initialFocusRef?.current ?? panel?.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
+    first?.focus();
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !panel) return;
+      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (items.length === 0) return;
+      const firstItem = items[0];
+      const lastItem = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === firstItem) {
+        e.preventDefault();
+        lastItem.focus();
+      } else if (!e.shiftKey && document.activeElement === lastItem) {
+        e.preventDefault();
+        firstItem.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      previouslyFocused?.focus?.();
+    };
+  }, [open, initialFocusRef]);
+
+  if (!open) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4">
+      <div className="dialog-backdrop absolute inset-0 bg-whitman-navy/50" onClick={onClose} aria-hidden="true" />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descId : undefined}
+        tabIndex={-1}
+        className={`dialog-panel relative max-h-[92vh] w-full overflow-y-auto rounded-t-panel bg-white p-6 shadow-dialog outline-none sm:rounded-panel ${
+          size === 'sm' ? 'sm:max-w-sm' : 'sm:max-w-lg'
+        }`}
+      >
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div>
+            <h2 id={titleId} className="text-subhead">
+              {title}
+            </h2>
+            {description && (
+              <p id={descId} className="mt-1 text-ink-soft">
+                {description}
+              </p>
+            )}
+          </div>
+          <button type="button" onClick={onClose} className="btn-ghost btn-icon -mr-2 -mt-2" aria-label="Close">
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+export function ConfirmDialog({
+  open,
+  title,
+  description,
+  confirmLabel,
+  cancelLabel = 'Keep it',
+  busy = false,
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  title: string;
+  description: ReactNode;
+  confirmLabel: string;
+  cancelLabel?: string;
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  return (
+    <Dialog
+      open={open}
+      onClose={busy ? () => {} : onCancel}
+      title={title}
+      description={description}
+      initialFocusRef={cancelRef}
+      size="sm"
+    >
+      <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button ref={cancelRef} type="button" onClick={onCancel} disabled={busy} className="btn-secondary">
+          {cancelLabel}
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={busy}
+          className="btn bg-red-700 text-white hover:bg-red-800"
+        >
+          {busy && <Spinner />}
+          {confirmLabel}
+        </button>
+      </div>
+    </Dialog>
+  );
+}

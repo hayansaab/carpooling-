@@ -1,6 +1,8 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
+import RoadScene from './components/RoadScene';
+import { Wordmark } from './components/ui';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
@@ -12,15 +14,26 @@ import MyRidesPage from './pages/MyRidesPage';
 import ProfilePage from './pages/ProfilePage';
 import AdminDashboard from './pages/AdminDashboard';
 
+// Shown only while a saved session token is being checked with the server.
+function SessionCheck() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-whitman-blue">
+      <Wordmark tone="light" />
+      <div className="mt-8 w-full max-w-md overflow-hidden">
+        <RoadScene driving />
+        <p role="status" className="bg-[#001a3a] py-2.5 text-center text-sm font-semibold text-white/90">
+          Checking your session…
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
   const { isAuthenticated, isLoading, user } = useAuth();
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-whitman-blue"></div>
-      </div>
-    );
+    return <SessionCheck />;
   }
 
   if (!isAuthenticated) {
@@ -38,11 +51,7 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-whitman-blue"></div>
-      </div>
-    );
+    return <SessionCheck />;
   }
 
   if (isAuthenticated) {

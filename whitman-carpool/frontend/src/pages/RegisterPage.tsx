@@ -1,40 +1,39 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AlertCircle, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { Car, Mail, Lock, User, AlertCircle, Check, Key } from 'lucide-react';
+import AuthShell from '../components/AuthShell';
+import PasswordInput from '../components/PasswordInput';
+import { Alert, Spinner } from '../components/ui';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
   const { register, verify } = useAuth();
-  
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
-  
+  const [touched, setTouched] = useState({ email: false, password: false });
+
   const [requiresVerification, setRequiresVerification] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const inFlight = useRef(false);
 
-  const isValidEmail = email.endsWith('@whitman.edu');
+  const isValidEmail = email.trim().toLowerCase().endsWith('@whitman.edu');
   const isValidPassword = password.length >= 8;
+  const emailError = touched.email && email && !isValidEmail ? 'Use your @whitman.edu email address.' : '';
+  const passwordError = touched.password && password && !isValidPassword ? 'Use at least 8 characters.' : '';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setTouched({ email: true, password: true });
     setError('');
+    if (!isValidEmail || !isValidPassword || inFlight.current) return;
 
-    if (!isValidEmail) {
-      setError('Please use your Whitman College email (@whitman.edu)');
-      return;
-    }
-
-    if (!isValidPassword) {
-      setError('Password must be at least 8 characters');
-      return;
-    }
-
+    inFlight.current = true;
     setIsLoading(true);
-
     try {
       const response = await register(email, password, name);
       if (response && response.status === 'pending_verification') {
@@ -45,196 +44,187 @@ export default function RegisterPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed');
     } finally {
+      inFlight.current = false;
       setIsLoading(false);
     }
   };
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
     setError('');
     setIsLoading(true);
-
     try {
       await verify(email, verificationCode);
       navigate('/rides');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed');
     } finally {
+      inFlight.current = false;
       setIsLoading(false);
     }
   };
 
+  const status = isLoading
+    ? requiresVerification
+      ? 'Checking your code…'
+      : 'Creating your account…'
+    : null;
+
   return (
-    <div className="min-h-screen bg-whitman-blue flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-white rounded-2xl shadow-lg mb-4">
-            <Car className="text-whitman-blue" size={32} />
-          </div>
-          <h1 className="font-display text-3xl font-bold text-white">Whitman Carpool</h1>
-        </div>
+    <AuthShell driving={isLoading} status={status}>
+      {!requiresVerification ? (
+        <>
+          <h1 className="text-heading">Create your account</h1>
+          <p className="mt-1.5 text-ink-soft">You’ll need a Whitman email. We’ll send a code to confirm it.</p>
 
-        {/* Form Card */}
-        <div className="bg-white rounded-2xl shadow-xl p-8">
-          <h2 className="text-2xl font-semibold text-gray-900 mb-6">
-            {requiresVerification ? 'Verify your email' : 'Create your account'}
-          </h2>
+          {error && <Alert className="mt-6">{error}</Alert>}
 
-          {error && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2 text-red-700">
-              <AlertCircle size={18} className="shrink-0 mt-0.5" />
-              <span className="text-sm">{error}</span>
+          <form onSubmit={handleSubmit} className="mt-6 space-y-5" aria-busy={isLoading}>
+            <div>
+              <label className="label" htmlFor="name">
+                Full name
+              </label>
+              <input
+                id="name"
+                type="text"
+                autoComplete="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="input"
+                required
+              />
             </div>
-          )}
 
-          {!requiresVerification ? (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="label" htmlFor="name">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                  <input
-                    id="name"
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="input pl-10"
-                    placeholder="Your name"
-                    required
+            <div>
+              <label className="label" htmlFor="email">
+                Whitman email
+              </label>
+              <div className="relative">
+                <input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+                  className="input pr-11"
+                  placeholder="you@whitman.edu"
+                  aria-invalid={!!emailError}
+                  aria-describedby={emailError ? 'email-error' : undefined}
+                  required
+                />
+                {isValidEmail && (
+                  <Check
+                    className="animate-pop absolute right-3.5 top-1/2 -translate-y-1/2 text-emerald-600"
+                    size={18}
+                    aria-hidden="true"
                   />
-                </div>
-              </div>
-
-              <div>
-                <label className="label" htmlFor="email">
-                  Whitman Email
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                  <input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="input pl-10"
-                    placeholder="you@whitman.edu"
-                    required
-                  />
-                  {email && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                      {isValidEmail ? (
-                        <Check className="text-green-500" size={18} />
-                      ) : (
-                        <span className="text-xs text-red-500">@whitman.edu required</span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <label className="label" htmlFor="password">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                  <input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="input pl-10"
-                    placeholder="At least 8 characters"
-                    required
-                  />
-                  {password && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                      {isValidPassword ? (
-                        <Check className="text-green-500" size={18} />
-                      ) : (
-                        <span className="text-xs text-red-500">Min 8 chars</span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isLoading || !isValidEmail || !isValidPassword}
-                className="btn-primary w-full py-3"
-              >
-                {isLoading ? (
-                  <span className="flex items-center gap-2">
-                    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    Creating account...
-                  </span>
-                ) : (
-                  'Create account'
                 )}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerify} className="space-y-4">
-              <p className="text-sm text-gray-600 mb-4">
-                We've sent a 6-digit verification code to <strong>{email}</strong>. Please enter it below to verify your account.
-              </p>
-              <div>
-                <label className="label" htmlFor="code">
-                  Verification Code
-                </label>
-                <div className="relative">
-                  <Key className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                  <input
-                    id="code"
-                    type="text"
-                    value={verificationCode}
-                    onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    className="input pl-10 tracking-widest text-lg font-mono"
-                    placeholder="123456"
-                    required
-                    pattern="\d{6}"
-                    maxLength={6}
-                  />
-                </div>
               </div>
+              {emailError && (
+                <p id="email-error" className="field-error">
+                  <AlertCircle size={14} aria-hidden="true" />
+                  {emailError}
+                </p>
+              )}
+            </div>
 
-              <button
-                type="submit"
-                disabled={isLoading || verificationCode.length !== 6}
-                className="btn-primary w-full py-3"
-              >
-                {isLoading ? (
-                  <span className="flex items-center gap-2">
-                    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    Verifying...
-                  </span>
-                ) : (
-                  'Verify Code'
-                )}
-              </button>
-            </form>
-          )}
+            <div>
+              <label className="label" htmlFor="password">
+                Password
+              </label>
+              <PasswordInput
+                id="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+                aria-invalid={!!passwordError}
+                aria-describedby={passwordError ? 'password-error' : 'password-hint'}
+                required
+              />
+              {passwordError ? (
+                <p id="password-error" className="field-error">
+                  <AlertCircle size={14} aria-hidden="true" />
+                  {passwordError}
+                </p>
+              ) : (
+                <p id="password-hint" className="hint">
+                  At least 8 characters.
+                </p>
+              )}
+            </div>
 
-          {!requiresVerification && (
-            <p className="mt-6 text-center text-sm text-gray-600">
-              Already have an account?{' '}
-              <Link to="/login" className="link font-medium">
-                Sign in
-              </Link>
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
+            <button type="submit" disabled={isLoading} data-loading={isLoading || undefined} className="btn-primary w-full">
+              {isLoading ? (
+                <>
+                  <Spinner />
+                  Creating account…
+                </>
+              ) : (
+                'Create account'
+              )}
+            </button>
+          </form>
+
+          <p className="mt-8 text-center text-ink-soft">
+            Already have an account?{' '}
+            <Link to="/login" className="link">
+              Sign in
+            </Link>
+          </p>
+        </>
+      ) : (
+        <>
+          <h1 className="text-heading">Check your email</h1>
+          <p className="mt-1.5 text-ink-soft">
+            We sent a 6-digit code to <strong className="font-semibold text-ink">{email}</strong>. Enter it to
+            confirm your account.
+          </p>
+
+          {error && <Alert className="mt-6">{error}</Alert>}
+
+          <form onSubmit={handleVerify} className="mt-6 space-y-5" aria-busy={isLoading}>
+            <div>
+              <label className="label" htmlFor="code">
+                Verification code
+              </label>
+              <input
+                id="code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={verificationCode}
+                onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                className="input text-center text-xl font-semibold tracking-[0.5em]"
+                placeholder="000000"
+                required
+                pattern="\d{6}"
+                maxLength={6}
+                autoFocus
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading || verificationCode.length !== 6}
+              data-loading={isLoading || undefined}
+              className="btn-primary w-full"
+            >
+              {isLoading ? (
+                <>
+                  <Spinner />
+                  Checking code…
+                </>
+              ) : (
+                'Verify and continue'
+              )}
+            </button>
+          </form>
+        </>
+      )}
+    </AuthShell>
   );
 }

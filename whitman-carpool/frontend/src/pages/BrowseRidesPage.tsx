@@ -1,51 +1,36 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Car, Plus, Search, X } from 'lucide-react';
 import { api } from '../utils/api';
 import { Ride } from '../types';
-import {
-  Search,
-  Calendar,
-  Clock,
-  Users,
-  DollarSign,
-  CheckCircle,
-  Filter,
-  X,
-  Plus,
-  Hand,
-} from 'lucide-react';
-import RideRequestsPage from './RideRequestsPage';
-import PostRidePage from './PostRidePage';
-
-type Panel = 'filters' | 'requests' | 'add' | null;
+import { dayKey, formatDayHeading, plural } from '../utils/format';
+import RideCard from '../components/RideCard';
+import { Alert, EmptyState, PageHeader } from '../components/ui';
 
 export default function BrowseRidesPage() {
   const [rides, setRides] = useState<Ride[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  // Only one of Filters / Requests / Add Ride is open at a time; clicking the
-  // active button again returns to the plain Browse Rides view.
-  const [activePanel, setActivePanel] = useState<Panel>(null);
-  const showFilters = activePanel === 'filters';
-  const togglePanel = (panel: Exclude<Panel, null>) =>
-    setActivePanel((current) => (current === panel ? null : panel));
 
   // Filters
   const [destination, setDestination] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  // The filters the current results were fetched with, so the empty state
+  // reflects what was searched rather than what's half-typed.
+  const [applied, setApplied] = useState(false);
 
-  const fetchRides = async () => {
+  const fetchRides = async (filters: { destination?: string; dateFrom?: string; dateTo?: string } = {}) => {
     setIsLoading(true);
     setError('');
     try {
-      const filters: Record<string, string | undefined> = {};
-      if (destination) filters.destination = destination;
-      if (dateFrom) filters.dateFrom = dateFrom;
-      if (dateTo) filters.dateTo = dateTo;
-
-      const { rides } = await api.getRides(filters);
+      const { rides } = await api.getRides({
+        destination: filters.destination || undefined,
+        dateFrom: filters.dateFrom || undefined,
+        dateTo: filters.dateTo || undefined,
+      });
       setRides(rides);
+      setApplied(Boolean(filters.destination || filters.dateFrom || filters.dateTo));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load rides');
     } finally {
@@ -59,7 +44,7 @@ export default function BrowseRidesPage() {
 
   const handleFilter = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchRides();
+    fetchRides({ destination, dateFrom, dateTo });
   };
 
   const clearFilters = () => {
@@ -69,228 +54,176 @@ export default function BrowseRidesPage() {
     fetchRides();
   };
 
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
-  };
+  const hasFilterInput = Boolean(destination || dateFrom || dateTo);
+
+  // The API returns rides soonest first; group them into departure days.
+  const days = useMemo(() => {
+    const groups: { key: string; heading: string; rides: Ride[] }[] = [];
+    for (const ride of rides) {
+      const key = dayKey(ride.departureDate);
+      const last = groups[groups.length - 1];
+      if (last && last.key === key) last.rides.push(ride);
+      else groups.push({ key, heading: formatDayHeading(ride.departureDate), rides: [ride] });
+    }
+    return groups;
+  }, [rides]);
 
   return (
-    <div className="animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-whitman-blue">
-            {activePanel === 'requests'
-              ? 'Ride Requests'
-              : activePanel === 'add'
-                ? 'Post a Ride'
-                : 'Browse'}
-          </h1>
-          <p className="text-gray-600 mt-1">
-            {activePanel === 'requests'
-              ? 'Students looking for rides, can you help?'
-              : activePanel === 'add'
-                ? 'Share your trip with fellow Whitman students'
-                : 'Find your next ride with fellow Whitman students'}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => togglePanel('filters')}
-            aria-pressed={showFilters}
-            className={`btn ${showFilters ? 'btn-primary' : 'btn-secondary'} gap-2`}
-          >
-            <Filter size={18} />
-            Filters
-            {(destination || dateFrom || dateTo) && (
-              <span className="bg-whitman-gold text-whitman-navy text-xs px-2 py-0.5 rounded-full">
-                Active
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => togglePanel('requests')}
-            aria-pressed={activePanel === 'requests'}
-            className={`btn ${activePanel === 'requests' ? 'btn-primary' : 'btn-secondary'} gap-2`}
-          >
-            <Hand size={18} />
-            Requests
-          </button>
-          <button
-            onClick={() => togglePanel('add')}
-            aria-pressed={activePanel === 'add'}
-            className={`btn ${activePanel === 'add' ? 'btn-primary' : 'btn-secondary'} gap-2`}
-          >
-            <Plus size={18} />
-            Add Ride
-          </button>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title="Find a ride"
+        description="Upcoming trips posted by Whitman students, soonest first."
+        actions={
+          <Link to="/post-ride" className="btn-primary hidden md:inline-flex">
+            <Plus size={18} aria-hidden="true" />
+            Offer a ride
+          </Link>
+        }
+      />
 
-      {/* Filters Panel */}
-      {showFilters && (
-        <form onSubmit={handleFilter} className="card p-4 mb-6">
-          <div className="grid sm:grid-cols-4 gap-4">
-            <div>
-              <label className="label">Destination</label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                <input
-                  type="text"
-                  value={destination}
-                  onChange={(e) => setDestination(e.target.value)}
-                  className="input pl-9"
-                  placeholder="e.g., Seattle, PDX..."
-                />
-              </div>
-            </div>
-            <div>
-              <label className="label">From Date</label>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="input"
-              />
-            </div>
-            <div>
-              <label className="label">To Date</label>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="input"
-              />
-            </div>
-            <div className="flex items-end gap-2">
-              <button type="submit" className="btn-primary flex-1">
-                Apply
-              </button>
-              <button type="button" onClick={clearFilters} className="btn-ghost p-2.5">
-                <X size={18} />
-              </button>
-            </div>
+      <form
+        onSubmit={handleFilter}
+        role="search"
+        aria-label="Filter rides"
+        className="card mb-8 grid gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+      >
+        <div className="sm:col-span-2 lg:col-span-1">
+          <label className="label" htmlFor="filter-destination">
+            Where to?
+          </label>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint"
+              size={18}
+              aria-hidden="true"
+            />
+            <input
+              id="filter-destination"
+              type="search"
+              value={destination}
+              onChange={(e) => setDestination(e.target.value)}
+              className="input pl-10"
+              placeholder="Seattle, PDX, Spokane…"
+            />
           </div>
-        </form>
+        </div>
+        <div>
+          <label className="label" htmlFor="filter-from">
+            Leaving after
+          </label>
+          <input
+            id="filter-from"
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="input"
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="filter-to">
+            Leaving before
+          </label>
+          <input
+            id="filter-to"
+            type="date"
+            value={dateTo}
+            min={dateFrom || undefined}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="input"
+          />
+        </div>
+        <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-1">
+          <button type="submit" className="btn-primary flex-1 lg:flex-none" disabled={isLoading}>
+            Search
+          </button>
+          {(hasFilterInput || applied) && (
+            <button type="button" onClick={clearFilters} className="btn-ghost animate-pop" disabled={isLoading}>
+              <X size={18} aria-hidden="true" />
+              Clear
+            </button>
+          )}
+        </div>
+      </form>
+
+      {error && (
+        <Alert className="mb-6" onRetry={() => fetchRides({ destination, dateFrom, dateTo })}>
+          {error}
+        </Alert>
       )}
 
-      {activePanel === 'requests' ? (
-        <RideRequestsPage
-          embedded
-          onOfferRide={() => setActivePanel('add')}
-          onBrowse={() => setActivePanel(null)}
-        />
-      ) : activePanel === 'add' ? (
-        <PostRidePage embedded />
-      ) : (
-        <>
-          {/* Error State */}
-          {error && (
-            <div className="card p-4 bg-red-50 border-red-200 text-red-700 mb-6">
-              {error}
-            </div>
-          )}
+      <p className="sr-only" aria-live="polite">
+        {isLoading ? 'Loading rides' : error ? '' : `${plural(rides.length, 'ride')} found`}
+      </p>
 
-          {/* Loading State */}
-          {isLoading ? (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="card p-4 animate-pulse">
-                  <div className="h-4 bg-gray-200 rounded w-3/4 mb-3"></div>
-                  <div className="h-3 bg-gray-200 rounded w-1/2 mb-4"></div>
-                  <div className="h-20 bg-gray-100 rounded"></div>
+      {isLoading ? (
+        <div aria-hidden="true">
+          <div className="skeleton mb-4 h-6 w-40" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="card p-5">
+                <div className="mb-5 flex justify-between">
+                  <div className="skeleton h-6 w-20" />
+                  <div className="skeleton h-5 w-24" />
                 </div>
-              ))}
-            </div>
-          ) : rides.length === 0 ? (
-            /* Empty State */
-            <div className="card p-12 text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-gray-100 rounded-full mb-4">
-                <Search className="text-gray-400" size={28} />
+                <div className="skeleton mb-3 h-4 w-32" />
+                <div className="skeleton h-6 w-56" />
+                <div className="mt-5 flex items-center gap-3 border-t border-line pt-4">
+                  <div className="skeleton h-8 w-8 rounded-full" />
+                  <div className="skeleton h-4 w-28" />
+                </div>
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">No rides found</h3>
-              <p className="text-gray-600">
-                {destination || dateFrom || dateTo
-                  ? 'Try adjusting your filters or check back later.'
-                  : 'Be the first to offer a ride!'}
-              </p>
-            </div>
-          ) : (
-            /* Rides Grid */
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {rides.map((ride) => (
-                <Link
-                  key={ride.id}
-                  to={`/rides/${ride.id}`}
-                  className="card-hover p-4 flex flex-col"
-                >
-                  {/* Route */}
-                  <div className="flex items-start gap-3 mb-3">
-                    <div className="flex flex-col items-center">
-                      <div className="w-2 h-2 rounded-full bg-whitman-blue"></div>
-                      <div className="w-0.5 h-8 bg-gray-200"></div>
-                      <div className="w-2 h-2 rounded-full bg-whitman-gold"></div>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-gray-500 truncate">{ride.origin}</p>
-                      <div className="my-1"></div>
-                      <p className="font-medium text-gray-900 truncate">{ride.destination}</p>
-                    </div>
-                  </div>
-
-                  {/* Details */}
-                  <div className="flex flex-wrap gap-3 text-sm text-gray-600 mb-3">
-                    <span className="flex items-center gap-1">
-                      <Calendar size={14} />
-                      {formatDate(ride.departureDate)}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Clock size={14} />
-                      {ride.departureTime}
-                    </span>
-                  </div>
-
-                  {/* Meta */}
-                  <div className="flex items-center justify-between mt-auto pt-3 border-t border-gray-100">
-                    <div className="flex items-center gap-3">
-                      <span className="flex items-center gap-1 text-sm">
-                        <Users size={14} className="text-gray-400" />
-                        <span className={ride.availableSeats === 0 ? 'text-red-500' : 'text-gray-600'}>
-                          {ride.availableSeats} seat{ride.availableSeats !== 1 ? 's' : ''}
-                        </span>
-                      </span>
-                      {ride.contributionAmount && (
-                        <span className="flex items-center gap-1 text-sm text-gray-600">
-                          <DollarSign size={14} className="text-gray-400" />
-                          ${ride.contributionAmount}
-                        </span>
-                      )}
-                    </div>
-                    {ride.driver.isVerified && (
-                      <span className="badge-verified flex items-center gap-1">
-                        <CheckCircle size={12} />
-                        Verified
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Driver */}
-                  <div className="mt-3 pt-3 border-t border-gray-100">
-                    <p className="text-sm text-gray-600">
-                      Driver: <span className="font-medium text-gray-900">{ride.driver.name}</span>
-                      {ride.driver.classYear && (
-                        <span className="text-gray-400"> · Class of {ride.driver.classYear}</span>
-                      )}
-                    </p>
-                  </div>
+            ))}
+          </div>
+        </div>
+      ) : error ? null : rides.length === 0 ? (
+        applied ? (
+          <EmptyState
+            icon={<Search size={22} />}
+            title="No rides match those filters"
+            action={
+              <button type="button" onClick={clearFilters} className="btn-secondary">
+                Clear filters
+              </button>
+            }
+          >
+            Try a wider date range, or post a request so drivers know you need a seat.
+          </EmptyState>
+        ) : (
+          <EmptyState
+            icon={<Car size={22} />}
+            title="No upcoming rides yet"
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link to="/post-ride" className="btn-primary">
+                  Offer a ride
                 </Link>
-              ))}
-            </div>
-          )}
-        </>
+                <Link to="/requests" className="btn-secondary">
+                  Request a ride
+                </Link>
+              </div>
+            }
+          >
+            Driving somewhere? Post your trip so other students can join.
+          </EmptyState>
+        )
+      ) : (
+        <div className="space-y-10">
+          {days.map((day) => (
+            <section key={day.key} aria-labelledby={`day-${day.key}`}>
+              <div className="mb-4 flex items-baseline gap-3">
+                <h2 id={`day-${day.key}`} className="text-subhead">
+                  {day.heading}
+                </h2>
+                <span className="text-sm text-ink-soft">{plural(day.rides.length, 'ride')}</span>
+              </div>
+              <div className="stagger grid gap-4 sm:grid-cols-2">
+                {day.rides.map((ride, i) => (
+                  <RideCard key={ride.id} ride={ride} style={{ '--i': i } as React.CSSProperties} />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
       )}
     </div>
   );

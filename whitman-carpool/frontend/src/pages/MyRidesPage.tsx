@@ -1,17 +1,9 @@
-import { useState, useEffect } from 'react';
+import { CSSProperties, KeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Car, ChevronRight, Hand, Users } from 'lucide-react';
 import { api } from '../utils/api';
-import {
-  Car,
-  Users,
-  Hand,
-  Calendar,
-  Clock,
-  MapPin,
-  CheckCircle,
-  AlertCircle,
-  ChevronRight,
-} from 'lucide-react';
+import { formatTime, splitPlace } from '../utils/format';
+import { Alert, ConfirmDialog, EmptyState, PageHeader, StatusBadge } from '../components/ui';
 
 interface MyRidesData {
   driving: any[];
@@ -19,314 +11,348 @@ interface MyRidesData {
   requests: any[];
 }
 
+type TabId = 'driving' | 'riding' | 'requests';
+
+/** Calendar-page date block used at the start of each trip row. */
+function DateStub({ date }: { date: string }) {
+  const d = new Date(date);
+  return (
+    <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-control bg-primary-50 text-whitman-blue">
+      <span className="text-xs font-semibold leading-none">
+        {d.toLocaleDateString('en-US', { month: 'short' })}
+      </span>
+      <span className="mt-1 text-xl font-bold leading-none">{d.getDate()}</span>
+    </div>
+  );
+}
+
+function TripRow({
+  to,
+  date,
+  origin,
+  destination,
+  meta,
+  status,
+  children,
+  style,
+}: {
+  style?: CSSProperties;
+  to?: string;
+  date: string;
+  origin: string;
+  destination: string;
+  meta?: ReactNode;
+  status: string;
+  children?: ReactNode;
+}) {
+  const dest = splitPlace(destination);
+  const body = (
+    <div className="flex items-center gap-4">
+      <DateStub date={date} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="min-w-0 font-bold text-whitman-blue">
+            {dest.name}
+            {dest.code && <span className="ml-1.5 text-sm font-semibold text-ink-soft">{dest.code}</span>}
+          </p>
+          <StatusBadge status={status} />
+        </div>
+        <p className="text-sm text-ink-soft">
+          From {origin}
+          {meta && <>, {meta}</>}
+        </p>
+      </div>
+      {to && <ChevronRight size={20} className="shrink-0 text-ink-faint transition-transform duration-base group-hover:translate-x-0.5" aria-hidden="true" />}
+    </div>
+  );
+
+  return (
+    <li style={style}>
+      {to ? (
+        <Link to={to} className="card-hover group block p-4 sm:p-5">
+          {body}
+        </Link>
+      ) : (
+        <div className="card p-4 sm:p-5">
+          {body}
+          {children}
+        </div>
+      )}
+    </li>
+  );
+}
+
 export default function MyRidesPage() {
   const [data, setData] = useState<MyRidesData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState<'driving' | 'riding' | 'requests'>('driving');
+  const [actionError, setActionError] = useState('');
+  const [activeTab, setActiveTab] = useState<TabId>('driving');
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const tabRefs = useRef<Record<TabId, HTMLButtonElement | null>>({ driving: null, riding: null, requests: null });
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const result = await api.getMyRides();
-        setData(result);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load rides');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
-
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'CONFIRMED':
-        return <span className="badge-confirmed">Confirmed</span>;
-      case 'PENDING':
-        return <span className="badge-pending">Pending</span>;
-      case 'REJECTED':
-        return <span className="badge bg-red-100 text-red-800">Rejected</span>;
-      case 'ACTIVE':
-        return <span className="badge bg-green-100 text-green-800">Active</span>;
-      case 'COMPLETED':
-        return <span className="badge bg-gray-100 text-gray-800">Completed</span>;
-      case 'CANCELLED':
-        return <span className="badge bg-red-100 text-red-800">Cancelled</span>;
-      case 'OPEN':
-        return <span className="badge bg-blue-100 text-blue-800">Open</span>;
-      case 'FULFILLED':
-        return <span className="badge-confirmed">Fulfilled</span>;
-      default:
-        return <span className="badge bg-gray-100 text-gray-800">{status}</span>;
+  const fetchData = async () => {
+    setIsLoading(true);
+    setError('');
+    try {
+      setData(await api.getMyRides());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load rides');
+    } finally {
+      setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
 
   const tabs = [
     { id: 'driving' as const, label: 'Driving', icon: Car, count: data?.driving.length || 0 },
     { id: 'riding' as const, label: 'Riding', icon: Users, count: data?.riding.length || 0 },
-    { id: 'requests' as const, label: 'My Requests', icon: Hand, count: data?.requests.length || 0 },
+    { id: 'requests' as const, label: 'Requests', icon: Hand, count: data?.requests.length || 0 },
   ];
 
-  const handleCancelRequest = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this request?')) return;
-    try {
-      await api.cancelRideRequest(id);
-      // Reload data
-      const result = await api.getMyRides();
-      setData(result);
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to delete request');
+  // Arrow keys move between tabs, per the WAI-ARIA tabs pattern.
+  const onTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const ids = tabs.map((t) => t.id);
+    const index = ids.indexOf(activeTab);
+    let next: TabId | null = null;
+    if (e.key === 'ArrowRight') next = ids[(index + 1) % ids.length];
+    if (e.key === 'ArrowLeft') next = ids[(index - 1 + ids.length) % ids.length];
+    if (e.key === 'Home') next = ids[0];
+    if (e.key === 'End') next = ids[ids.length - 1];
+    if (next) {
+      e.preventDefault();
+      setActiveTab(next);
+      tabRefs.current[next]?.focus();
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="animate-pulse">
-        <div className="h-8 bg-gray-200 rounded w-1/3 mb-6"></div>
-        <div className="flex gap-2 mb-6">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-10 bg-gray-200 rounded w-32"></div>
-          ))}
-        </div>
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="card p-4">
-              <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
-              <div className="h-3 bg-gray-200 rounded w-1/2"></div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="card p-8 text-center">
-        <AlertCircle className="mx-auto text-red-500 mb-4" size={48} />
-        <h2 className="text-xl font-semibold text-gray-900 mb-2">{error}</h2>
-      </div>
-    );
-  }
+  const handleCancelRequest = async () => {
+    if (!deleting) return;
+    setBusy(true);
+    setActionError('');
+    try {
+      await api.cancelRideRequest(deleting);
+      setData(await api.getMyRides());
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to delete request');
+    } finally {
+      setBusy(false);
+      setDeleting(null);
+    }
+  };
 
   return (
-    <div className="animate-fade-in">
-      <h1 className="font-display text-3xl font-bold text-whitman-blue mb-6">My Rides</h1>
+    <div>
+      <PageHeader title="My rides" description="Trips you’re driving, seats you’ve requested, and your ride requests." />
 
-      {/* Tabs */}
-      <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
-        {tabs.map(({ id, label, icon: Icon, count }) => (
-          <button
-            key={id}
-            onClick={() => setActiveTab(id)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium whitespace-nowrap transition-colors ${
-              activeTab === id
-                ? 'bg-whitman-blue text-white'
-                : 'bg-white text-gray-600 hover:bg-gray-100'
-            }`}
-          >
-            <Icon size={18} />
-            {label}
-            {count > 0 && (
-              <span
-                className={`text-xs px-2 py-0.5 rounded-full ${
-                  activeTab === id ? 'bg-white/20' : 'bg-gray-200'
-                }`}
-              >
-                {count}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {/* Content */}
-      {activeTab === 'driving' && (
-        <div className="space-y-4">
-          {data?.driving.length === 0 ? (
-            <div className="card p-8 text-center">
-              <Car className="mx-auto text-gray-400 mb-4" size={48} />
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">No rides posted</h3>
-              <p className="text-gray-600 mb-4">
-                You haven't offered any rides yet. Share your next trip!
-              </p>
-              <Link to="/post-ride" className="btn-primary">
-                Post a Ride
-              </Link>
-            </div>
-          ) : (
-            data?.driving.map((ride) => {
-              const pendingCount = ride.participants?.filter(
-                (p: any) => p.status === 'PENDING'
-              ).length || 0;
-              const confirmedCount = ride.participants?.filter(
-                (p: any) => p.status === 'CONFIRMED'
-              ).length || 0;
-
-              return (
-                <Link
-                  key={ride.id}
-                  to={`/rides/${ride.id}`}
-                  className="card-hover p-4 flex items-center gap-4"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <MapPin size={14} className="text-gray-400 shrink-0" />
-                      <p className="font-medium text-gray-900 truncate">
-                        {ride.origin} → {ride.destination}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600">
-                      <span className="flex items-center gap-1">
-                        <Calendar size={14} />
-                        {formatDate(ride.departureDate)}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Clock size={14} />
-                        {ride.departureTime}
-                      </span>
-                      {getStatusBadge(ride.status)}
-                    </div>
-                    {(pendingCount > 0 || confirmedCount > 0) && (
-                      <div className="flex gap-2 mt-2">
-                        {pendingCount > 0 && (
-                          <span className="badge-pending">
-                            {pendingCount} pending request{pendingCount > 1 ? 's' : ''}
-                          </span>
-                        )}
-                        {confirmedCount > 0 && (
-                          <span className="badge-confirmed">
-                            {confirmedCount} confirmed
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <ChevronRight className="text-gray-400 shrink-0" size={20} />
-                </Link>
-              );
-            })
-          )}
-        </div>
-      )}
-
-      {activeTab === 'riding' && (
-        <div className="space-y-4">
-          {data?.riding.length === 0 ? (
-            <div className="card p-8 text-center">
-              <Users className="mx-auto text-gray-400 mb-4" size={48} />
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">No rides joined</h3>
-              <p className="text-gray-600 mb-4">
-                You haven't joined any rides yet. Browse available rides!
-              </p>
-              <Link to="/rides" className="btn-primary">
-                Browse
-              </Link>
-            </div>
-          ) : (
-            data?.riding.map((ride) => (
-              <Link
-                key={ride.id}
-                to={`/rides/${ride.id}`}
-                className="card-hover p-4 flex items-center gap-4"
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <MapPin size={14} className="text-gray-400 shrink-0" />
-                    <p className="font-medium text-gray-900 truncate">
-                      {ride.origin} → {ride.destination}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600">
-                    <span className="flex items-center gap-1">
-                      <Calendar size={14} />
-                      {formatDate(ride.departureDate)}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Clock size={14} />
-                      {ride.departureTime}
-                    </span>
-                    {getStatusBadge(ride.participationStatus)}
-                  </div>
-                  <p className="text-sm text-gray-500 mt-1">
-                    Driver: {ride.driver.name}
-                    {ride.driver.isVerified && (
-                      <CheckCircle className="inline ml-1 text-green-500" size={12} />
-                    )}
-                  </p>
-                </div>
-                <ChevronRight className="text-gray-400 shrink-0" size={20} />
-              </Link>
-            ))
-          )}
-        </div>
-      )}
-
-      {activeTab === 'requests' && (
-        <div className="space-y-4">
-          {data?.requests.length === 0 ? (
-            <div className="card p-8 text-center">
-              <Hand className="mx-auto text-gray-400 mb-4" size={48} />
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">No ride requests</h3>
-              <p className="text-gray-600 mb-4">
-                You haven't requested any rides yet.
-              </p>
-              <Link to="/requests" className="btn-primary">
-                Request a Ride
-              </Link>
-            </div>
-          ) : (
-            data?.requests.map((request) => (
-              <div key={request.id} className="card p-4">
-                <div className="flex items-center gap-2 mb-1">
-                  <MapPin size={14} className="text-gray-400" />
-                  <p className="font-medium text-gray-900">
-                    {request.origin} → {request.destination}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600 mb-2">
-                  <span className="flex items-center gap-1">
-                    <Calendar size={14} />
-                    {formatDate(request.preferredDate)}
-                  </span>
-                  {getStatusBadge(request.status)}
-                </div>
-                {request.notes && (
-                  <p className="text-sm text-gray-500">{request.notes}</p>
-                )}
-                <div className="flex justify-between items-center mt-2">
-                  {request.fulfilledByRide ? (
-                    <Link
-                      to={`/rides/${request.fulfilledByRide.id}`}
-                      className="text-sm text-whitman-blue hover:underline flex items-center gap-1"
-                    >
-                      View matched ride
-                      <ChevronRight size={14} />
-                    </Link>
-                  ) : <div />}
-                  {request.status !== 'CANCELLED' && (
-                    <button
-                      onClick={() => handleCancelRequest(request.id)}
-                      className="text-sm text-red-600 hover:text-red-700 font-medium"
-                    >
-                      Delete Request
-                    </button>
-                  )}
+      {isLoading ? (
+        <div aria-hidden="true">
+          <div className="mb-6 flex gap-2">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="skeleton h-11 w-28" />
+            ))}
+          </div>
+          <div className="space-y-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="card flex items-center gap-4 p-5">
+                <div className="skeleton h-14 w-14" />
+                <div className="flex-1">
+                  <div className="skeleton mb-2 h-5 w-48" />
+                  <div className="skeleton h-4 w-32" />
                 </div>
               </div>
-            ))
-          )}
+            ))}
+          </div>
         </div>
+      ) : error ? (
+        <Alert onRetry={fetchData}>{error}</Alert>
+      ) : (
+        <>
+          <div
+            role="tablist"
+            aria-label="My rides"
+            className="mb-6 flex gap-1 overflow-x-auto rounded-control bg-[#E7EBF0] p-1 sm:inline-flex"
+          >
+            {tabs.map(({ id, label, icon: Icon, count }) => {
+              const selected = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  ref={(el) => (tabRefs.current[id] = el)}
+                  role="tab"
+                  id={`tab-${id}`}
+                  aria-selected={selected}
+                  aria-controls={`panel-${id}`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setActiveTab(id)}
+                  onKeyDown={onTabKeyDown}
+                  className={`flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2.5 sm:px-4 text-[0.9375rem] font-semibold transition-all duration-base ease-out-soft sm:flex-none ${
+                    selected ? 'bg-white text-whitman-blue shadow-card' : 'text-ink-soft hover:text-whitman-blue'
+                  }`}
+                >
+                  <Icon size={17} className="hidden sm:block" aria-hidden="true" />
+                  {label}
+                  <span
+                    className={`min-w-[1.5rem] rounded-full px-1.5 text-xs leading-5 ${
+                      selected ? 'bg-whitman-blue text-white' : 'bg-white/70 text-ink-soft'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {actionError && (
+            <Alert className="mb-4" onDismiss={() => setActionError('')}>
+              {actionError}
+            </Alert>
+          )}
+
+          <div
+            key={activeTab}
+            role="tabpanel"
+            id={`panel-${activeTab}`}
+            aria-labelledby={`tab-${activeTab}`}
+            className="animate-fade-in"
+          >
+            {activeTab === 'driving' &&
+              (data?.driving.length === 0 ? (
+                <EmptyState
+                  icon={<Car size={22} />}
+                  title="You haven’t offered any rides"
+                  action={
+                    <Link to="/post-ride" className="btn-primary">
+                      Offer a ride
+                    </Link>
+                  }
+                >
+                  Driving somewhere? Post the trip and other students can request a seat.
+                </EmptyState>
+              ) : (
+                <ul className="stagger space-y-3">
+                  {data?.driving.map((ride, i) => {
+                    const pending = ride.participants?.filter((p: any) => p.status === 'PENDING').length || 0;
+                    const confirmed = ride.participants?.filter((p: any) => p.status === 'CONFIRMED').length || 0;
+                    const meta = [
+                      formatTime(ride.departureTime),
+                      pending > 0 && `${pending} waiting for you`,
+                      confirmed > 0 && `${confirmed} confirmed`,
+                    ]
+                      .filter(Boolean)
+                      .join(', ');
+                    return (
+                      <TripRow
+                        key={ride.id}
+                        style={{ '--i': i } as CSSProperties}
+                        to={`/rides/${ride.id}`}
+                        date={ride.departureDate}
+                        origin={ride.origin}
+                        destination={ride.destination}
+                        status={ride.status}
+                        meta={meta}
+                      />
+                    );
+                  })}
+                </ul>
+              ))}
+
+            {activeTab === 'riding' &&
+              (data?.riding.length === 0 ? (
+                <EmptyState
+                  icon={<Users size={22} />}
+                  title="You haven’t joined any rides"
+                  action={
+                    <Link to="/rides" className="btn-primary">
+                      Find a ride
+                    </Link>
+                  }
+                >
+                  When you request a seat, it shows up here with the driver’s answer.
+                </EmptyState>
+              ) : (
+                <ul className="stagger space-y-3">
+                  {data?.riding.map((ride, i) => (
+                    <TripRow
+                      key={ride.id}
+                      style={{ '--i': i } as CSSProperties}
+                      to={`/rides/${ride.id}`}
+                      date={ride.departureDate}
+                      origin={ride.origin}
+                      destination={ride.destination}
+                      status={ride.participationStatus}
+                      meta={`${formatTime(ride.departureTime)}, driven by ${ride.driver.name}`}
+                    />
+                  ))}
+                </ul>
+              ))}
+
+            {activeTab === 'requests' &&
+              (data?.requests.length === 0 ? (
+                <EmptyState
+                  icon={<Hand size={22} />}
+                  title="No ride requests"
+                  action={
+                    <Link to="/requests" className="btn-primary">
+                      Request a ride
+                    </Link>
+                  }
+                >
+                  Can’t find a ride? Post a request so drivers know where you’re headed.
+                </EmptyState>
+              ) : (
+                <ul className="stagger space-y-3">
+                  {data?.requests.map((request, i) => (
+                    <TripRow
+                      key={request.id}
+                      style={{ '--i': i } as CSSProperties}
+                      date={request.preferredDate}
+                      origin={request.origin}
+                      destination={request.destination}
+                      status={request.status}
+                      meta={request.flexibleDates ? `Flexible: ${request.flexibleDates}` : undefined}
+                    >
+                      {request.notes && <p className="mt-3 text-sm text-ink-soft sm:pl-[4.5rem]">{request.notes}</p>}
+                      {(request.fulfilledByRide || request.status !== 'CANCELLED') && (
+                        <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
+                          {request.fulfilledByRide && (
+                            <Link to={`/rides/${request.fulfilledByRide.id}`} className="btn-secondary min-h-[40px] text-sm">
+                              View matched ride
+                            </Link>
+                          )}
+                          {request.status !== 'CANCELLED' && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleting(request.id)}
+                              className="btn-ghost min-h-[40px] text-sm text-red-700 hover:bg-red-50 hover:text-red-800"
+                            >
+                              Delete request
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </TripRow>
+                  ))}
+                </ul>
+              ))}
+          </div>
+        </>
       )}
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Delete this request?"
+        description="Drivers will no longer see it."
+        confirmLabel="Delete request"
+        busy={busy}
+        onConfirm={handleCancelRequest}
+        onCancel={() => setDeleting(null)}
+      />
     </div>
   );
 }

@@ -1,127 +1,199 @@
-import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { BarChart3, ChevronDown, Hand, ListChecks, LogOut, Plus, Search, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import {
-  Car,
-  Search,
-  Calendar,
-  User,
-  BarChart3,
-  LogOut,
-  Menu,
-  X,
-} from 'lucide-react';
-import { useState } from 'react';
+import { Avatar, Wordmark } from './ui';
 
-export default function Layout() {
+const NAV = [
+  { to: '/rides', label: 'Find a ride', short: 'Find', icon: Search },
+  { to: '/post-ride', label: 'Offer a ride', short: 'Offer', icon: Plus },
+  { to: '/requests', label: 'Requests', short: 'Requests', icon: Hand },
+  { to: '/my-rides', label: 'My rides', short: 'My rides', icon: ListChecks },
+];
+
+function AccountMenu() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
-  const navItems = [
-    { to: '/rides', label: 'Browse', icon: Search, alsoActiveOn: ['/post-ride', '/requests'] },
-    { to: '/my-rides', label: 'My Rides', icon: Calendar, alsoActiveOn: [] as string[] },
-  ];
-
-  if (user?.isAdmin) {
-    navItems.push({ to: '/admin', label: 'Admin', icon: BarChart3, alsoActiveOn: [] });
-  }
-
-  const NavLinks = ({ mobile = false }: { mobile?: boolean }) => (
-    <>
-      {navItems.map(({ to, label, icon: Icon, alsoActiveOn }) => (
-        <NavLink
-          key={to}
-          to={to}
-          onClick={() => mobile && setMobileMenuOpen(false)}
-          className={({ isActive }) =>
-            `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${isActive || alsoActiveOn.includes(pathname)
-              ? 'bg-whitman-blue text-white'
-              : 'text-gray-600 hover:bg-gray-100'
-            } ${mobile ? 'w-full' : ''}`
-          }
-        >
-          <Icon size={18} />
-          {label}
-        </NavLink>
-      ))}
-    </>
-  );
+  const itemClass =
+    'flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-[0.9375rem] font-medium text-ink transition-colors hover:bg-whitman-cream';
 
   return (
-    <div className="min-h-screen flex flex-col bg-whitman-cream">
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            {/* Logo */}
-            <NavLink to="/" className="flex items-center gap-2">
-              <div className="bg-whitman-blue p-2 rounded-lg">
-                <Car className="text-white" size={24} />
-              </div>
-              <div className="hidden sm:block">
-                <h1 className="font-display text-xl font-bold text-whitman-blue">
-                  Whitman Carpool
-                </h1>
-              </div>
-            </NavLink>
+    <div ref={wrapRef} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={menuId}
+        className="flex min-h-[44px] items-center gap-2 rounded-full py-1 pl-1 pr-2.5 transition-colors hover:bg-whitman-blue/5"
+      >
+        <Avatar name={user?.name ?? '?'} size="sm" />
+        <span className="hidden text-[0.9375rem] font-semibold text-ink sm:inline">
+          {user?.name?.split(' ')[0]}
+        </span>
+        <ChevronDown
+          size={16}
+          className={`text-ink-soft transition-transform duration-base ease-out-soft ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
+        <span className="sr-only">Account menu</span>
+      </button>
 
-            {/* Desktop Navigation */}
-            <nav className="hidden md:flex items-center gap-1">
-              <NavLinks />
-            </nav>
+      {open && (
+        <div
+          id={menuId}
+          className="menu-enter absolute right-0 top-full z-50 mt-2 w-64 rounded-panel bg-white p-2 shadow-raised"
+        >
+          <div className="border-b border-line px-3 pb-3 pt-2">
+            <p className="truncate font-semibold text-ink">{user?.name}</p>
+            <p className="truncate text-sm text-ink-soft">{user?.email}</p>
+          </div>
+          <div className="pt-2">
+            <Link to="/profile" onClick={() => setOpen(false)} className={itemClass}>
+              <User size={18} className="text-ink-soft" aria-hidden="true" />
+              Profile
+            </Link>
+            {user?.isAdmin && (
+              <Link to="/admin" onClick={() => setOpen(false)} className={itemClass}>
+                <BarChart3 size={18} className="text-ink-soft" aria-hidden="true" />
+                Admin dashboard
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                navigate('/login');
+              }}
+              className={itemClass}
+            >
+              <LogOut size={18} className="text-ink-soft" aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
-            {/* User Menu */}
-            <div className="flex items-center gap-2">
+export default function Layout() {
+  const { pathname } = useLocation();
+
+  // Keep each new page starting at the top.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return (
+    <div className="flex min-h-screen flex-col bg-whitman-cream">
+      <a
+        href="#main"
+        className="sr-only z-[70] rounded-control bg-white px-4 py-2 font-semibold text-whitman-blue shadow-raised focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to content
+      </a>
+
+      <header className="sticky top-0 z-50 border-b border-line bg-white">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6 lg:px-8">
+          <Link to="/rides" className="rounded-control" aria-label="Whitman Carpool, find a ride">
+            <Wordmark />
+          </Link>
+
+          <nav aria-label="Main" className="hidden h-full items-stretch gap-1 md:flex">
+            {NAV.map(({ to, label }) => (
               <NavLink
-                to="/profile"
+                key={to}
+                to={to}
                 className={({ isActive }) =>
-                  `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${isActive
-                    ? 'bg-whitman-blue text-white'
-                    : 'text-gray-600 hover:bg-gray-100'
+                  `group relative flex items-center px-3 text-[0.9375rem] font-semibold transition-colors duration-fast ${
+                    isActive ? 'text-whitman-blue' : 'text-ink-soft hover:text-whitman-blue'
                   }`
                 }
               >
-                <User size={18} />
-                <span className="hidden sm:inline">{user?.name?.split(' ')[0]}</span>
+                {({ isActive }) => (
+                  <>
+                    {label}
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-x-3 bottom-0 h-[3px] rounded-t-full bg-whitman-blue transition-transform duration-base ease-out-soft ${
+                        isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-50'
+                      }`}
+                    />
+                  </>
+                )}
               </NavLink>
+            ))}
+          </nav>
 
-              <button
-                onClick={handleLogout}
-                className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
-                title="Log out"
-              >
-                <LogOut size={18} />
-              </button>
-
-              {/* Mobile menu button */}
-              <button
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="md:hidden p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
-              >
-                {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-              </button>
-            </div>
+          <div className="ml-auto">
+            <AccountMenu />
           </div>
         </div>
-
-        {/* Mobile Navigation */}
-        {mobileMenuOpen && (
-          <nav className="md:hidden border-t border-gray-100 px-4 py-3 space-y-1 bg-white">
-            <NavLinks mobile />
-          </nav>
-        )}
       </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Outlet />
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-10 md:pb-16 lg:px-8">
+        <div key={pathname} className="route-enter">
+          <Outlet />
+        </div>
       </main>
+
+      {/* Thumb-reach navigation on phones */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <div className="grid grid-cols-4">
+          {NAV.map(({ to, short, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                `relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors duration-fast ${
+                  isActive ? 'text-whitman-blue' : 'text-ink-soft'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-6 top-0 h-[3px] rounded-b-full bg-whitman-blue transition-transform duration-base ease-out-soft ${
+                      isActive ? 'scale-x-100' : 'scale-x-0'
+                    }`}
+                  />
+                  <Icon size={22} strokeWidth={isActive ? 2.4 : 2} aria-hidden="true" />
+                  {short}
+                </>
+              )}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }

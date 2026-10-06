@@ -2,77 +2,171 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Motion tokens. Small interactions use --dur-fast/--dur-base, larger
+ * surface changes (pages, dialogs) use --dur-slow. Everything animates
+ * transform and opacity only.
+ */
+:root {
+  --dur-fast: 160ms;
+  --dur-base: 220ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.6, 0, 0.3, 1);
+}
+
 @layer base {
   html {
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: 'Overpass', system-ui, sans-serif;
+    font-feature-settings: 'tnum' 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    @apply bg-whitman-cream text-gray-900 min-h-screen;
+    @apply bg-whitman-cream text-ink min-h-screen;
+    line-height: 1.5;
   }
 
   h1, h2, h3 {
-    font-family: 'Playfair Display', Georgia, serif;
+    @apply text-whitman-blue;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid theme('colors.sky.DEFAULT');
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: theme('colors.primary.100');
   }
 }
 
 @layer components {
+  /* Buttons — 44px tall by default to meet touch-target guidance */
   .btn {
-    @apply inline-flex items-center justify-center px-4 py-2 rounded-lg font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control px-4 text-[0.9375rem] font-semibold leading-none select-none;
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out);
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  /* A button busy with its own request stays solid; the spinner says why it's inert. */
+  .btn[data-loading] {
+    @apply cursor-wait opacity-100;
   }
 
   .btn-primary {
-    @apply btn bg-whitman-blue text-white hover:bg-primary-600 focus:ring-whitman-blue;
+    @apply btn bg-whitman-blue text-white shadow-[0_1px_0_rgba(0,0,0,0.12)] hover:bg-[#0B3A73] disabled:hover:bg-whitman-blue;
   }
 
   .btn-secondary {
-    @apply btn bg-white text-whitman-blue border border-whitman-blue hover:bg-gray-50 focus:ring-whitman-blue;
+    @apply btn border border-line bg-white text-whitman-blue hover:border-whitman-blue/40 hover:bg-sky-50;
   }
 
   .btn-accent {
-    @apply btn bg-whitman-gold text-whitman-navy hover:bg-accent-400 focus:ring-whitman-gold;
+    @apply btn bg-whitman-gold text-whitman-navy hover:bg-accent-400;
   }
 
   .btn-ghost {
-    @apply btn bg-transparent text-gray-600 hover:bg-gray-100 focus:ring-gray-400;
+    @apply btn bg-transparent text-ink-soft hover:bg-whitman-blue/5 hover:text-whitman-blue;
   }
 
+  .btn-danger {
+    @apply btn border border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50;
+  }
+
+  .btn-icon {
+    @apply btn w-11 px-0;
+  }
+
+  /* Surfaces */
   .card {
-    @apply bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden;
+    @apply rounded-panel bg-white shadow-card;
   }
 
   .card-hover {
-    @apply card transition-shadow duration-200 hover:shadow-md;
+    @apply card;
+    transition:
+      box-shadow var(--dur-base) var(--ease-out),
+      transform var(--dur-base) var(--ease-out);
+  }
+  .card-hover:hover {
+    @apply shadow-raised;
+    transform: translateY(-2px);
   }
 
+  /* Forms */
   .input {
-    @apply w-full px-4 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-whitman-blue focus:border-transparent transition-all duration-200;
+    @apply min-h-[44px] w-full rounded-control border border-line bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-faint;
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
+  }
+  .input:hover:not(:disabled):not(:focus) {
+    @apply border-[#C3CCD7];
+  }
+  .input:focus {
+    @apply border-sky outline-none;
+    box-shadow: 0 0 0 3px rgba(37, 95, 196, 0.18);
+  }
+  .input[aria-invalid='true'] {
+    @apply border-red-500;
+  }
+  .input[aria-invalid='true']:focus {
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+  }
+  .input:disabled {
+    @apply cursor-not-allowed bg-whitman-cream text-ink-soft;
   }
 
   .label {
-    @apply block text-sm font-medium text-gray-700 mb-1.5;
+    @apply mb-1.5 block text-sm font-semibold text-ink;
   }
 
+  .hint {
+    @apply mt-1.5 text-sm text-ink-soft;
+  }
+
+  .field-error {
+    @apply mt-1.5 flex items-center gap-1.5 text-sm font-medium text-red-700;
+  }
+
+  /* Status badges */
   .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
   }
-
   .badge-verified {
-    @apply badge bg-green-100 text-green-800;
+    @apply badge bg-emerald-50 text-emerald-800;
   }
-
   .badge-pending {
-    @apply badge bg-yellow-100 text-yellow-800;
+    @apply badge bg-amber-50 text-amber-800;
   }
-
   .badge-confirmed {
-    @apply badge bg-blue-100 text-blue-800;
+    @apply badge bg-sky-50 text-sky;
   }
 
   .link {
-    @apply text-whitman-blue hover:text-primary-600 underline-offset-2 hover:underline transition-colors;
+    @apply font-semibold text-sky underline-offset-[3px] hover:underline;
+  }
+
+  /* Skeleton shimmer for loading placeholders */
+  .skeleton {
+    @apply rounded-md bg-[#E6EBF0];
+    background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: shimmer 1.4s linear infinite;
   }
 }
 
@@ -81,18 +175,132 @@
     text-wrap: balance;
   }
 
-  .animate-fade-in {
-    animation: fadeIn 0.3s ease-out;
+  /* Page / content change: a short fade with a small upward settle */
+  .animate-fade-in,
+  .route-enter {
+    animation: enter var(--dur-slow) var(--ease-out) backwards;
   }
 
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+  .animate-pop {
+    animation: pop var(--dur-base) var(--ease-out) backwards;
+  }
+
+  /* Staggered list entrance, capped so long lists never feel slow */
+  .stagger > * {
+    animation: enter var(--dur-slow) var(--ease-out) backwards;
+    animation-delay: calc(min(var(--i, 0), 6) * 40ms);
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes grow {
+  from { transform: scaleX(0); }
+}
+
+@keyframes rise {
+  from { transform: scaleY(0); }
+}
+
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+/* Dialog */
+.dialog-backdrop {
+  animation: fade var(--dur-base) var(--ease-out) both;
+}
+.dialog-panel {
+  animation: dialog-in var(--dur-slow) var(--ease-out) both;
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Mobile menu */
+.menu-enter {
+  animation: menu-in var(--dur-base) var(--ease-out) both;
+  transform-origin: top;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Login car: one-time entrance when the car first rolls in */
+.car-entrance {
+  animation: car-entrance 900ms cubic-bezier(0.15, 0.75, 0.25, 1) both;
+}
+@keyframes car-entrance {
+  from {
+    transform: translateX(-300px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* Speed lines fade in only while driving */
+.speed-lines {
+  opacity: 0;
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+.is-driving .speed-lines {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton {
+    animation: none;
+  }
+  .speed-lines {
+    display: none;
   }
 }

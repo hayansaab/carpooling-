@@ -1,27 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BadgeCheck, CalendarDays, Hand, Plus } from 'lucide-react';
 import { api } from '../utils/api';
 import { RideRequest } from '../types';
-import {
-  Hand,
-  Calendar,
-  CheckCircle,
-  Plus,
-  AlertCircle,
-  X,
-} from 'lucide-react';
+import { formatShortDate } from '../utils/format';
+import { Alert, Avatar, Dialog, EmptyState, PageHeader, RouteLine, Spinner, StatusBadge } from '../components/ui';
 
-interface RideRequestsPageProps {
-  // When rendered inside Browse Rides as a toggleable panel
-  embedded?: boolean;
-  onOfferRide?: () => void;
-  onBrowse?: () => void;
-}
-
-export default function RideRequestsPage({ embedded = false, onOfferRide, onBrowse }: RideRequestsPageProps = {}) {
+export default function RideRequestsPage() {
   const [requests, setRequests] = useState<RideRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   // Form state
@@ -31,9 +20,12 @@ export default function RideRequestsPage({ embedded = false, onOfferRide, onBrow
   const [flexibleDates, setFlexibleDates] = useState('');
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+  const destinationRef = useRef<HTMLInputElement>(null);
 
   const fetchRequests = async () => {
     setIsLoading(true);
+    setError('');
     try {
       const { requests } = await api.getRideRequests();
       setRequests(requests);
@@ -48,9 +40,16 @@ export default function RideRequestsPage({ embedded = false, onOfferRide, onBrow
     fetchRequests();
   }, []);
 
+  const openCreate = () => {
+    setFormError('');
+    setShowCreateModal(true);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setIsSubmitting(true);
+    setFormError('');
     try {
       await api.createRideRequest({
         origin,
@@ -64,262 +63,219 @@ export default function RideRequestsPage({ embedded = false, onOfferRide, onBrow
       setPreferredDate('');
       setFlexibleDates('');
       setNotes('');
+      setNotice('Request posted. Drivers heading your way can now see it.');
       fetchRequests();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create request');
+      setFormError(err instanceof Error ? err.message : 'Failed to create request');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
-  };
-
   const today = new Date().toISOString().split('T')[0];
 
   return (
-    <div className="animate-fade-in">
-      {/* Header */}
-      {/* When embedded, Browse Rides' own header shows the title instead */}
-      <div
-        className={`flex flex-col sm:flex-row sm:items-center gap-4 mb-6 ${
-          embedded ? 'sm:justify-end' : 'justify-between'
-        }`}
-      >
-        {!embedded && (
-          <div>
-            <h1 className="font-display text-3xl font-bold text-whitman-blue">Ride Requests</h1>
-            <p className="text-gray-600 mt-1">Students looking for rides, can you help?</p>
-          </div>
+    <div>
+      <PageHeader
+        title="Ride requests"
+        description="Students who still need a ride. If you’re driving their way, offer them a seat."
+        actions={
+          <button type="button" onClick={openCreate} className="btn-primary">
+            <Plus size={18} aria-hidden="true" />
+            Request a ride
+          </button>
+        }
+      />
+
+      <div className="mb-6 space-y-3 empty:hidden">
+        {notice && (
+          <Alert tone="success" onDismiss={() => setNotice('')}>
+            {notice}
+          </Alert>
         )}
-        <button onClick={() => setShowCreateModal(true)} className="btn-primary gap-2">
-          <Plus size={18} />
-          Request a Ride
-        </button>
+        {error && <Alert onRetry={fetchRequests}>{error}</Alert>}
       </div>
 
-      {/* Info Banner */}
-      <div className="card p-4 mb-6 bg-blue-50 border-blue-200">
-        <p className="text-sm text-blue-800">
-          <strong>Looking for a ride?</strong> First check the{' '}
-          {onBrowse ? (
-            <button type="button" onClick={onBrowse} className="underline">
-              Browse
-            </button>
-          ) : (
-            <Link to="/rides" className="underline">
-              Browse
-            </Link>
-          )}{' '}
-          page. If you can't find what you need, post a request here and drivers may offer to help!
-        </p>
-      </div>
-
-      {/* Error */}
-      {error && (
-        <div className="card p-4 bg-red-50 border-red-200 text-red-700 mb-6 flex items-start gap-2">
-          <AlertCircle size={18} className="shrink-0 mt-0.5" />
-          {error}
-        </div>
-      )}
-
-      {/* Loading */}
       {isLoading ? (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="card p-4 animate-pulse">
-              <div className="h-4 bg-gray-200 rounded w-3/4 mb-3"></div>
-              <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="card p-5">
+              <div className="skeleton mb-5 h-5 w-24" />
+              <div className="skeleton mb-3 h-4 w-32" />
+              <div className="skeleton h-6 w-44" />
+              <div className="mt-5 flex items-center gap-3 border-t border-line pt-4">
+                <div className="skeleton h-8 w-8 rounded-full" />
+                <div className="skeleton h-4 w-24" />
+              </div>
             </div>
           ))}
         </div>
-      ) : requests.length === 0 ? (
-        <div className="card p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-gray-100 rounded-full mb-4">
-            <Hand className="text-gray-400" size={28} />
-          </div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">No ride requests</h3>
-          <p className="text-gray-600 mb-4">
-            Everyone seems to have found a ride! Be the first to post a request.
-          </p>
-          <button onClick={() => setShowCreateModal(true)} className="btn-primary">
-            Request a Ride
-          </button>
-        </div>
+      ) : error ? null : requests.length === 0 ? (
+        <EmptyState
+          icon={<Hand size={22} />}
+          title="No open requests"
+          action={
+            <button type="button" onClick={openCreate} className="btn-primary">
+              Request a ride
+            </button>
+          }
+        >
+          Can’t find a ride on the Find a ride page? Post where you’re headed and when.
+        </EmptyState>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {requests.map((request) => (
-            <div key={request.id} className="card p-4">
-              {/* Route */}
-              <div className="flex items-start gap-3 mb-3">
-                <div className="flex flex-col items-center">
-                  <div className="w-2 h-2 rounded-full bg-whitman-blue"></div>
-                  <div className="w-0.5 h-8 bg-gray-200"></div>
-                  <div className="w-2 h-2 rounded-full bg-whitman-gold"></div>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-gray-500 truncate">{request.origin}</p>
-                  <div className="my-1"></div>
-                  <p className="font-medium text-gray-900 truncate">{request.destination}</p>
-                </div>
+        <ul className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {requests.map((request, i) => (
+            <li
+              key={request.id}
+              className="card flex flex-col p-5"
+              style={{ '--i': i } as React.CSSProperties}
+            >
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 font-bold text-whitman-blue">
+                  <CalendarDays size={17} aria-hidden="true" />
+                  {formatShortDate(request.preferredDate)}
+                </p>
+                {request.status !== 'OPEN' && <StatusBadge status={request.status} />}
               </div>
 
-              {/* Date */}
-              <div className="flex flex-wrap gap-3 text-sm text-gray-600 mb-3">
-                <span className="flex items-center gap-1">
-                  <Calendar size={14} />
-                  {formatDate(request.preferredDate)}
-                </span>
-                {request.flexibleDates && (
-                  <span className="badge bg-gray-100 text-gray-600">Flexible</span>
-                )}
-              </div>
+              <RouteLine origin={request.origin} destination={request.destination} />
 
-              {/* Notes */}
-              {request.notes && (
-                <p className="text-sm text-gray-600 mb-3 line-clamp-2">{request.notes}</p>
+              {(request.flexibleDates || request.notes) && (
+                <div className="mt-4 space-y-1 text-sm text-ink-soft">
+                  {request.flexibleDates && <p>Flexible: {request.flexibleDates}</p>}
+                  {request.notes && <p className="line-clamp-2">{request.notes}</p>}
+                </div>
               )}
 
-              {/* Requester */}
-              <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 bg-whitman-blue rounded-full flex items-center justify-center text-white text-sm font-medium">
-                    {request.requester.name.charAt(0)}
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-900 flex items-center gap-1">
-                      {request.requester.name}
+              <div className="min-h-5 flex-1" />
+              <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Avatar name={request.requester.name} size="sm" />
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1 text-sm font-semibold text-ink">
+                      <span className="truncate">{request.requester.name}</span>
                       {request.requester.isVerified && (
-                        <CheckCircle className="text-green-500" size={12} />
+                        <BadgeCheck size={15} className="shrink-0 text-sky" aria-label="Verified Whitman account" />
                       )}
                     </p>
                     {request.requester.classYear && (
-                      <p className="text-xs text-gray-500">
-                        Class of {request.requester.classYear}
-                      </p>
+                      <p className="text-xs text-ink-soft">Class of {request.requester.classYear}</p>
                     )}
                   </div>
                 </div>
-                {request.status === 'FULFILLED' ? (
-                  <span className="badge-confirmed">Fulfilled</span>
-                ) : onOfferRide ? (
-                  <button
-                    type="button"
-                    onClick={onOfferRide}
-                    className="text-sm text-whitman-blue hover:underline"
-                  >
-                    Offer ride
-                  </button>
-                ) : (
+                {request.status === 'OPEN' && (
                   <Link
                     to="/post-ride"
-                    className="text-sm text-whitman-blue hover:underline"
+                    className="btn-secondary min-h-[40px] shrink-0 px-3 text-sm"
+                    aria-label={`Offer ${request.requester.name} a ride`}
                   >
-                    Offer ride
+                    Offer a ride
                   </Link>
                 )}
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
-      {/* Create Request Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-semibold text-gray-900">Request a Ride</h3>
-              <button
-                onClick={() => setShowCreateModal(false)}
-                className="p-1 hover:bg-gray-100 rounded-lg"
-              >
-                <X size={20} />
-              </button>
+      <Dialog
+        open={showCreateModal}
+        onClose={() => !isSubmitting && setShowCreateModal(false)}
+        title="Request a ride"
+        description="Drivers will see where you’re headed and when."
+        initialFocusRef={destinationRef}
+      >
+        {formError && <Alert className="mb-5">{formError}</Alert>}
+        <form onSubmit={handleSubmit} className="space-y-5" aria-busy={isSubmitting}>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="req-origin">
+                Leaving from
+              </label>
+              <input
+                id="req-origin"
+                type="text"
+                value={origin}
+                onChange={(e) => setOrigin(e.target.value)}
+                className="input"
+                required
+              />
             </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="label">Starting Point</label>
-                <input
-                  type="text"
-                  value={origin}
-                  onChange={(e) => setOrigin(e.target.value)}
-                  className="input"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="label">Destination</label>
-                <input
-                  type="text"
-                  value={destination}
-                  onChange={(e) => setDestination(e.target.value)}
-                  className="input"
-                  placeholder="e.g., Seattle, PDX Airport"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="label">Preferred Date</label>
-                <input
-                  type="date"
-                  value={preferredDate}
-                  onChange={(e) => setPreferredDate(e.target.value)}
-                  min={today}
-                  className="input"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="label">Date Flexibility (optional)</label>
-                <input
-                  type="text"
-                  value={flexibleDates}
-                  onChange={(e) => setFlexibleDates(e.target.value)}
-                  className="input"
-                  placeholder="e.g., Can leave Friday or Saturday"
-                />
-              </div>
-
-              <div>
-                <label className="label">Additional Notes (optional)</label>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="input min-h-[80px]"
-                  placeholder="e.g., One suitcase, anytime works"
-                />
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="btn-secondary flex-1"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="btn-primary flex-1"
-                >
-                  {isSubmitting ? 'Posting...' : 'Post Request'}
-                </button>
-              </div>
-            </form>
+            <div>
+              <label className="label" htmlFor="req-destination">
+                Going to
+              </label>
+              <input
+                ref={destinationRef}
+                id="req-destination"
+                type="text"
+                value={destination}
+                onChange={(e) => setDestination(e.target.value)}
+                className="input"
+                placeholder="Seattle, PDX…"
+                required
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="label" htmlFor="req-date">
+              Preferred date
+            </label>
+            <input
+              id="req-date"
+              type="date"
+              value={preferredDate}
+              onChange={(e) => setPreferredDate(e.target.value)}
+              min={today}
+              className="input"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="label" htmlFor="req-flex">
+              Flexibility <span className="font-normal text-ink-soft">(optional)</span>
+            </label>
+            <input
+              id="req-flex"
+              type="text"
+              value={flexibleDates}
+              onChange={(e) => setFlexibleDates(e.target.value)}
+              className="input"
+              placeholder="Friday or Saturday works"
+            />
+          </div>
+
+          <div>
+            <label className="label" htmlFor="req-notes">
+              Notes <span className="font-normal text-ink-soft">(optional)</span>
+            </label>
+            <textarea
+              id="req-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="input min-h-[88px] resize-y"
+              placeholder="One suitcase, any time of day"
+            />
+          </div>
+
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(false)}
+              disabled={isSubmitting}
+              className="btn-secondary"
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={isSubmitting} className="btn-primary">
+              {isSubmitting && <Spinner />}
+              {isSubmitting ? 'Posting…' : 'Post request'}
+            </button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }
