@@ -27,7 +27,12 @@ const ROUTE_MILES: Record<string, number> = {
   'Boise': 280,
 };
 
-export default function PostRidePage() {
+interface PostRidePageProps {
+  // When rendered inside Browse Rides as a toggleable panel
+  embedded?: boolean;
+}
+
+export default function PostRidePage({ embedded = false }: PostRidePageProps = {}) {
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -71,8 +76,12 @@ export default function PostRidePage() {
 
   return (
     <div className="max-w-2xl mx-auto animate-fade-in">
-      <div className="mb-8">
-        <h1 className="font-display text-3xl font-bold text-whitman-blue">Post a Ride</h1>
+      <div className={embedded ? 'mb-6' : 'mb-8'}>
+        {embedded ? (
+          <h2 className="font-display text-2xl font-bold text-whitman-blue">Post a Ride</h2>
+        ) : (
+          <h1 className="font-display text-3xl font-bold text-whitman-blue">Post a Ride</h1>
+        )}
         <p className="text-gray-600 mt-1">Share your trip with fellow Whitman students</p>
       </div>
 

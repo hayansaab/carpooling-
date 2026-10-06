@@ -11,7 +11,14 @@ import {
   X,
 } from 'lucide-react';
 
-export default function RideRequestsPage() {
+interface RideRequestsPageProps {
+  // When rendered inside Browse Rides as a toggleable panel
+  embedded?: boolean;
+  onOfferRide?: () => void;
+  onBrowse?: () => void;
+}
+
+export default function RideRequestsPage({ embedded = false, onOfferRide, onBrowse }: RideRequestsPageProps = {}) {
   const [requests, setRequests] = useState<RideRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -80,8 +87,12 @@ export default function RideRequestsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="font-display text-3xl font-bold text-whitman-blue">Ride Requests</h1>
-          <p className="text-gray-600 mt-1">Students looking for rides — can you help?</p>
+          {embedded ? (
+            <h2 className="font-display text-2xl font-bold text-whitman-blue">Ride Requests</h2>
+          ) : (
+            <h1 className="font-display text-3xl font-bold text-whitman-blue">Ride Requests</h1>
+          )}
+          <p className="text-gray-600 mt-1">Students looking for rides, can you help?</p>
         </div>
         <button onClick={() => setShowCreateModal(true)} className="btn-primary gap-2">
           <Plus size={18} />
@@ -93,9 +104,15 @@ export default function RideRequestsPage() {
       <div className="card p-4 mb-6 bg-blue-50 border-blue-200">
         <p className="text-sm text-blue-800">
           <strong>Looking for a ride?</strong> First check the{' '}
-          <Link to="/rides" className="underline">
-            Browse Rides
-          </Link>{' '}
+          {onBrowse ? (
+            <button type="button" onClick={onBrowse} className="underline">
+              Browse Rides
+            </button>
+          ) : (
+            <Link to="/rides" className="underline">
+              Browse Rides
+            </Link>
+          )}{' '}
           page. If you can't find what you need, post a request here and drivers may offer to help!
         </p>
       </div>
@@ -187,6 +204,14 @@ export default function RideRequestsPage() {
                 </div>
                 {request.status === 'FULFILLED' ? (
                   <span className="badge-confirmed">Fulfilled</span>
+                ) : onOfferRide ? (
+                  <button
+                    type="button"
+                    onClick={onOfferRide}
+                    className="text-sm text-whitman-blue hover:underline"
+                  >
+                    Offer ride
+                  </button>
                 ) : (
                   <Link
                     to="/post-ride"
