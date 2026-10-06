@@ -167,6 +167,8 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
             <ellipse cx="62" cy="109" rx="60" ry="3.5" fill="#000814" opacity="0.45" />
 
             <g ref={bodyRef}>
+              {/* Drawn facing left; mirrored so the hood leads in the direction of travel */}
+              <g transform="translate(124 0) scale(-1 1)">
               {/* Body with cut-out wheel arches */}
               <path
                 d="M4 94V78q0-8 8-10l20-5 15-15q4-4 12-4h27q8 0 13 6l12 13q9 3 9 13v18h-11a15 15 0 0 0-30 0H41a15 15 0 0 0-30 0Z"
@@ -179,12 +181,13 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
               <rect x="6" y="74" width="113" height="3.5" fill="#B5A36A" />
               <line x1="72" y1="63" x2="72" y2="92" stroke="#C9D2DC" strokeWidth="1.2" />
               <rect x="62" y="68" width="6" height="2" rx="1" fill="#8A97A8" />
-              <rect x="113" y="69" width="7" height="4" rx="1.5" fill="#FFE7A3" />
-              <rect x="4" y="69" width="4" height="5" rx="1" fill="#E0565B" />
+              <rect x="113" y="69" width="7" height="4" rx="1.5" fill="#E0565B" />
+              <rect x="4" y="69" width="4" height="5" rx="1" fill="#FFE7A3" />
+              </g>
             </g>
 
             {/* Wheels */}
-            {[26, 94].map((cx, i) => (
+            {[30, 98].map((cx, i) => (
               <g key={cx} transform={`translate(${cx} 94)`}>
                 <circle r="12.5" fill="#0D1B2E" />
                 <g ref={wheelRefs[i]} style={wheelStyle}>
