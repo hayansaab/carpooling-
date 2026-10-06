@@ -94,9 +94,18 @@ export default function LoginPage() {
               </div>
 
               <div>
-                <label className="label" htmlFor="password">
-                  Password
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="label mb-0" htmlFor="password">
+                    Password
+                  </label>
+                  <Link
+                    to="/forgot-password"
+                    state={{ email }}
+                    className="link text-sm"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                   <input

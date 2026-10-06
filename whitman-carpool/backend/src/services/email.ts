@@ -11,9 +11,17 @@ const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 const RESEND_FROM = process.env.RESEND_FROM || 'Whitman Carpool <onboarding@resend.dev>';
 
 export async function sendVerificationEmail(to: string, code: string): Promise<void> {
+  await sendCodeEmail(to, code, 'Your Whitman Carpool Verification Code', 'Here is your verification code:');
+}
+
+export async function sendPasswordResetEmail(to: string, code: string): Promise<void> {
+  await sendCodeEmail(to, code, 'Reset your Whitman Carpool password', 'Use this code to reset your password:');
+}
+
+async function sendCodeEmail(to: string, code: string, subject: string, intro: string): Promise<void> {
   if (!RESEND_API_KEY) {
     // Fallback to console log if Resend isn't configured
-    console.log(`[EMAIL SIMULATION] Verification code ${code} → ${to}`);
+    console.log(`[EMAIL SIMULATION] ${subject}: code ${code} → ${to}`);
     return;
   }
 
@@ -26,12 +34,12 @@ export async function sendVerificationEmail(to: string, code: string): Promise<v
     body: JSON.stringify({
       from: RESEND_FROM,
       to: [to],
-      subject: 'Your Whitman Carpool Verification Code',
-      text: `Your verification code is: ${code}\n\nThis code expires in 10 minutes.`,
+      subject,
+      text: `${intro} ${code}\n\nThis code expires in 10 minutes.`,
       html: `
       <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
         <h2 style="color: #002855; margin-bottom: 8px;">Whitman Carpool</h2>
-        <p style="color: #555; font-size: 16px;">Here is your verification code:</p>
+        <p style="color: #555; font-size: 16px;">${intro}</p>
         <div style="background: #f4f4f5; border-radius: 8px; padding: 20px; text-align: center; margin: 24px 0;">
           <span style="font-size: 32px; letter-spacing: 6px; font-weight: bold; color: #002855;">${code}</span>
         </div>
@@ -45,8 +53,8 @@ export async function sendVerificationEmail(to: string, code: string): Promise<v
     const body = await response.text();
     console.error('[RESEND ERROR]', response.status, body);
     // Don't throw — log the code so verification can still work during testing
-    console.log(`[EMAIL FALLBACK] Verification code ${code} → ${to}`);
+    console.log(`[EMAIL FALLBACK] ${subject}: code ${code} → ${to}`);
   } else {
-    console.log(`[RESEND] Verification email sent to ${to}`);
+    console.log(`[RESEND] "${subject}" sent to ${to}`);
   }
 }

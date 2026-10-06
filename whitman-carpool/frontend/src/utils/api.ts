@@ -89,6 +89,20 @@ class ApiClient {
     });
   }
 
+  async forgotPassword(data: { email: string }) {
+    return this.request<{ message: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async resetPassword(data: { email: string; code: string; password: string }) {
+    return this.request<{ token: string; user: any }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
   async getMe() {
     return this.request<{ user: any }>('/auth/me');
   }

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Car, Users, Leaf, Shield, ArrowRight } from 'lucide-react';
+import { Car, Users, ArrowRight } from 'lucide-react';
 
 export default function HomePage() {
   const { user } = useAuth();
@@ -18,7 +18,7 @@ export default function HomePage() {
       </div>
 
       {/* Quick Actions */}
-      <div className="grid md:grid-cols-2 gap-6 mb-12">
+      <div className="grid md:grid-cols-2 gap-6">
         <Link
           to="/rides"
           className="card-hover p-8 flex items-start gap-4 group"
@@ -54,28 +54,6 @@ export default function HomePage() {
           </div>
           <ArrowRight className="text-gray-400 group-hover:text-whitman-blue group-hover:translate-x-1 transition-all" />
         </Link>
-      </div>
-
-      {/* Features */}
-      <div className="flex justify-center gap-10">
-        <div className="flex flex-col items-center w-24">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-green-100 rounded-xl">
-            <Leaf className="text-green-600" size={24} />
-          </div>
-          <span className="text-sm font-semibold text-gray-700 mt-2">Sustainable</span>
-        </div>
-        <div className="flex flex-col items-center w-24">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-blue-100 rounded-xl">
-            <Shield className="text-blue-600" size={24} />
-          </div>
-          <span className="text-sm font-semibold text-gray-700 mt-2">Verified</span>
-        </div>
-        <div className="flex flex-col items-center w-24">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-purple-100 rounded-xl">
-            <Users className="text-purple-600" size={24} />
-          </div>
-          <span className="text-sm font-semibold text-gray-700 mt-2">Community</span>
-        </div>
       </div>
     </div>
   );

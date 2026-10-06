@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
-import { sendVerificationEmail } from '../services/email.js';
+import { sendVerificationEmail, sendPasswordResetEmail } from '../services/email.js';
 
 const router = Router();
 
@@ -248,6 +248,117 @@ router.post('/verify', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Verify error:', error);
     res.status(500).json({ error: 'Verification failed' });
+  }
+});
+
+const forgotPasswordSchema = z.object({
+  email: z.string().email(),
+});
+
+const resetPasswordSchema = z.object({
+  email: z.string().email(),
+  code: z.string().length(6),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+});
+
+// POST /auth/forgot-password
+router.post('/forgot-password', async (req: Request, res: Response) => {
+  try {
+    const prisma: PrismaClient = req.app.locals.prisma;
+
+    const validation = forgotPasswordSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({
+        error: 'Validation failed',
+        details: validation.error.errors
+      });
+    }
+
+    const { email } = validation.data;
+
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    // Respond the same way whether or not the account exists, so this can't be used to look up emails
+    if (user) {
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          verificationCode: code,
+          verificationCodeExpiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 mins
+        }
+      });
+      await sendPasswordResetEmail(user.email, code);
+    }
+
+    res.json({ message: 'If an account exists for that email, a reset code has been sent' });
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    res.status(500).json({ error: 'Could not send reset code' });
+  }
+});
+
+// POST /auth/reset-password
+router.post('/reset-password', async (req: Request, res: Response) => {
+  try {
+    const prisma: PrismaClient = req.app.locals.prisma;
+
+    const validation = resetPasswordSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({
+        error: validation.error.errors[0]?.message || 'Validation failed',
+        details: validation.error.errors
+      });
+    }
+
+    const { email, code, password } = validation.data;
+
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!user || !user.verificationCode || user.verificationCode !== code) {
+      return res.status(400).json({ error: 'Invalid reset code' });
+    }
+
+    if (!user.verificationCodeExpiresAt || user.verificationCodeExpiresAt < new Date()) {
+      return res.status(400).json({ error: 'Reset code expired' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    // Receiving the code proves the user owns the email, so this also verifies the account
+    const updatedUser = await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash,
+        isVerified: true,
+        verificationCode: null,
+        verificationCodeExpiresAt: null,
+      },
+    });
+
+    const token = generateToken(updatedUser.id);
+
+    res.json({
+      message: 'Password reset successful',
+      token,
+      user: {
+        id: updatedUser.id,
+        email: updatedUser.email,
+        name: updatedUser.name,
+        classYear: updatedUser.classYear,
+        major: updatedUser.major,
+        pronouns: updatedUser.pronouns,
+        isVerified: updatedUser.isVerified,
+        isAdmin: updatedUser.isAdmin,
+      },
+    });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    res.status(500).json({ error: 'Password reset failed' });
   }
 });
 

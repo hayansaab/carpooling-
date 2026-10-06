@@ -65,15 +65,14 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-whitman-blue to-primary-700 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-whitman-blue flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-white rounded-2xl shadow-lg mb-4">
             <Car className="text-whitman-blue" size={32} />
           </div>
-          <h1 className="font-display text-3xl font-bold text-white">Join Whitman Carpool</h1>
-          <p className="text-primary-200 mt-2">Connect with fellow students for shared rides</p>
+          <h1 className="font-display text-3xl font-bold text-white">Whitman Carpool</h1>
         </div>
 
         {/* Form Card */}
@@ -234,22 +233,6 @@ export default function RegisterPage() {
               </Link>
             </p>
           )}
-        </div>
-
-        {/* Trust indicators */}
-        <div className="mt-6 flex items-center justify-center gap-4 text-primary-200 text-sm">
-          <span className="flex items-center gap-1">
-            <Check size={16} />
-            Whitman-only
-          </span>
-          <span className="flex items-center gap-1">
-            <Check size={16} />
-            Verified users
-          </span>
-          <span className="flex items-center gap-1">
-            <Check size={16} />
-            Secure
-          </span>
         </div>
       </div>
     </div>

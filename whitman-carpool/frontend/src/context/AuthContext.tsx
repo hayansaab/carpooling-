@@ -8,6 +8,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<any>;
   verify: (email: string, code: string) => Promise<void>;
+  resetPassword: (email: string, code: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<any>;
   logout: () => void;
   updateUser: (updates: Partial<User>) => void;
@@ -51,6 +52,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(user);
   };
 
+  const resetPassword = async (email: string, code: string, password: string) => {
+    const { token, user } = await api.resetPassword({ email, code, password });
+    api.setToken(token);
+    setUser(user);
+  };
+
   const register = async (email: string, password: string, name: string) => {
     const response = await api.register({ email, password, name });
     if (response.status === 'pending_verification') {
@@ -81,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: !!user,
         login,
         verify,
+        resetPassword,
         register,
         logout,
         updateUser,
