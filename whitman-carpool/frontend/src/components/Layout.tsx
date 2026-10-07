@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, ChevronDown, ListChecks, LogOut, Search, User } from 'lucide-react';
+import { BarChart3, ChevronDown, Home, ListChecks, LogOut, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Wordmark } from './ui';
 
-// Posting a ride and ride requests live inside Browse, so its tab also stays
-// active on their standalone routes.
+// Ride requests and posting a ride live inside Home, so its tab also stays
+// active on the standalone post-ride route.
 const NAV = [
-  { to: '/rides', label: 'Browse', short: 'Browse', icon: Search, alsoActiveOn: ['/post-ride', '/requests'] },
+  { to: '/rides', label: 'Home', short: 'Home', icon: Home, alsoActiveOn: ['/post-ride'] },
   { to: '/my-rides', label: 'My rides', short: 'My rides', icon: ListChecks, alsoActiveOn: [] as string[] },
 ];
 
@@ -121,7 +121,7 @@ export default function Layout() {
 
       <header className="sticky top-0 z-50 border-b border-line bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6 lg:px-8">
-          <Link to="/rides" className="rounded-control" aria-label="Whitman Carpool, browse rides">
+          <Link to="/rides" className="rounded-control" aria-label="Whitman Carpool, home">
             <Wordmark />
           </Link>
 

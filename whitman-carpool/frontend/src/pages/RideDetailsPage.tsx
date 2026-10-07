@@ -443,7 +443,7 @@ export default function RideDetailsPage() {
                 <>
                   <h2 className="text-subhead">This ride is full</h2>
                   <p className="mt-1 text-ink-soft">Post a request and drivers heading the same way can offer you a seat.</p>
-                  <Link to="/requests" className="btn-secondary mt-5 w-full">
+                  <Link to="/rides?view=requests" className="btn-secondary mt-5 w-full">
                     Request a ride
                   </Link>
                 </>

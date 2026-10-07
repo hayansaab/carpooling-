@@ -79,7 +79,7 @@ const fitsRide = (m: EndMatch | null) => m?.kind === 'endpoint' || m?.kind === '
 const needsWarning = (m: EndMatch | null) => m?.kind === 'off-route' || m?.kind === 'unchecked';
 
 interface PostRidePageProps {
-  // When rendered inside Browse as a toggleable panel
+  // When rendered in Home's side panel
   embedded?: boolean;
   // The ride request this ride is being offered for
   forRequest?: RideRequest | null;
@@ -109,6 +109,7 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const inFlight = useRef(false);
+  const topRef = useRef<HTMLDivElement>(null);
   const today = new Date().toISOString().split('T')[0];
 
   // Offering a ride for a request starts from the requester's trip.
@@ -374,7 +375,7 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
       navigate(`/rides/${ride.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create ride');
-      window.scrollTo(0, 0);
+      topRef.current?.scrollIntoView({ block: 'start' });
     } finally {
       inFlight.current = false;
       setIsLoading(false);
@@ -393,9 +394,13 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
   const previewDate = departureDate ? formatShortDate(`${departureDate}T00:00`) : 'Pick a date';
   const seatCount = seatError ? null : Number(seats.trim());
 
+  // In Home's side panel the form is a narrow single column with no preview.
+  const pad = embedded ? 'p-5' : 'p-6 sm:p-8';
+  const pairGrid = embedded ? 'grid gap-5' : 'grid gap-5 sm:grid-cols-2';
+
   return (
-    <div>
-      {/* When embedded, the Browse page header shows the title instead */}
+    <div ref={topRef} className="scroll-mt-24">
+      {/* When embedded, Home's side panel shows the title instead */}
       {!embedded && (
         <PageHeader
           title="Offer a ride"
@@ -419,13 +424,13 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
         </Alert>
       )}
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={embedded ? '' : 'grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]'}>
         <form onSubmit={handleSubmit} className="card divide-y divide-line" aria-busy={isLoading}>
-          <section className="space-y-5 p-6 sm:p-8" aria-labelledby="route-heading">
+          <section className={`space-y-5 ${pad}`} aria-labelledby="route-heading">
             <h2 id="route-heading" className="text-subhead">
               Route
             </h2>
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className={pairGrid}>
               <PlaceInput
                 id="origin"
                 label="Leaving from"
@@ -530,11 +535,11 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
             )}
           </section>
 
-          <section className="space-y-5 p-6 sm:p-8" aria-labelledby="when-heading">
+          <section className={`space-y-5 ${pad}`} aria-labelledby="when-heading">
             <h2 id="when-heading" className="text-subhead">
               When
             </h2>
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className={pairGrid}>
               <div>
                 <label className="label" htmlFor="date">
                   Date
@@ -565,7 +570,7 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
             </div>
           </section>
 
-          <section className="space-y-5 p-6 sm:p-8" aria-labelledby="seats-heading">
+          <section className={`space-y-5 ${pad}`} aria-labelledby="seats-heading">
             <h2 id="seats-heading" className="text-subhead">
               Seats and cost
             </h2>
@@ -576,7 +581,7 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
               <SeatStepper id="seats" value={seats} onChange={setSeats} />
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className={pairGrid}>
               <div>
                 <label className="label" htmlFor="contribution">
                   Suggested contribution <span className="font-normal text-ink-soft">(optional)</span>
@@ -607,7 +612,7 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
           </section>
 
           {stopList.length > 0 && (
-            <section className="space-y-4 p-6 sm:p-8" aria-labelledby="stops-heading">
+            <section className={`space-y-4 ${pad}`} aria-labelledby="stops-heading">
               <div>
                 <h2 id="stops-heading" className="text-subhead">
                   Stops along the way
@@ -676,7 +681,7 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
             </section>
           )}
 
-          <section className="p-6 sm:p-8">
+          <section className={pad}>
             <label className="label" htmlFor="notes">
               Notes for passengers <span className="font-normal text-ink-soft">(optional)</span>
             </label>
@@ -695,7 +700,7 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
           </section>
 
           {pricingErrors.length > 0 && (
-            <div className="p-6 sm:px-8">
+            <div className={pad}>
               <Alert>
                 <ul className="space-y-1">
                   {pricingErrors.map((e) => (
@@ -706,7 +711,7 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
             </div>
           )}
 
-          <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div className={`flex flex-col gap-4 ${pad} ${embedded ? '' : 'sm:flex-row sm:items-center sm:justify-between'}`}>
             {routeMiles > 0 && seatCount ? (
               <p className="flex items-start gap-2 text-sm text-ink-soft animate-pop">
                 <Leaf size={16} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden="true" />
@@ -740,35 +745,37 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
         </form>
 
         {/* Live preview of the listing other students will see */}
-        <aside className="hidden lg:sticky lg:top-24 lg:block" aria-label="Preview">
-          <p className="mb-3 text-sm font-semibold text-ink-soft">Preview</p>
-          <div className="card p-5" aria-hidden="true">
-            <div className="mb-4 flex items-baseline justify-between gap-3">
-              <p className="text-subhead font-bold text-whitman-blue">
-                {departureTime ? formatTime(departureTime) : '--:--'}
-              </p>
-              <p className="text-sm text-ink-soft">{previewDate}</p>
-            </div>
-            <RouteLine origin={origin || 'Leaving from'} destination={destination || 'Destination'} />
-            {chosenTowns.length > 0 && (
-              <p className="mt-3 flex items-start gap-1.5 text-xs text-ink-soft">
-                <RouteIcon size={13} className="mt-0.5 shrink-0" />
-                <span>Via {chosenTowns.map((t) => t.name.split(',')[0]).join(', ')}</span>
-              </p>
-            )}
-            <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
-              <p className="text-sm font-semibold text-ink">{user?.name}</p>
-              <div className="flex flex-col items-end gap-1">
-                <p className="text-xs font-semibold text-ink-soft">
-                  {seatCount ? `${plural(seatCount, 'seat')} open` : 'Seats needed'}
+        {!embedded && (
+          <aside className="hidden lg:sticky lg:top-24 lg:block" aria-label="Preview">
+            <p className="mb-3 text-sm font-semibold text-ink-soft">Preview</p>
+            <div className="card p-5" aria-hidden="true">
+              <div className="mb-4 flex items-baseline justify-between gap-3">
+                <p className="text-subhead font-bold text-whitman-blue">
+                  {departureTime ? formatTime(departureTime) : '--:--'}
                 </p>
-                <p className="text-xs text-ink-soft">
-                  {full != null && !Number.isNaN(full) ? `${formatMoney(full)} suggested` : 'No contribution set'}
+                <p className="text-sm text-ink-soft">{previewDate}</p>
+              </div>
+              <RouteLine origin={origin || 'Leaving from'} destination={destination || 'Destination'} />
+              {chosenTowns.length > 0 && (
+                <p className="mt-3 flex items-start gap-1.5 text-xs text-ink-soft">
+                  <RouteIcon size={13} className="mt-0.5 shrink-0" />
+                  <span>Via {chosenTowns.map((t) => t.name.split(',')[0]).join(', ')}</span>
                 </p>
+              )}
+              <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
+                <p className="text-sm font-semibold text-ink">{user?.name}</p>
+                <div className="flex flex-col items-end gap-1">
+                  <p className="text-xs font-semibold text-ink-soft">
+                    {seatCount ? `${plural(seatCount, 'seat')} open` : 'Seats needed'}
+                  </p>
+                  <p className="text-xs text-ink-soft">
+                    {full != null && !Number.isNaN(full) ? `${formatMoney(full)} suggested` : 'No contribution set'}
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        </aside>
+          </aside>
+        )}
       </div>
 
       {request && (

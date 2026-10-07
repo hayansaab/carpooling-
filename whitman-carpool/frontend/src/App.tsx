@@ -6,10 +6,9 @@ import { Wordmark } from './components/ui';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import BrowseRidesPage from './pages/BrowseRidesPage';
+import HomePage from './pages/HomePage';
 import PostRidePage from './pages/PostRidePage';
 import RideDetailsPage from './pages/RideDetailsPage';
-import RideRequestsPage from './pages/RideRequestsPage';
 import MyRidesPage from './pages/MyRidesPage';
 import ProfilePage from './pages/ProfilePage';
 import AdminDashboard from './pages/AdminDashboard';
@@ -125,10 +124,10 @@ export default function App() {
         }
       >
         <Route index element={<Navigate to="/rides" replace />} />
-        <Route path="rides" element={<BrowseRidesPage />} />
+        <Route path="rides" element={<HomePage />} />
         <Route path="rides/:id" element={<RideDetailsPage />} />
         <Route path="post-ride" element={<PostRidePage />} />
-        <Route path="requests" element={<RideRequestsPage />} />
+        <Route path="requests" element={<Navigate to="/rides?view=requests" replace />} />
         <Route path="my-rides" element={<MyRidesPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route

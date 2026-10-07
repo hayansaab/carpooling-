@@ -301,7 +301,7 @@ export default function MyRidesPage() {
                   icon={<Hand size={22} />}
                   title="No ride requests"
                   action={
-                    <Link to="/requests" className="btn-primary">
+                    <Link to="/rides?view=requests" className="btn-primary">
                       Request a ride
                     </Link>
                   }
