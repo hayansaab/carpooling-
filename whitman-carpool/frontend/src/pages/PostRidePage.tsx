@@ -30,18 +30,53 @@ const LARGE_TOWNS = new Set(largeTowns);
 
 type RouteStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-// How close the driver's destination must be to count as the requested place,
+// How close the driver's start or end must be to count as the requested place,
 // and how close the requested place must be to the road to count as a stop.
 const SAME_PLACE_MILES = 15;
 const ON_ROUTE_MILES = 10;
 
-/** How the ride being posted serves the request it's offered for. */
-type RequestMatch =
-  | { kind: 'destination' }
+/** How one end of the request (pickup or drop-off) fits the ride being posted. */
+type EndMatch =
+  // The ride starts (for the pickup) or ends (for the drop-off) there.
+  | { kind: 'endpoint' }
   | { kind: 'stop'; stop: TownStop }
   | { kind: 'off-route' }
-  // No map data, and the driver typed a different destination.
+  // No map data, and the driver typed a different place.
   | { kind: 'unchecked' };
+
+/** How the ride being posted serves the request it's offered for. */
+interface RequestMatch {
+  pickup: EndMatch | null;
+  dropoff: EndMatch | null;
+  // Both ends are stops, but the drop-off comes first.
+  backwards: boolean;
+}
+
+/**
+ * Checks a requested place against the end of the ride it should match:
+ * the same place, or a stop on the route between the ride's ends.
+ */
+function matchEnd(
+  wanted: { name: string; place: Place | null },
+  end: { name: string; place: LatLng | null },
+  route: Route | null,
+  routeStatus: RouteStatus,
+): EndMatch | null {
+  if (!wanted.place) {
+    // Without coordinates, the best check is the name itself.
+    if (samePlaceName(end.name, wanted.name)) return { kind: 'endpoint' };
+    return end.name.trim() && (!mapsEnabled || end.place) ? { kind: 'unchecked' } : null;
+  }
+  if (!end.place) return null;
+  if (milesBetween(end.place, wanted.place) <= SAME_PLACE_MILES) return { kind: 'endpoint' };
+  if (!route) return routeStatus === 'error' ? { kind: 'off-route' } : null;
+  const { milesOffRoute, milesFromOrigin } = locateOnRoute(wanted.place, route);
+  if (milesOffRoute > ON_ROUTE_MILES || milesFromOrigin < 1 || milesFromOrigin > route.miles - 1) return { kind: 'off-route' };
+  return { kind: 'stop', stop: { ...wanted.place, milesFromOrigin: Math.round(milesFromOrigin) } };
+}
+
+const fitsRide = (m: EndMatch | null) => m?.kind === 'endpoint' || m?.kind === 'stop';
+const needsWarning = (m: EndMatch | null) => m?.kind === 'off-route' || m?.kind === 'unchecked';
 
 interface PostRidePageProps {
   // When rendered inside Browse as a toggleable panel
@@ -101,8 +136,9 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
   const [priceOverrides, setPriceOverrides] = useState<Record<string, string>>({});
   const routeRequest = useRef(0);
 
-  // Where the requester is headed, looked up once so the driver's route can be checked against it.
-  const [requestPlace, setRequestPlace] = useState<Place | null>(null);
+  // Where the requester is leaving from and headed, looked up once so the driver's route can be checked against them.
+  const [requestFrom, setRequestFrom] = useState<Place | null>(request && startsAtWhitman && mapsEnabled ? WHITMAN : null);
+  const [requestTo, setRequestTo] = useState<Place | null>(null);
   const [confirmOffRoute, setConfirmOffRoute] = useState(false);
   const typedRef = useRef({ origin, destination });
   typedRef.current = { origin, destination };
@@ -117,10 +153,11 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
     (async () => {
       const [to, from] = await Promise.all([
         topMatch(request.destination),
-        startsAtWhitman ? null : topMatch(request.origin),
+        startsAtWhitman ? WHITMAN : topMatch(request.origin),
       ]);
       if (cancelled) return;
-      setRequestPlace(to);
+      setRequestTo(to);
+      setRequestFrom(from);
       // Map the prefilled places, unless the driver has already typed something else.
       if (to && samePlaceName(typedRef.current.destination, request.destination)) setDestinationPlace((p) => p ?? to);
       if (from && samePlaceName(typedRef.current.origin, request.origin)) setOriginPlace((p) => p ?? from);
@@ -184,36 +221,77 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
 
   const requestMatch = useMemo((): RequestMatch | null => {
     if (!request) return null;
-    if (!requestPlace) {
-      // Without coordinates, the best check is the name itself.
-      if (samePlaceName(destination, request.destination)) return { kind: 'destination' };
-      return destination.trim() && (!mapsEnabled || destinationPlace) ? { kind: 'unchecked' } : null;
-    }
-    if (!destinationPlace) return null;
-    if (milesBetween(destinationPlace, requestPlace) <= SAME_PLACE_MILES) return { kind: 'destination' };
-    if (!route) return routeStatus === 'error' ? { kind: 'off-route' } : null;
-    const { milesOffRoute, milesFromOrigin } = locateOnRoute(requestPlace, route);
-    if (milesOffRoute > ON_ROUTE_MILES || milesFromOrigin < 1 || milesFromOrigin > route.miles - 1) return { kind: 'off-route' };
-    return { kind: 'stop', stop: { ...requestPlace, milesFromOrigin: Math.round(milesFromOrigin) } };
-  }, [request, requestPlace, destination, destinationPlace, route, routeStatus]);
+    const pickup = matchEnd({ name: request.origin, place: requestFrom }, { name: origin, place: originPlace }, route, routeStatus);
+    const dropoff = matchEnd(
+      { name: request.destination, place: requestTo },
+      { name: destination, place: destinationPlace },
+      route,
+      routeStatus,
+    );
+    const backwards =
+      pickup?.kind === 'stop' && dropoff?.kind === 'stop' && pickup.stop.milesFromOrigin >= dropoff.stop.milesFromOrigin;
+    return { pickup, dropoff, backwards };
+  }, [request, requestFrom, requestTo, origin, originPlace, destination, destinationPlace, route, routeStatus]);
 
-  // The requested place as a stop: a town already found along the route, or added to the list.
-  const requestedStop =
-    requestMatch?.kind === 'stop'
-      ? towns.find((t) => t.name === requestMatch.stop.name || milesBetween(t, requestMatch.stop) <= 3) ?? requestMatch.stop
-      : null;
+  // A requested place as a stop: a town already found along the route, or added to the list.
+  const asStop = (m: EndMatch | null) =>
+    m?.kind === 'stop' ? towns.find((t) => t.name === m.stop.name || milesBetween(t, m.stop) <= 3) ?? m.stop : null;
+  const pickupStop = requestMatch?.backwards ? null : asStop(requestMatch?.pickup ?? null);
+  const dropoffStop = requestMatch?.backwards ? null : asStop(requestMatch?.dropoff ?? null);
+  const addedStops = [pickupStop, dropoffStop].filter((s): s is TownStop => s != null && !towns.includes(s));
   const stopList =
-    requestedStop && !towns.includes(requestedStop)
-      ? [...towns, requestedStop].sort((a, b) => a.milesFromOrigin - b.milesFromOrigin)
-      : towns;
-  const isSkipped = (name: string) => skipped.has(name) && name !== requestedStop?.name;
-  const servesRequest = requestMatch?.kind === 'destination' || requestMatch?.kind === 'stop';
+    addedStops.length > 0 ? [...towns, ...addedStops].sort((a, b) => a.milesFromOrigin - b.milesFromOrigin) : towns;
+  const isRequestedStop = (name: string) => name === pickupStop?.name || name === dropoffStop?.name;
+  const isSkipped = (name: string) => skipped.has(name) && !isRequestedStop(name);
+  const servesRequest =
+    !!requestMatch && fitsRide(requestMatch.pickup) && fitsRide(requestMatch.dropoff) && !requestMatch.backwards;
+
+  const backToRequestedOrigin = () => {
+    if (!request) return;
+    setOrigin(request.origin);
+    setOriginPlace(requestFrom);
+  };
 
   const backToRequested = () => {
     if (!request) return;
     setDestination(request.destination);
-    setDestinationPlace(requestPlace);
+    setDestinationPlace(requestTo);
   };
+
+  // What keeps this ride from filling the request, if anything.
+  const requestProblem = !request || !requestMatch
+    ? null
+    : requestMatch.backwards
+      ? {
+          title: 'Your route goes the wrong way',
+          detail: `${request.requester.name} wants to go from ${request.origin} to ${request.destination}, but your route reaches ${request.destination} first.`,
+          fix: null,
+        }
+      : needsWarning(requestMatch.pickup)
+        ? {
+            title:
+              requestMatch.pickup?.kind === 'off-route'
+                ? `${request.origin} isn’t on your way`
+                : `Make sure you pass through ${request.origin}`,
+            detail:
+              requestMatch.pickup?.kind === 'off-route'
+                ? `${request.requester.name} is leaving from ${request.origin}, and the best route from ${origin || 'your start'} doesn’t pass through it.`
+                : `${request.requester.name} is leaving from ${request.origin}, and it can’t be checked against your route.`,
+            fix: { label: `Leave from ${request.origin}`, run: backToRequestedOrigin },
+          }
+        : needsWarning(requestMatch.dropoff)
+          ? {
+              title:
+                requestMatch.dropoff?.kind === 'off-route'
+                  ? `${request.destination} isn’t on your way`
+                  : `Make sure you pass through ${request.destination}`,
+              detail:
+                requestMatch.dropoff?.kind === 'off-route'
+                  ? `${request.requester.name} asked for a ride to ${request.destination}, and the best route to ${destination || 'your destination'} doesn’t pass through it.`
+                  : `${request.requester.name} asked for a ride to ${request.destination}, and it can’t be checked against your route.`,
+              fix: { label: `Go to ${request.destination}`, run: backToRequested },
+            }
+          : null;
 
   const seatError = seatCountError(seats);
   const full = parseMoney(contributionAmount);
@@ -333,10 +411,11 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
 
       {request && (
         <Alert tone="info" className="mb-6">
-          You’re offering <strong className="font-semibold">{request.requester.name}</strong> a ride to{' '}
+          You’re offering <strong className="font-semibold">{request.requester.name}</strong> a ride from{' '}
+          <strong className="font-semibold">{request.origin}</strong> to{' '}
           <strong className="font-semibold">{request.destination}</strong>
-          {requestDate ? ` on ${formatShortDate(`${requestDate}T00:00`)}` : ''}. If you’re driving further,{' '}
-          {request.destination} needs to be a stop on your way.
+          {requestDate ? ` on ${formatShortDate(`${requestDate}T00:00`)}` : ''}. If you’re starting somewhere else or
+          driving further, those places need to be stops on your way.
         </Alert>
       )}
 
@@ -372,36 +451,30 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
               />
             </div>
 
-            {request && requestMatch?.kind === 'stop' && (
+            {request && !requestProblem && (pickupStop || dropoffStop) && (
               <Alert tone="success">
-                {request.destination} is on your way, so it’s been added as a stop for {request.requester.name}.
+                {[pickupStop && request.origin, dropoffStop && request.destination].filter(Boolean).join(' and ')}{' '}
+                {pickupStop && dropoffStop ? 'are' : 'is'} on your way, so{' '}
+                {pickupStop && dropoffStop ? 'they’ve' : 'it’s'} been added as{' '}
+                {pickupStop && dropoffStop ? 'stops' : 'a stop'} for {request.requester.name}.
               </Alert>
             )}
-            {request && (requestMatch?.kind === 'off-route' || requestMatch?.kind === 'unchecked') && (
+            {requestProblem && (
               <Alert
                 tone="warning"
                 action={
-                  <button
-                    type="button"
-                    onClick={backToRequested}
-                    className="-my-1 inline-flex min-h-[32px] items-center rounded-md px-2 font-semibold underline-offset-2 hover:underline"
-                  >
-                    Go to {request.destination}
-                  </button>
+                  requestProblem.fix && (
+                    <button
+                      type="button"
+                      onClick={requestProblem.fix.run}
+                      className="-my-1 inline-flex min-h-[32px] items-center rounded-md px-2 font-semibold underline-offset-2 hover:underline"
+                    >
+                      {requestProblem.fix.label}
+                    </button>
+                  )
                 }
               >
-                {requestMatch.kind === 'off-route' ? (
-                  <>
-                    <strong className="font-semibold">{request.destination} isn’t on your way.</strong>{' '}
-                    {request.requester.name} asked for a ride to {request.destination}, and the best route to{' '}
-                    {destination || 'your destination'} doesn’t pass through it.
-                  </>
-                ) : (
-                  <>
-                    <strong className="font-semibold">Make sure you pass through {request.destination}.</strong>{' '}
-                    {request.requester.name} asked for a ride there, and it can’t be checked against your route.
-                  </>
-                )}
+                <strong className="font-semibold">{requestProblem.title}.</strong> {requestProblem.detail}
               </Alert>
             )}
 
@@ -549,7 +622,7 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
               <ul className="divide-y divide-line rounded-control border border-line">
                 {stopList.map((town) => {
                   const kept = !isSkipped(town.name);
-                  const requested = town.name === requestedStop?.name;
+                  const requested = isRequestedStop(town.name);
                   const priced = stopPrices.find((s) => s.town.name === town.name);
                   const inputId = `stop-price-${town.name.replace(/\W+/g, '-')}`;
                   return (
@@ -566,7 +639,9 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
                           <span className="font-semibold">{town.name}</span>
                           <span className="ml-2 text-sm text-ink-soft">{town.milesFromOrigin} mi</span>
                           {requested && request && (
-                            <span className="ml-2 text-sm text-ink-soft">· Requested by {request.requester.name}</span>
+                            <span className="ml-2 text-sm text-ink-soft">
+                              · {town.name === pickupStop?.name ? 'Pickup' : 'Drop-off'} for {request.requester.name}
+                            </span>
                           )}
                         </span>
                       </label>
@@ -700,23 +775,23 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
         <Dialog
           open={confirmOffRoute}
           onClose={() => setConfirmOffRoute(false)}
-          title={`${request.destination} isn’t on your way`}
-          description={`${request.requester.name} asked for a ride to ${request.destination}. This ride ${
-            requestMatch?.kind === 'unchecked' ? 'might not pass through it' : 'doesn’t pass through it'
-          }, so it won’t fill their request.`}
+          title={requestProblem?.title ?? 'This ride doesn’t fit the request'}
+          description={`${requestProblem?.detail ?? `${request.requester.name} asked for a ride from ${request.origin} to ${request.destination}.`} This ride won’t fill their request.`}
           size="sm"
         >
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={() => {
-                backToRequested();
-                setConfirmOffRoute(false);
-              }}
-              className="btn-secondary"
-            >
-              Go to {request.destination}
-            </button>
+            {requestProblem?.fix && (
+              <button
+                type="button"
+                onClick={() => {
+                  requestProblem.fix?.run();
+                  setConfirmOffRoute(false);
+                }}
+                className="btn-secondary"
+              >
+                {requestProblem.fix.label}
+              </button>
+            )}
             <button type="button" onClick={postRide} className="btn-primary">
               Post anyway
             </button>
