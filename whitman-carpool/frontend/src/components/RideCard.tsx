@@ -3,14 +3,23 @@ import { Link } from 'react-router-dom';
 import { BadgeCheck } from 'lucide-react';
 import { Ride } from '../types';
 import { formatTime } from '../utils/format';
-import { Avatar, RouteLine, SeatPips } from './ui';
+import { formatMoney } from '../utils/pricing';
+import { Avatar, RouteLine } from './ui';
 
 export default function RideCard({ ride, style }: { ride: Ride; style?: CSSProperties }) {
-  const full = ride.availableSeats === 0;
+  // When a search matched part of the route, show that part: its seats and price.
+  const segment = ride.segment;
+  const open = segment ? segment.seatsAvailable : ride.availableSeats;
+  const price = segment ? segment.price : ride.contributionAmount;
+  const full = open === 0;
+  const search = new URLSearchParams();
+  if (segment?.pickupStopId) search.set('from', segment.pickupStopId);
+  if (segment?.dropoffStopId) search.set('to', segment.dropoffStopId);
+  const query = search.toString();
 
   return (
     <Link
-      to={`/rides/${ride.id}`}
+      to={`/rides/${ride.id}${query ? `?${query}` : ''}`}
       style={style}
       className="card-hover group flex flex-col p-5 focus-visible:shadow-raised"
     >
@@ -19,16 +28,28 @@ export default function RideCard({ ride, style }: { ride: Ride; style?: CSSPrope
           <span className="sr-only">Leaves at </span>
           {formatTime(ride.departureTime)}
         </p>
-        {ride.contributionAmount ? (
+        {price ? (
           <p className="text-sm text-ink-soft">
-            <span className="text-base font-bold text-ink">${ride.contributionAmount}</span> suggested
+            <span className="text-base font-bold text-ink">{formatMoney(price)}</span> suggested
           </p>
         ) : (
           <p className="text-sm text-ink-soft">No contribution set</p>
         )}
       </div>
 
-      <RouteLine origin={ride.origin} destination={ride.destination} />
+      <RouteLine
+        origin={segment ? segment.pickupName : ride.origin}
+        destination={segment ? segment.dropoffName : ride.destination}
+      />
+      {segment ? (
+        <p className="mt-3 text-xs text-ink-soft">
+          {segment.miles} mi of a trip from {ride.origin} to {ride.destination}
+        </p>
+      ) : ride.stops && ride.stops.length > 0 ? (
+        <p className="mt-3 truncate text-xs text-ink-soft">
+          Via {ride.stops.map((s) => s.name.split(',')[0]).join(', ')}
+        </p>
+      ) : null}
 
       <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -43,12 +64,9 @@ export default function RideCard({ ride, style }: { ride: Ride; style?: CSSPrope
             {ride.driver.classYear && <p className="text-xs text-ink-soft">Class of {ride.driver.classYear}</p>}
           </div>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <SeatPips available={ride.availableSeats} total={ride.totalSeats} />
-          <p className={`text-xs font-semibold ${full ? 'text-red-700' : 'text-ink-soft'}`}>
-            {full ? 'Full' : `${ride.availableSeats} of ${ride.totalSeats} seats open`}
-          </p>
-        </div>
+        <p className={`shrink-0 text-xs font-semibold ${full ? 'text-red-700' : 'text-ink-soft'}`}>
+          {full ? 'Full' : `${open} of ${ride.totalSeats} seats open`}
+        </p>
       </div>
     </Link>
   );

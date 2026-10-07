@@ -27,6 +27,7 @@ export default function BrowseRidesPage() {
     setActivePanel((current) => (current === panel ? null : panel));
 
   // Filters
+  const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -34,17 +35,18 @@ export default function BrowseRidesPage() {
   // reflects what was searched rather than what's half-typed.
   const [applied, setApplied] = useState(false);
 
-  const fetchRides = async (filters: { destination?: string; dateFrom?: string; dateTo?: string } = {}) => {
+  const fetchRides = async (filters: { origin?: string; destination?: string; dateFrom?: string; dateTo?: string } = {}) => {
     setIsLoading(true);
     setError('');
     try {
       const { rides } = await api.getRides({
+        origin: filters.origin || undefined,
         destination: filters.destination || undefined,
         dateFrom: filters.dateFrom || undefined,
         dateTo: filters.dateTo || undefined,
       });
       setRides(rides);
-      setApplied(Boolean(filters.destination || filters.dateFrom || filters.dateTo));
+      setApplied(Boolean(filters.origin || filters.destination || filters.dateFrom || filters.dateTo));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load rides');
     } finally {
@@ -58,17 +60,18 @@ export default function BrowseRidesPage() {
 
   const handleFilter = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchRides({ destination, dateFrom, dateTo });
+    fetchRides({ origin, destination, dateFrom, dateTo });
   };
 
   const clearFilters = () => {
+    setOrigin('');
     setDestination('');
     setDateFrom('');
     setDateTo('');
     fetchRides();
   };
 
-  const hasFilterInput = Boolean(destination || dateFrom || dateTo);
+  const hasFilterInput = Boolean(origin || destination || dateFrom || dateTo);
 
   // The API returns rides soonest first; group them into departure days.
   const days = useMemo(() => {
@@ -137,9 +140,22 @@ export default function BrowseRidesPage() {
             onSubmit={handleFilter}
             role="search"
             aria-label="Filter rides"
-            className="card mb-8 grid gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+            className="card mb-8 grid gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
           >
-            <div className="sm:col-span-2 lg:col-span-1">
+            <div>
+              <label className="label" htmlFor="filter-origin">
+                Leaving from
+              </label>
+              <input
+                id="filter-origin"
+                type="search"
+                value={origin}
+                onChange={(e) => setOrigin(e.target.value)}
+                className="input"
+                placeholder="Walla Walla, Pasco…"
+              />
+            </div>
+            <div>
               <label className="label" htmlFor="filter-destination">
                 Where to?
               </label>

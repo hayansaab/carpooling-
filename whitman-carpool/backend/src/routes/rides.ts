@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import { PrismaClient, RideStatus, ParticipantStatus } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
+import { participantRange, placeMatches, routePoints, seatsFree, segmentPrice } from '../services/segments.js';
 
 const router = Router();
 
@@ -9,20 +10,70 @@ const router = Router();
 router.use(authMiddleware);
 
 // Validation schemas
-const createRideSchema = z.object({
-  origin: z.string().min(2),
-  destination: z.string().min(2),
-  departureDate: z.string().transform((str) => new Date(str)),
-  departureTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
-  totalSeats: z.number().int().min(1).max(10),
-  contributionAmount: z.number().min(0).optional(),
-  notes: z.string().max(500).optional(),
-  estimatedMiles: z.number().min(0).optional(),
+const MAX_SEATS = 65;
+
+const latitude = z.number().min(-90).max(90);
+const longitude = z.number().min(-180).max(180);
+
+const stopSchema = z.object({
+  name: z.string().min(1).max(120),
+  lat: latitude,
+  lng: longitude,
+  milesFromOrigin: z.number().min(0),
+  priceFromOrigin: z.number().min(0).optional(),
 });
+
+const createRideSchema = z
+  .object({
+    origin: z.string().min(2),
+    destination: z.string().min(2),
+    departureDate: z.string().transform((str) => new Date(str)),
+    departureTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
+    totalSeats: z.number().int().min(1).max(MAX_SEATS),
+    contributionAmount: z.number().min(0).optional(),
+    minContribution: z.number().min(0).optional(),
+    notes: z.string().max(500).optional(),
+    estimatedMiles: z.number().min(0).optional(),
+    originLat: latitude.optional(),
+    originLng: longitude.optional(),
+    destinationLat: latitude.optional(),
+    destinationLng: longitude.optional(),
+    routeGeometry: z.array(z.tuple([longitude, latitude])).max(5000).optional(),
+    stops: z.array(stopSchema).max(30).default([]),
+  })
+  .superRefine((ride, ctx) => {
+    if (ride.minContribution != null && ride.contributionAmount != null && ride.minContribution > ride.contributionAmount) {
+      ctx.addIssue({ code: 'custom', path: ['minContribution'], message: 'Minimum can’t be more than the full-trip contribution' });
+    }
+    if (ride.stops.length > 0 && ride.estimatedMiles == null) {
+      ctx.addIssue({ code: 'custom', path: ['stops'], message: 'Stops need a routed trip distance' });
+    }
+    const sorted = [...ride.stops].sort((a, b) => a.milesFromOrigin - b.milesFromOrigin);
+    let lastPrice = 0;
+    sorted.forEach((stop) => {
+      if (ride.estimatedMiles != null && stop.milesFromOrigin >= ride.estimatedMiles) {
+        ctx.addIssue({ code: 'custom', path: ['stops'], message: `${stop.name} isn’t before the destination` });
+      }
+      if (stop.priceFromOrigin == null) return;
+      if (ride.contributionAmount != null && stop.priceFromOrigin > ride.contributionAmount) {
+        ctx.addIssue({ code: 'custom', path: ['stops'], message: `${stop.name} costs more than the full trip` });
+      }
+      if (stop.priceFromOrigin < lastPrice) {
+        ctx.addIssue({ code: 'custom', path: ['stops'], message: `${stop.name} costs less than an earlier stop` });
+      }
+      lastPrice = stop.priceFromOrigin;
+    });
+  });
 
 const claimSeatSchema = z.object({
   seatsRequested: z.number().int().min(1).max(4).default(1),
+  // Null or missing means the ride's own origin / destination.
+  pickupStopId: z.string().uuid().nullish(),
+  dropoffStopId: z.string().uuid().nullish(),
 });
+
+const stopSelect = { id: true, name: true, lat: true, lng: true, milesFromOrigin: true, priceFromOrigin: true };
+const segmentFields = { seatsRequested: true, pickupStopId: true, dropoffStopId: true };
 
 const updateClaimSchema = z.object({
   status: z.enum(['CONFIRMED', 'REJECTED']),
@@ -73,12 +124,8 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
       departureDate: { gte: today }, // Ensure we don't return past rides
     };
 
-    if (origin) {
-      where.origin = { contains: origin as string, mode: 'insensitive' };
-    }
-    if (destination) {
-      where.destination = { contains: destination as string, mode: 'insensitive' };
-    }
+    // Origin and destination are matched in code below, since a ride can
+    // match through any stop along its route.
     if (dateFrom) {
       where.departureDate = { ...where.departureDate, gte: new Date(dateFrom as string) };
     }
@@ -104,24 +151,53 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
           where: {
             status: ParticipantStatus.CONFIRMED,
           },
-          select: {
-            seatsRequested: true,
-          },
+          select: segmentFields,
         },
+        stops: { select: stopSelect, orderBy: { milesFromOrigin: 'asc' } },
       },
       orderBy: {
         departureDate: 'asc',
       },
     });
 
-    // Transform to include confirmed seats count
-    const ridesWithCounts = rides.map((ride) => ({
-      ...ride,
-      confirmedSeats: ride.participants.reduce((sum, p) => sum + p.seatsRequested, 0),
-      participants: undefined, // Don't expose participant details in list
-    }));
+    const originQuery = typeof origin === 'string' ? origin.trim() : '';
+    const destinationQuery = typeof destination === 'string' ? destination.trim() : '';
 
-    res.json({ rides: ridesWithCounts });
+    const matches = rides.flatMap((ride) => {
+      const points = routePoints(ride, ride.stops);
+      const last = points.length - 1;
+
+      // Earliest matching pickup, then the first matching dropoff after it.
+      const from = originQuery ? points.findIndex((pt, i) => i < last && placeMatches(pt.name, originQuery)) : 0;
+      if (from < 0) return [];
+      const to = destinationQuery
+        ? points.findIndex((pt, i) => i > from && placeMatches(pt.name, destinationQuery))
+        : last;
+      if (to < 0) return [];
+
+      const { participants, routeGeometry, ...rest } = ride;
+      const partial = from !== 0 || to !== last;
+      return [
+        {
+          ...rest,
+          confirmedSeats: participants.reduce((sum, p) => sum + p.seatsRequested, 0),
+          // The part of the route that matched the search, when it isn't the whole trip.
+          segment: partial
+            ? {
+                pickupStopId: points[from].stopId,
+                dropoffStopId: points[to].stopId,
+                pickupName: points[from].name,
+                dropoffName: points[to].name,
+                miles: Math.round(points[to].miles - points[from].miles),
+                price: segmentPrice(ride, points, from, to),
+                seatsAvailable: ride.status === RideStatus.ACTIVE ? seatsFree(ride.totalSeats, points, participants, from, to) : 0,
+              }
+            : null,
+        },
+      ];
+    });
+
+    res.json({ rides: matches });
   } catch (error) {
     console.error('List rides error:', error);
     res.status(500).json({ error: 'Failed to list rides' });
@@ -155,6 +231,21 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
         contributionAmount: data.contributionAmount,
         notes: data.notes,
         estimatedMiles: data.estimatedMiles,
+        minContribution: data.contributionAmount != null ? data.minContribution : undefined,
+        originLat: data.originLat,
+        originLng: data.originLng,
+        destinationLat: data.destinationLat,
+        destinationLng: data.destinationLng,
+        routeGeometry: data.routeGeometry,
+        stops: {
+          create: data.stops.map((stop) => ({
+            name: stop.name,
+            lat: stop.lat,
+            lng: stop.lng,
+            milesFromOrigin: stop.milesFromOrigin,
+            priceFromOrigin: data.contributionAmount != null ? stop.priceFromOrigin : undefined,
+          })),
+        },
       },
       include: {
         driver: {
@@ -205,8 +296,11 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
                 phone: true, // Will filter below
               },
             },
+            pickupStop: { select: { name: true } },
+            dropoffStop: { select: { name: true } },
           },
         },
+        stops: { select: stopSelect, orderBy: { milesFromOrigin: 'asc' } },
       },
     });
 
@@ -249,8 +343,26 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
           })),
       isDriver,
       userParticipation: userParticipation
-        ? { status: userParticipation.status, seatsRequested: userParticipation.seatsRequested }
+        ? {
+          status: userParticipation.status,
+          seatsRequested: userParticipation.seatsRequested,
+          pickupStopId: userParticipation.pickupStopId,
+          dropoffStopId: userParticipation.dropoffStopId,
+          pickupStop: userParticipation.pickupStop,
+          dropoffStop: userParticipation.dropoffStop,
+          quotedPrice: userParticipation.quotedPrice,
+        }
         : null,
+      // Each place on the route with its contribution from the origin and the
+      // seats still open on the stretch that leaves it.
+      points: (() => {
+        const points = routePoints(ride, ride.stops);
+        const confirmed = ride.participants.filter((p) => p.status === ParticipantStatus.CONFIRMED);
+        return points.map((pt, i) => ({
+          ...pt,
+          seatsOnward: i < points.length - 1 ? seatsFree(ride.totalSeats, points, confirmed, i, i + 1) : null,
+        }));
+      })(),
     };
 
     res.json({ ride: transformedRide });
@@ -274,6 +386,8 @@ router.post('/:id/claim', async (req: AuthenticatedRequest, res: Response) => {
     }
 
     const { seatsRequested } = validation.data;
+    const pickupStopId = validation.data.pickupStopId ?? null;
+    const dropoffStopId = validation.data.dropoffStopId ?? null;
     const rideId = req.params.id;
     const passengerId = req.user!.id;
 
@@ -283,9 +397,11 @@ router.post('/:id/claim', async (req: AuthenticatedRequest, res: Response) => {
       include: {
         participants: {
           where: {
-            passengerId,
+            OR: [{ passengerId }, { status: ParticipantStatus.CONFIRMED }],
           },
+          select: { ...segmentFields, passengerId: true },
         },
+        stops: { select: stopSelect },
       },
     });
 
@@ -301,11 +417,20 @@ router.post('/:id/claim', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(400).json({ error: 'Cannot claim your own ride' });
     }
 
-    if (ride.participants.length > 0) {
+    if (ride.participants.some((p) => p.passengerId === passengerId)) {
       return res.status(400).json({ error: 'You have already requested this ride' });
     }
 
-    if (ride.availableSeats < seatsRequested) {
+    const points = routePoints(ride, ride.stops);
+    const [from, to] = participantRange(points, { pickupStopId, dropoffStopId });
+    if ((pickupStopId && points[from].stopId !== pickupStopId) || (dropoffStopId && points[to].stopId !== dropoffStopId)) {
+      return res.status(400).json({ error: 'That stop isn’t on this ride' });
+    }
+    if (from >= to) {
+      return res.status(400).json({ error: 'Pick a drop-off that comes after your pickup' });
+    }
+
+    if (seatsFree(ride.totalSeats, points, ride.participants, from, to) < seatsRequested) {
       return res.status(400).json({ error: 'Not enough seats available' });
     }
 
@@ -315,6 +440,9 @@ router.post('/:id/claim', async (req: AuthenticatedRequest, res: Response) => {
         rideId,
         passengerId,
         seatsRequested,
+        pickupStopId,
+        dropoffStopId,
+        quotedPrice: segmentPrice(ride, points, from, to),
         status: ParticipantStatus.PENDING,
       },
       include: {
@@ -357,6 +485,10 @@ router.patch('/:id/claims/:claimId', async (req: AuthenticatedRequest, res: Resp
     // Verify user is the driver
     const ride = await prisma.ride.findUnique({
       where: { id: rideId },
+      include: {
+        participants: { where: { status: ParticipantStatus.CONFIRMED }, select: segmentFields },
+        stops: { select: stopSelect },
+      },
     });
 
     if (!ride) {
@@ -380,9 +512,12 @@ router.patch('/:id/claims/:claimId', async (req: AuthenticatedRequest, res: Resp
       return res.status(400).json({ error: 'Claim has already been processed' });
     }
 
-    // If confirming, check seats and update available count
+    // If confirming, check seats on the passenger's stretch and update the
+    // seats open for the whole trip
     if (status === 'CONFIRMED') {
-      if (ride.availableSeats < claim.seatsRequested) {
+      const points = routePoints(ride, ride.stops);
+      const [from, to] = participantRange(points, claim);
+      if (seatsFree(ride.totalSeats, points, ride.participants, from, to) < claim.seatsRequested) {
         return res.status(400).json({ error: 'Not enough seats available' });
       }
 
@@ -393,7 +528,7 @@ router.patch('/:id/claims/:claimId', async (req: AuthenticatedRequest, res: Resp
         }),
         prisma.ride.update({
           where: { id: rideId },
-          data: { availableSeats: ride.availableSeats - claim.seatsRequested },
+          data: { availableSeats: seatsFree(ride.totalSeats, points, [...ride.participants, claim]) },
         }),
       ]);
     } else {
@@ -435,13 +570,23 @@ router.delete('/:id/claims', async (req: AuthenticatedRequest, res: Response) =>
 
     // If it was confirmed, we should return the seats back to available
     if (claim.status === ParticipantStatus.CONFIRMED) {
+      const ride = await prisma.ride.findUniqueOrThrow({
+        where: { id: rideId },
+        include: {
+          participants: {
+            where: { status: ParticipantStatus.CONFIRMED, id: { not: claim.id } },
+            select: segmentFields,
+          },
+          stops: { select: stopSelect },
+        },
+      });
       await prisma.$transaction([
         prisma.rideParticipant.delete({
           where: { id: claim.id },
         }),
         prisma.ride.update({
           where: { id: rideId },
-          data: { availableSeats: { increment: claim.seatsRequested } },
+          data: { availableSeats: seatsFree(ride.totalSeats, routePoints(ride, ride.stops), ride.participants) },
         }),
       ]);
     } else {

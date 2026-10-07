@@ -12,6 +12,8 @@ export interface User {
   createdAt?: string;
 }
 
+import type { RoutePoint } from '../utils/pricing';
+
 // Ride types
 export type RideStatus = 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
 export type ParticipantStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED';
@@ -29,6 +31,18 @@ export interface Ride {
   contributionAmount?: number | null;
   notes?: string | null;
   estimatedMiles?: number | null;
+  minContribution?: number | null;
+  originLat?: number | null;
+  originLng?: number | null;
+  destinationLat?: number | null;
+  destinationLng?: number | null;
+  /** [lng, lat] pairs; only on ride details. */
+  routeGeometry?: [number, number][] | null;
+  stops?: RideStop[];
+  /** Origin, stops, destination with prices and open seats; only on ride details. */
+  points?: RoutePoint[];
+  /** When a search matched part of the route. */
+  segment?: RideSegment | null;
   status: RideStatus;
   createdAt: string;
   driver: Pick<User, 'id' | 'name' | 'classYear' | 'major' | 'pronouns' | 'isVerified'> & {
@@ -40,7 +54,31 @@ export interface Ride {
   userParticipation?: {
     status: ParticipantStatus;
     seatsRequested: number;
+    pickupStopId?: string | null;
+    dropoffStopId?: string | null;
+    pickupStop?: { name: string } | null;
+    dropoffStop?: { name: string } | null;
+    quotedPrice?: number | null;
   } | null;
+}
+
+export interface RideStop {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  milesFromOrigin: number;
+  priceFromOrigin?: number | null;
+}
+
+export interface RideSegment {
+  pickupStopId: string | null;
+  dropoffStopId: string | null;
+  pickupName: string;
+  dropoffName: string;
+  miles: number;
+  price: number | null;
+  seatsAvailable: number;
 }
 
 export interface RideParticipant {
@@ -48,6 +86,11 @@ export interface RideParticipant {
   rideId: string;
   passengerId: string;
   seatsRequested: number;
+  pickupStopId?: string | null;
+  dropoffStopId?: string | null;
+  pickupStop?: { name: string } | null;
+  dropoffStop?: { name: string } | null;
+  quotedPrice?: number | null;
   status: ParticipantStatus;
   createdAt: string;
   passenger: Pick<User, 'id' | 'name' | 'classYear' | 'pronouns' | 'isVerified'> & {
@@ -78,8 +121,15 @@ export interface CreateRideForm {
   departureTime: string;
   totalSeats: number;
   contributionAmount?: number;
+  minContribution?: number;
   notes?: string;
   estimatedMiles?: number;
+  originLat?: number;
+  originLng?: number;
+  destinationLat?: number;
+  destinationLng?: number;
+  routeGeometry?: [number, number][];
+  stops?: Array<{ name: string; lat: number; lng: number; milesFromOrigin: number; priceFromOrigin?: number }>;
 }
 
 export interface CreateRequestForm {

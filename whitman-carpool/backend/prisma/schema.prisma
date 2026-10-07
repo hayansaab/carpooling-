@@ -11,57 +11,81 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String
-  name         String
-  phone        String?
-  classYear    Int?
-  major        String?
-  pronouns     String?
-  isVerified   Boolean  @default(false) // Requires email verification
-  verificationCode String?
+  id                        String    @id @default(uuid())
+  email                     String    @unique
+  passwordHash              String
+  name                      String
+  phone                     String?
+  classYear                 Int?
+  major                     String?
+  pronouns                  String?
+  isVerified                Boolean   @default(false) // Requires email verification
+  verificationCode          String?
   verificationCodeExpiresAt DateTime?
-  isAdmin      Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  isAdmin                   Boolean   @default(false)
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
 
   // Relations
-  ridesAsDriver      Ride[]             @relation("DriverRides")
+  ridesAsDriver      Ride[]            @relation("DriverRides")
   rideParticipations RideParticipant[]
   rideRequests       RideRequest[]
-  reportsFiled       Report[]           @relation("ReporterReports")
-  reportsAgainst     Report[]           @relation("ReportedUserReports")
+  reportsFiled       Report[]          @relation("ReporterReports")
+  reportsAgainst     Report[]          @relation("ReportedUserReports")
 
   @@index([email])
 }
 
 model Ride {
-  id                 String   @id @default(uuid())
+  id                 String     @id @default(uuid())
   driverId           String
   origin             String
   destination        String
   departureDate      DateTime
-  departureTime      String   // e.g., "14:30"
+  departureTime      String // e.g., "14:30"
   totalSeats         Int
   availableSeats     Int
-  contributionAmount Float?   // Suggested cost share in dollars
+  contributionAmount Float? // Suggested cost share in dollars
   notes              String?
-  estimatedMiles     Float?   // For sustainability calculations
+  estimatedMiles     Float? // For sustainability calculations; driving distance when routed
+  minContribution    Float? // Driver-set floor for passengers riding part of the route
+  originLat          Float?
+  originLng          Float?
+  destinationLat     Float?
+  destinationLng     Float?
+  routeGeometry      Json? // Simplified driving route as [[lng, lat], ...]
   status             RideStatus @default(ACTIVE)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 
   // Relations
-  driver             User              @relation("DriverRides", fields: [driverId], references: [id])
-  participants       RideParticipant[]
-  requests           RideRequest[]     @relation("FulfilledRequests")
-  reports            Report[]
+  driver       User              @relation("DriverRides", fields: [driverId], references: [id])
+  participants RideParticipant[]
+  stops        RideStop[]
+  requests     RideRequest[]     @relation("FulfilledRequests")
+  reports      Report[]
 
   @@index([departureDate])
   @@index([destination])
   @@index([origin])
   @@index([status])
+}
+
+// A town along a ride's route where passengers can be picked up or dropped off.
+model RideStop {
+  id              String @id @default(uuid())
+  rideId          String
+  name            String
+  lat             Float
+  lng             Float
+  milesFromOrigin Float
+  priceFromOrigin Float? // Contribution for riding from the origin to this stop
+
+  ride     Ride              @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  pickups  RideParticipant[] @relation("PickupStop")
+  dropoffs RideParticipant[] @relation("DropoffStop")
+
+  @@index([rideId])
 }
 
 enum RideStatus {
@@ -75,13 +99,18 @@ model RideParticipant {
   rideId         String
   passengerId    String
   seatsRequested Int               @default(1)
+  pickupStopId   String? // Null means the ride's origin
+  dropoffStopId  String? // Null means the ride's destination
+  quotedPrice    Float? // Contribution for this passenger's part of the route
   status         ParticipantStatus @default(PENDING)
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
   // Relations
-  ride      Ride @relation(fields: [rideId], references: [id], onDelete: Cascade)
-  passenger User @relation(fields: [passengerId], references: [id])
+  ride        Ride      @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  passenger   User      @relation(fields: [passengerId], references: [id])
+  pickupStop  RideStop? @relation("PickupStop", fields: [pickupStopId], references: [id], onDelete: SetNull)
+  dropoffStop RideStop? @relation("DropoffStop", fields: [dropoffStopId], references: [id], onDelete: SetNull)
 
   @@unique([rideId, passengerId])
   @@index([status])
@@ -95,20 +124,20 @@ enum ParticipantStatus {
 }
 
 model RideRequest {
-  id               String        @id @default(uuid())
-  requesterId      String
-  origin           String
-  destination      String
-  preferredDate    DateTime
-  flexibleDates    String?       // JSON or comma-separated dates
-  notes            String?
-  status           RequestStatus @default(OPEN)
+  id                String        @id @default(uuid())
+  requesterId       String
+  origin            String
+  destination       String
+  preferredDate     DateTime
+  flexibleDates     String? // JSON or comma-separated dates
+  notes             String?
+  status            RequestStatus @default(OPEN)
   fulfilledByRideId String?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   // Relations
-  requester     User  @relation(fields: [requesterId], references: [id])
+  requester       User  @relation(fields: [requesterId], references: [id])
   fulfilledByRide Ride? @relation("FulfilledRequests", fields: [fulfilledByRideId], references: [id])
 
   @@index([preferredDate])
@@ -146,4 +175,3 @@ enum ReportStatus {
   RESOLVED
   DISMISSED
 }
-

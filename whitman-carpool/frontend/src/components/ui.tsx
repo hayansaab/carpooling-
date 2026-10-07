@@ -1,6 +1,6 @@
 import { ReactNode, RefObject, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, CheckCircle2, Info, RefreshCw, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, Minus, Plus, RefreshCw, X } from 'lucide-react';
 import { splitPlace } from '../utils/format';
 
 /* ------------------------------------------------------------------ */
@@ -248,17 +248,85 @@ export function RouteLine({
 /* Seats                                                               */
 /* ------------------------------------------------------------------ */
 
-/** One pip per seat: filled pips are open seats. */
-export function SeatPips({ available, total }: { available: number; total: number }) {
+export const MAX_SEATS = 65;
+
+/** Why a typed seat count is invalid, or null when it's fine. */
+export function seatCountError(raw: string): string | null {
+  const text = raw.trim();
+  if (text === '') return 'Enter how many seats you’re offering.';
+  if (!/^\d+$/.test(text)) return 'Seats must be a whole number, like 3.';
+  const n = Number(text);
+  if (n < 1) return 'Offer at least 1 seat.';
+  if (n > MAX_SEATS) return `That’s more than ${MAX_SEATS} seats. Even a full bus tops out there.`;
+  return null;
+}
+
+/**
+ * − / + buttons around a typed seat count. The parent holds the raw text so
+ * an invalid entry stays visible (and flagged) instead of being overwritten.
+ */
+export function SeatStepper({
+  id,
+  value,
+  onChange,
+  describedBy,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  describedBy?: string;
+}) {
+  const error = seatCountError(value);
+  const n = Number(value.trim());
+  const valid = error === null;
+  const errorId = `${id}-error`;
+  const step = (delta: number) => {
+    // From an invalid entry, step from the nearest valid count.
+    const base = valid ? n : Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 1), MAX_SEATS) : 1;
+    onChange(String(Math.min(Math.max(base + delta, 1), MAX_SEATS)));
+  };
+
   return (
-    <span className="inline-flex gap-1" aria-hidden="true">
-      {Array.from({ length: total }, (_, i) => (
-        <span
-          key={i}
-          className={`h-2.5 w-2.5 rounded-full ${i < available ? 'bg-sky' : 'border border-[#B9C4D2] bg-transparent'}`}
+    <div>
+      <div className="inline-flex items-stretch gap-2">
+        <button
+          type="button"
+          onClick={() => step(-1)}
+          disabled={valid && n <= 1}
+          className="btn-secondary btn-icon"
+          aria-label="One fewer seat"
+          aria-controls={id}
+        >
+          <Minus size={18} />
+        </button>
+        <input
+          id={id}
+          type="text"
+          inputMode="numeric"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="input w-20 text-center text-lg font-bold"
+          aria-invalid={!valid}
+          aria-describedby={[valid ? null : errorId, describedBy].filter(Boolean).join(' ') || undefined}
         />
-      ))}
-    </span>
+        <button
+          type="button"
+          onClick={() => step(1)}
+          disabled={valid && n >= MAX_SEATS}
+          className="btn-secondary btn-icon"
+          aria-label="One more seat"
+          aria-controls={id}
+        >
+          <Plus size={18} />
+        </button>
+      </div>
+      {!valid && (
+        <p id={errorId} className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-red-700" role="alert">
+          <AlertCircle size={15} aria-hidden="true" />
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

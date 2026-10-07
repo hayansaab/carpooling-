@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Car, ChevronRight, Hand, Users } from 'lucide-react';
 import { api } from '../utils/api';
 import { formatTime, splitPlace } from '../utils/format';
+import { formatMoney } from '../utils/pricing';
 import { Alert, ConfirmDialog, EmptyState, PageHeader, StatusBadge } from '../components/ui';
 
 interface MyRidesData {
@@ -283,10 +284,12 @@ export default function MyRidesPage() {
                       style={{ '--i': i } as CSSProperties}
                       to={`/rides/${ride.id}`}
                       date={ride.departureDate}
-                      origin={ride.origin}
-                      destination={ride.destination}
+                      origin={ride.pickupName ?? ride.origin}
+                      destination={ride.dropoffName ?? ride.destination}
                       status={ride.participationStatus}
-                      meta={`${formatTime(ride.departureTime)}, driven by ${ride.driver.name}`}
+                      meta={`${formatTime(ride.departureTime)}, driven by ${ride.driver.name}${
+                        ride.quotedPrice != null ? `, ${formatMoney(ride.quotedPrice)}` : ''
+                      }`}
                     />
                   ))}
                 </ul>

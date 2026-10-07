@@ -28,8 +28,7 @@ export default function AuthShell({ driving, status, children }: AuthShellProps)
         <div className="mt-auto hidden max-w-md pb-10 lg:block">
           <p className="text-title text-white">Share the drive.</p>
           <p className="mt-3 text-lg leading-relaxed text-primary-100">
-            Find a seat or offer one to Pasco, Seattle, Portland, or home for break. Only Whitman
-            students can sign up.
+            Save your pocket and the environment, and enjoy the ride with other Whitties.
           </p>
         </div>
 

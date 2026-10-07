@@ -130,6 +130,8 @@ router.get('/me/rides', async (req: AuthenticatedRequest, res: Response) => {
             },
           },
         },
+        pickupStop: { select: { name: true } },
+        dropoffStop: { select: { name: true } },
       },
       orderBy: {
         ride: {
@@ -143,6 +145,9 @@ router.get('/me/rides', async (req: AuthenticatedRequest, res: Response) => {
       ...p.ride,
       participationStatus: p.status,
       seatsRequested: p.seatsRequested,
+      pickupName: p.pickupStop?.name ?? null,
+      dropoffName: p.dropoffStop?.name ?? null,
+      quotedPrice: p.quotedPrice,
       driver: {
         ...p.ride.driver,
         phone: p.status === ParticipantStatus.CONFIRMED ? p.ride.driver.phone : null,

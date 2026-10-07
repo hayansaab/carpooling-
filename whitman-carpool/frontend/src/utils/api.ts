@@ -1,3 +1,5 @@
+import type { CreateRideForm } from '../types';
+
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 interface RequestOptions extends RequestInit {
@@ -123,17 +125,21 @@ class ApiClient {
     return this.request<{ ride: any }>(`/rides/${id}`);
   }
 
-  async createRide(data: any) {
+  async createRide(data: CreateRideForm) {
     return this.request<{ ride: any }>('/rides', {
       method: 'POST',
       body: JSON.stringify(data),
     });
   }
 
-  async claimSeat(rideId: string, seatsRequested: number = 1) {
+  async claimSeat(
+    rideId: string,
+    segment: { pickupStopId?: string | null; dropoffStopId?: string | null } = {},
+    seatsRequested: number = 1
+  ) {
     return this.request<{ participant: any }>(`/rides/${rideId}/claim`, {
       method: 'POST',
-      body: JSON.stringify({ seatsRequested }),
+      body: JSON.stringify({ seatsRequested, ...segment }),
     });
   }
 

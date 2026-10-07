@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -13,16 +13,34 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../utils/api';
-import { Ride } from '../types';
+import { Ride, RideParticipant } from '../types';
 import { formatLongDate, formatTime, plural } from '../utils/format';
-import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, RouteLine, SeatPips, Spinner } from '../components/ui';
+import { formatMoney, segmentPrice, segmentSeats } from '../utils/pricing';
+import { mapsEnabled } from '../utils/mapbox';
+import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, RouteLine, Spinner } from '../components/ui';
+
+const RouteMap = lazy(() => import('../components/RouteMap'));
+
+/** "Pasco, WA → Seattle · $33" for a passenger's part of the route. */
+function tripLabel(ride: Ride, p: Pick<RideParticipant, 'pickupStop' | 'dropoffStop' | 'quotedPrice'>): string {
+  const from = p.pickupStop?.name ?? ride.origin;
+  const to = p.dropoffStop?.name ?? ride.destination;
+  const partial = p.pickupStop || p.dropoffStop;
+  return [partial ? `${from} → ${to}` : null, p.quotedPrice != null ? formatMoney(p.quotedPrice) : null]
+    .filter(Boolean)
+    .join(' · ');
+}
 
 type Confirming = 'cancel-ride' | 'cancel-claim' | null;
 
 export default function RideDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [ride, setRide] = useState<Ride | null>(null);
+  // Where the passenger gets on and off, as stop ids ('' = origin / destination).
+  const [pickupId, setPickupId] = useState(searchParams.get('from') ?? '');
+  const [dropoffId, setDropoffId] = useState(searchParams.get('to') ?? '');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -68,7 +86,11 @@ export default function RideDetailsPage() {
 
   const handleClaimSeat = async () => {
     if (!id) return;
-    const ok = await runAction('claim', () => api.claimSeat(id, 1), 'Failed to request a seat');
+    const ok = await runAction(
+      'claim',
+      () => api.claimSeat(id, { pickupStopId: pickupId || null, dropoffStopId: dropoffId || null }),
+      'Failed to request a seat'
+    );
     if (ok) {
       setNotice('Seat requested. The driver will confirm it.');
       await fetchRide(false);
@@ -165,7 +187,16 @@ export default function RideDetailsPage() {
 
   const isDriver = ride.isDriver;
   const userParticipation = ride.userParticipation;
-  const canClaim = !isDriver && !userParticipation && ride.availableSeats > 0 && ride.status === 'ACTIVE';
+  const points = ride.points ?? [];
+  const last = points.length - 1;
+  const hasStops = points.length > 2;
+  const fromIndex = Math.max(0, pickupId ? points.findIndex((p) => p.stopId === pickupId) : 0);
+  const foundTo = dropoffId ? points.findIndex((p) => p.stopId === dropoffId) : last;
+  const toIndex = foundTo > fromIndex ? foundTo : last;
+  const tripPrice = points.length > 1 ? segmentPrice(points, fromIndex, toIndex, ride.minContribution) : ride.contributionAmount ?? null;
+  const tripSeats = points.length > 1 ? segmentSeats(points, fromIndex, toIndex) : ride.availableSeats;
+  const anySeatsOpen = points.length > 1 ? points.some((p) => (p.seatsOnward ?? 0) > 0) : ride.availableSeats > 0;
+  const canClaim = !isDriver && !userParticipation && anySeatsOpen && ride.status === 'ACTIVE';
   const pendingRequests = ride.participants?.filter((p) => p.status === 'PENDING') || [];
   const confirmedPassengers = ride.participants?.filter((p) => p.status === 'CONFIRMED') || [];
 
@@ -208,16 +239,22 @@ export default function RideDetailsPage() {
           <dl className="grid gap-x-8 gap-y-6 px-6 py-6 sm:grid-cols-2 sm:px-8">
             <div>
               <dt className="text-sm text-ink-soft">Seats</dt>
-              <dd className="mt-1 flex items-center gap-3 font-semibold">
-                <SeatPips available={ride.availableSeats} total={ride.totalSeats} />
-                {ride.availableSeats === 0 ? 'Full' : `${ride.availableSeats} of ${ride.totalSeats} open`}
+              <dd className="mt-1 font-semibold">
+                {ride.availableSeats > 0
+                  ? `${ride.availableSeats} of ${ride.totalSeats} open`
+                  : anySeatsOpen
+                    ? 'Full for the whole trip, open on part of it'
+                    : 'Full'}
               </dd>
             </div>
             <div>
               <dt className="text-sm text-ink-soft">Suggested contribution</dt>
               <dd className="mt-1 font-semibold">
-                {ride.contributionAmount ? `$${ride.contributionAmount} per passenger` : 'None set'}
+                {ride.contributionAmount ? `${formatMoney(ride.contributionAmount)} per passenger for the whole trip` : 'None set'}
               </dd>
+              {hasStops && ride.minContribution ? (
+                <dd className="mt-0.5 text-sm text-ink-soft">At least {formatMoney(ride.minContribution)} for part of the way</dd>
+              ) : null}
             </div>
             {ride.estimatedMiles ? (
               <div>
@@ -226,6 +263,44 @@ export default function RideDetailsPage() {
               </div>
             ) : null}
           </dl>
+
+          {(hasStops || (mapsEnabled && ride.routeGeometry?.length)) && (
+            <section className="border-t border-line px-6 py-6 sm:px-8" aria-labelledby="route-heading">
+              <h2 id="route-heading" className="mb-3 text-base font-bold">
+                Route
+              </h2>
+              {mapsEnabled && ride.routeGeometry && ride.routeGeometry.length > 1 && (
+                <Suspense fallback={<div className="mb-4 h-64 rounded-control bg-primary-50" />}>
+                  <RouteMap
+                    route={ride.routeGeometry}
+                    origin={ride.originLat != null && ride.originLng != null ? { lat: ride.originLat, lng: ride.originLng } : null}
+                    destination={
+                      ride.destinationLat != null && ride.destinationLng != null
+                        ? { lat: ride.destinationLat, lng: ride.destinationLng }
+                        : null
+                    }
+                    stops={ride.stops}
+                    className="mb-4 h-64"
+                  />
+                </Suspense>
+              )}
+              {hasStops && (
+                <ol className="space-y-2">
+                  {points.map((pt, i) => (
+                    <li key={`${pt.stopId ?? i}`} className="flex items-baseline justify-between gap-4 text-sm">
+                      <span className={i === 0 || i === last ? 'font-semibold text-ink' : 'text-ink'}>
+                        {pt.name}
+                        <span className="ml-2 text-ink-soft">{Math.round(pt.miles)} mi</span>
+                      </span>
+                      {pt.price != null && i > 0 && (
+                        <span className="shrink-0 text-ink-soft">{formatMoney(pt.price)} from start</span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          )}
 
           {ride.notes && (
             <section className="border-t border-line px-6 py-6 sm:px-8">
@@ -288,6 +363,7 @@ export default function RideDetailsPage() {
                 <ParticipationStatus
                   status={userParticipation.status}
                   seats={userParticipation.seatsRequested}
+                  trip={tripLabel(ride, userParticipation)}
                   busy={actionLoading === 'cancel-claim'}
                   onCancel={() => setConfirming('cancel-claim')}
                 />
@@ -297,10 +373,60 @@ export default function RideDetailsPage() {
                   <p className="mt-1 text-ink-soft">
                     {ride.driver.name.split(' ')[0]} will see your request and confirm it.
                   </p>
+                  {hasStops && (
+                    <div className="mt-5 space-y-4">
+                      <div>
+                        <label className="label" htmlFor="pickup">
+                          Get on at
+                        </label>
+                        <select
+                          id="pickup"
+                          value={points[fromIndex].stopId ?? ''}
+                          onChange={(e) => setPickupId(e.target.value)}
+                          className="input"
+                        >
+                          {points.slice(0, last).map((pt) => (
+                            <option key={pt.stopId ?? 'origin'} value={pt.stopId ?? ''}>
+                              {pt.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="label" htmlFor="dropoff">
+                          Get off at
+                        </label>
+                        <select
+                          id="dropoff"
+                          value={points[toIndex].stopId ?? ''}
+                          onChange={(e) => setDropoffId(e.target.value)}
+                          className="input"
+                        >
+                          {points.slice(fromIndex + 1).map((pt) => (
+                            <option key={pt.stopId ?? 'destination'} value={pt.stopId ?? ''}>
+                              {pt.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+                  <dl className="mt-5 flex justify-between gap-4 rounded-control bg-primary-50 px-4 py-3 text-sm" aria-live="polite">
+                    <div>
+                      <dt className="text-ink-soft">Your contribution</dt>
+                      <dd className="text-base font-bold text-ink">{tripPrice != null ? formatMoney(tripPrice) : 'None set'}</dd>
+                    </div>
+                    <div className="text-right">
+                      <dt className="text-ink-soft">Seats open</dt>
+                      <dd className={`text-base font-bold ${tripSeats === 0 ? 'text-red-700' : 'text-ink'}`}>
+                        {tripSeats === 0 ? 'Full' : tripSeats}
+                      </dd>
+                    </div>
+                  </dl>
                   <button
                     type="button"
                     onClick={handleClaimSeat}
-                    disabled={actionLoading === 'claim'}
+                    disabled={actionLoading === 'claim' || tripSeats === 0}
                     className="btn-primary mt-5 w-full"
                   >
                     {actionLoading === 'claim' ? (
@@ -344,7 +470,9 @@ export default function RideDetailsPage() {
                         <Avatar name={participant.passenger.name} size="sm" />
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-ink">{participant.passenger.name}</p>
-                          <p className="text-sm text-ink-soft">{plural(participant.seatsRequested, 'seat')}</p>
+                          <p className="text-sm text-ink-soft">
+                            {[plural(participant.seatsRequested, 'seat'), tripLabel(ride, participant)].filter(Boolean).join(' · ')}
+                          </p>
                         </div>
                       </div>
                       {participant.passenger.phone && (
@@ -395,7 +523,9 @@ export default function RideDetailsPage() {
                       <Avatar name={participant.passenger.name} size="sm" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold text-ink">{participant.passenger.name}</p>
-                        <p className="text-sm text-ink-soft">{plural(participant.seatsRequested, 'seat')}</p>
+                        <p className="text-sm text-ink-soft">
+                          {[plural(participant.seatsRequested, 'seat'), tripLabel(ride, participant)].filter(Boolean).join(' · ')}
+                        </p>
                       </div>
                       {participant.passenger.phone && (
                         <a
@@ -421,7 +551,7 @@ export default function RideDetailsPage() {
           <button
             type="button"
             onClick={handleClaimSeat}
-            disabled={actionLoading === 'claim'}
+            disabled={actionLoading === 'claim' || tripSeats === 0}
             data-loading={actionLoading === 'claim' || undefined}
             className="btn-primary w-full"
           >
@@ -431,7 +561,7 @@ export default function RideDetailsPage() {
                 Requesting…
               </>
             ) : (
-              `Request a seat, ${ride.availableSeats} open`
+              `Request a seat${tripPrice != null ? `, ${formatMoney(tripPrice)}` : ''}, ${tripSeats} open`
             )}
           </button>
         </div>
@@ -497,11 +627,13 @@ export default function RideDetailsPage() {
 function ParticipationStatus({
   status,
   seats,
+  trip,
   busy,
   onCancel,
 }: {
   status: 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED';
   seats: number;
+  trip: string;
   busy: boolean;
   onCancel: () => void;
 }) {
@@ -539,6 +671,7 @@ function ParticipationStatus({
         <div>
           <h2 className="text-subhead">{content.title}</h2>
           <p className="mt-1 text-ink-soft">{content.body}</p>
+          {trip && <p className="mt-2 text-sm font-semibold text-ink">{trip}</p>}
         </div>
       </div>
       {(status === 'PENDING' || status === 'CONFIRMED') && (
