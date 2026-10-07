@@ -1,6 +1,6 @@
 import { ReactNode, RefObject, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, CheckCircle2, Info, Minus, Plus, RefreshCw, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, Minus, Plus, RefreshCw, X } from 'lucide-react';
 import { splitPlace } from '../utils/format';
 
 /* ------------------------------------------------------------------ */
@@ -72,6 +72,7 @@ export function PageHeader({
 const ALERT_STYLES = {
   error: { box: 'border-red-200 bg-red-50 text-red-800', Icon: AlertCircle },
   success: { box: 'border-emerald-200 bg-emerald-50 text-emerald-800', Icon: CheckCircle2 },
+  warning: { box: 'border-amber-300 bg-amber-50 text-amber-900', Icon: AlertTriangle },
   info: { box: 'border-sky/20 bg-sky-50 text-whitman-blue', Icon: Info },
 } as const;
 
@@ -80,22 +81,26 @@ export function Alert({
   children,
   onRetry,
   onDismiss,
+  action,
   className = '',
 }: {
   tone?: keyof typeof ALERT_STYLES;
   children: ReactNode;
   onRetry?: () => void;
+  /** An extra button shown beside the message. */
+  action?: ReactNode;
   onDismiss?: () => void;
   className?: string;
 }) {
   const { box, Icon } = ALERT_STYLES[tone];
   return (
     <div
-      role={tone === 'error' ? 'alert' : 'status'}
+      role={tone === 'error' || tone === 'warning' ? 'alert' : 'status'}
       className={`animate-pop flex items-start gap-3 rounded-control border px-4 py-3 text-[0.9375rem] ${box} ${className}`}
     >
       <Icon size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">{children}</div>
+      {action}
       {onRetry && (
         <button
           type="button"

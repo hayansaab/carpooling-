@@ -9,7 +9,7 @@ import { Alert, Avatar, Dialog, EmptyState, PageHeader, RouteLine, Spinner, Stat
 interface RideRequestsPageProps {
   // When rendered inside Browse as a toggleable panel
   embedded?: boolean;
-  onOfferRide?: () => void;
+  onOfferRide?: (request: RideRequest) => void;
 }
 
 export default function RideRequestsPage({ embedded = false, onOfferRide }: RideRequestsPageProps = {}) {
@@ -182,7 +182,7 @@ export default function RideRequestsPage({ embedded = false, onOfferRide }: Ride
                 {request.status === 'OPEN' && onOfferRide ? (
                   <button
                     type="button"
-                    onClick={onOfferRide}
+                    onClick={() => onOfferRide(request)}
                     className="btn-secondary min-h-[40px] shrink-0 px-3 text-sm"
                     aria-label={`Offer ${request.requester.name} a ride`}
                   >
@@ -191,6 +191,7 @@ export default function RideRequestsPage({ embedded = false, onOfferRide }: Ride
                 ) : request.status === 'OPEN' && (
                   <Link
                     to="/post-ride"
+                    state={{ request }}
                     className="btn-secondary min-h-[40px] shrink-0 px-3 text-sm"
                     aria-label={`Offer ${request.requester.name} a ride`}
                   >

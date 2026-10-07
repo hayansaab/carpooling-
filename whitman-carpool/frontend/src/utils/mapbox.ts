@@ -151,6 +151,36 @@ export function milesBetween(a: LatLng, b: LatLng): number {
 }
 
 /**
+ * Where a place sits relative to a route: how far it is from the road, and
+ * how far along the drive the closest point is (scaled to driving miles).
+ */
+export function locateOnRoute(point: LatLng, route: Route): { milesOffRoute: number; milesFromOrigin: number } {
+  const coords = route.coordinates.map(([lng, lat]) => ({ lng, lat }));
+  if (coords.length === 0) return { milesOffRoute: Infinity, milesFromOrigin: 0 };
+  if (coords.length === 1) return { milesOffRoute: milesBetween(point, coords[0]), milesFromOrigin: 0 };
+
+  // Flat projection around the point is accurate enough over a road segment.
+  const kx = Math.cos((point.lat * Math.PI) / 180);
+  let best = { milesOffRoute: Infinity, along: 0 };
+  let along = 0;
+  for (let i = 1; i < coords.length; i++) {
+    const a = coords[i - 1];
+    const b = coords[i];
+    const dx = (b.lng - a.lng) * kx;
+    const dy = b.lat - a.lat;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 > 0 ? Math.max(0, Math.min(1, (((point.lng - a.lng) * kx) * dx + (point.lat - a.lat) * dy) / len2)) : 0;
+    const closest = { lng: a.lng + (b.lng - a.lng) * t, lat: a.lat + (b.lat - a.lat) * t };
+    const off = milesBetween(point, closest);
+    const segment = milesBetween(a, b);
+    if (off < best.milesOffRoute) best = { milesOffRoute: off, along: along + segment * t };
+    along += segment;
+  }
+  const scale = along > 0 ? route.miles / along : 0;
+  return { milesOffRoute: best.milesOffRoute, milesFromOrigin: best.along * scale };
+}
+
+/**
  * Towns the route passes through, in driving order. Samples points along the
  * route, asks Mapbox which town each falls in, and keeps towns whose center
  * is close to the road. Skips the start and end towns.

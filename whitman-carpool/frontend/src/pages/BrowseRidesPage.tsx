@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Car, Filter, Hand, Plus, Search, X } from 'lucide-react';
 import { api } from '../utils/api';
-import { Ride } from '../types';
+import { Ride, RideRequest } from '../types';
 import { dayKey, formatDayHeading, plural } from '../utils/format';
 import RideCard from '../components/RideCard';
 import { Alert, EmptyState, PageHeader } from '../components/ui';
@@ -23,8 +23,12 @@ export default function BrowseRidesPage() {
   // Only one of Filters / Requests / Add ride is open at a time; clicking the
   // active button again returns to the plain Browse view.
   const [activePanel, setActivePanel] = useState<Panel>(null);
-  const togglePanel = (panel: Exclude<Panel, null>) =>
+  // The request being answered when Add ride was opened from a request's "Offer a ride"
+  const [offerFor, setOfferFor] = useState<RideRequest | null>(null);
+  const togglePanel = (panel: Exclude<Panel, null>) => {
+    setOfferFor(null);
     setActivePanel((current) => (current === panel ? null : panel));
+  };
 
   // Filters
   const [origin, setOrigin] = useState('');
@@ -130,9 +134,15 @@ export default function BrowseRidesPage() {
       />
 
       {activePanel === 'requests' ? (
-        <RideRequestsPage embedded onOfferRide={() => setActivePanel('add')} />
+        <RideRequestsPage
+          embedded
+          onOfferRide={(request) => {
+            setOfferFor(request);
+            setActivePanel('add');
+          }}
+        />
       ) : activePanel === 'add' ? (
-        <PostRidePage embedded />
+        <PostRidePage key={offerFor?.id ?? 'new'} embedded forRequest={offerFor} />
       ) : (
         <>
           {activePanel === 'filters' && (
