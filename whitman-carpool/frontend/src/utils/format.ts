@@ -64,3 +64,6 @@ export function splitPlace(place: string): { name: string; code: string | null }
 export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
+
+/** Class years students can pick on their profile. */
+export const CLASS_YEARS = [2025, 2026, 2027, 2028, 2029, 2030];

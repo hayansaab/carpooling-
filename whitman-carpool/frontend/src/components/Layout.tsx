@@ -51,7 +51,7 @@ function AccountMenu() {
         aria-controls={menuId}
         className="flex min-h-[44px] items-center gap-2 rounded-full py-1 pl-1 pr-2.5 transition-colors hover:bg-whitman-blue/5"
       >
-        <Avatar name={user?.name ?? '?'} size="sm" />
+        <Avatar name={user?.name ?? '?'} src={user?.avatarUrl} size="sm" />
         <span className="hidden text-[0.9375rem] font-semibold text-ink sm:inline">
           {user?.name?.split(' ')[0]}
         </span>

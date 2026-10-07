@@ -47,6 +47,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
             name: true,
             classYear: true,
             isVerified: true,
+            avatarUrl: true,
           },
         },
       },
@@ -92,6 +93,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
             id: true,
             name: true,
             isVerified: true,
+            avatarUrl: true,
           },
         },
       },
@@ -120,6 +122,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
             major: true,
             pronouns: true,
             isVerified: true,
+            avatarUrl: true,
           },
         },
         fulfilledByRide: {

@@ -240,6 +240,7 @@ router.get('/users', async (req: AuthenticatedRequest, res: Response) => {
         name: true,
         classYear: true,
         isVerified: true,
+        avatarUrl: true,
         isAdmin: true,
         createdAt: true,
         _count: {

@@ -57,7 +57,7 @@ export default function RegisterPage() {
     setIsLoading(true);
     try {
       await verify(email, verificationCode);
-      navigate('/rides');
+      navigate('/welcome');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed');
     } finally {

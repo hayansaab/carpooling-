@@ -3,6 +3,8 @@ import { BadgeCheck, Pencil, Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import { Alert, Avatar, PageHeader, Spinner } from '../components/ui';
+import AvatarPicker from '../components/AvatarPicker';
+import { CLASS_YEARS } from '../utils/format';
 
 export default function ProfilePage() {
   const { user, updateUser } = useAuth();
@@ -86,7 +88,7 @@ export default function ProfilePage() {
 
       <div className="card overflow-hidden">
         <div className="flex flex-wrap items-center gap-4 border-b border-line p-6 sm:p-8">
-          <Avatar name={user?.name ?? '?'} size="lg" />
+          <Avatar name={user?.name ?? '?'} src={user?.avatarUrl} size="lg" />
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-heading">{user?.name}</h2>
             <p className="truncate text-ink-soft">{user?.email}</p>
@@ -118,6 +120,13 @@ export default function ProfilePage() {
         {isEditing ? (
           <form key="edit" onSubmit={handleSave} className="animate-fade-in p-6 sm:p-8" aria-busy={isSaving}>
             <div className="grid gap-5 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <p className="label">Photo</p>
+                <AvatarPicker describedBy="photo-hint" />
+                <p id="photo-hint" className="hint">
+                  Helps drivers and riders recognize each other. Changes save right away.
+                </p>
+              </div>
               <div className="sm:col-span-2">
                 <label className="label" htmlFor="name">
                   Full name
@@ -162,7 +171,7 @@ export default function ProfilePage() {
                   className="input"
                 >
                   <option value="">Select year</option>
-                  {[2025, 2026, 2027, 2028, 2029].map((year) => (
+                  {CLASS_YEARS.map((year) => (
                     <option key={year} value={year}>
                       {year}
                     </option>

@@ -166,7 +166,7 @@ export default function RideRequestsPage({ embedded = false, onOfferRide }: Ride
               <div className="min-h-5 flex-1" />
               <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <Avatar name={request.requester.name} size="sm" />
+                  <Avatar name={request.requester.name} src={request.requester.avatarUrl} size="sm" />
                   <div className="min-w-0">
                     <p className="flex items-center gap-1 text-sm font-semibold text-ink">
                       <span className="truncate">{request.requester.name}</span>

@@ -104,6 +104,7 @@ router.post('/register', async (req: Request, res: Response) => {
         major: true,
         pronouns: true,
         isVerified: true,
+        avatarUrl: true,
         isAdmin: true,
         createdAt: true,
       },
@@ -197,6 +198,7 @@ router.post('/login', async (req: Request, res: Response) => {
         major: user.major,
         pronouns: user.pronouns,
         isVerified: user.isVerified,
+        avatarUrl: user.avatarUrl,
         isAdmin: user.isAdmin,
       },
     });
@@ -269,6 +271,7 @@ router.post('/verify', async (req: Request, res: Response) => {
         major: updatedUser.major,
         pronouns: updatedUser.pronouns,
         isVerified: updatedUser.isVerified,
+        avatarUrl: updatedUser.avatarUrl,
         isAdmin: updatedUser.isAdmin,
       },
     });
@@ -373,6 +376,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
         major: updatedUser.major,
         pronouns: updatedUser.pronouns,
         isVerified: updatedUser.isVerified,
+        avatarUrl: updatedUser.avatarUrl,
         isAdmin: updatedUser.isAdmin,
       },
     });
@@ -398,6 +402,7 @@ router.get('/me', authMiddleware, async (req: AuthenticatedRequest, res: Respons
         major: true,
         pronouns: true,
         isVerified: true,
+        avatarUrl: true,
         isAdmin: true,
         createdAt: true,
       },

@@ -19,6 +19,7 @@ model User {
   classYear                 Int?
   major                     String?
   pronouns                  String?
+  avatarUrl                 String? // Profile photo in Vercel Blob; required before using the app
   isVerified                Boolean   @default(false) // Requires email verification
   verificationCode          String?
   verificationCodeExpiresAt DateTime?

@@ -44,7 +44,10 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/reports', reportRoutes);
 
 // Error handling middleware
-app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
+app.use((err: Error & { type?: string }, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'That file is too large.' });
+  }
   console.error('Error:', err);
   res.status(500).json({
     error: 'Internal server error',

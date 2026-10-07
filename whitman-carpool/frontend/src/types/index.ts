@@ -7,6 +7,7 @@ export interface User {
   classYear?: number | null;
   major?: string | null;
   pronouns?: string | null;
+  avatarUrl?: string | null;
   isVerified: boolean;
   isAdmin: boolean;
   createdAt?: string;
@@ -45,7 +46,7 @@ export interface Ride {
   segment?: RideSegment | null;
   status: RideStatus;
   createdAt: string;
-  driver: Pick<User, 'id' | 'name' | 'classYear' | 'major' | 'pronouns' | 'isVerified'> & {
+  driver: Pick<User, 'id' | 'name' | 'classYear' | 'major' | 'pronouns' | 'isVerified' | 'avatarUrl'> & {
     phone?: string | null;
   };
   confirmedSeats?: number;
@@ -93,7 +94,7 @@ export interface RideParticipant {
   quotedPrice?: number | null;
   status: ParticipantStatus;
   createdAt: string;
-  passenger: Pick<User, 'id' | 'name' | 'classYear' | 'pronouns' | 'isVerified'> & {
+  passenger: Pick<User, 'id' | 'name' | 'classYear' | 'pronouns' | 'isVerified' | 'avatarUrl'> & {
     phone?: string | null;
   };
 }
@@ -109,7 +110,7 @@ export interface RideRequest {
   status: RequestStatus;
   fulfilledByRideId?: string | null;
   createdAt: string;
-  requester: Pick<User, 'id' | 'name' | 'classYear' | 'isVerified'>;
+  requester: Pick<User, 'id' | 'name' | 'classYear' | 'isVerified' | 'avatarUrl'>;
   fulfilledByRide?: Pick<Ride, 'id' | 'origin' | 'destination' | 'departureDate' | 'departureTime'> | null;
 }
 

@@ -1,4 +1,4 @@
-import { ReactNode, RefObject, useEffect, useId, useRef } from 'react';
+import { ReactNode, RefObject, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, Minus, Plus, RefreshCw, X } from 'lucide-react';
 import { splitPlace } from '../utils/format';
@@ -161,8 +161,31 @@ export function Spinner({ className = 'h-4 w-4' }: { className?: string }) {
 /* People & status                                                     */
 /* ------------------------------------------------------------------ */
 
-export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
-  const dims = { sm: 'h-8 w-8 text-sm', md: 'h-10 w-10 text-base', lg: 'h-16 w-16 text-2xl' }[size];
+export function Avatar({
+  name,
+  src,
+  size = 'md',
+}: {
+  name: string;
+  src?: string | null;
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+}) {
+  const dims = { sm: 'h-8 w-8 text-sm', md: 'h-10 w-10 text-base', lg: 'h-16 w-16 text-2xl', xl: 'h-28 w-28 text-4xl' }[size];
+  // Fall back to the initial if the photo can't load.
+  const [failed, setFailed] = useState<string | null>(null);
+  if (src && failed !== src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(src)}
+        className={`shrink-0 rounded-full bg-primary-50 object-cover ${dims}`}
+      />
+    );
+  }
   return (
     <span
       aria-hidden="true"

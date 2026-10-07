@@ -1,5 +1,6 @@
-import { Router, Response } from 'express';
+import express, { Router, Response } from 'express';
 import { z } from 'zod';
+import { put, del } from '@vercel/blob';
 import { PrismaClient, ParticipantStatus, RideStatus, RequestStatus } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 
@@ -33,6 +34,7 @@ router.get('/me', async (req: AuthenticatedRequest, res: Response) => {
         major: true,
         pronouns: true,
         isVerified: true,
+        avatarUrl: true,
         isAdmin: true,
         createdAt: true,
       },
@@ -44,6 +46,61 @@ router.get('/me', async (req: AuthenticatedRequest, res: Response) => {
     res.status(500).json({ error: 'Failed to get profile' });
   }
 });
+
+// Photos arrive already cropped and shrunk by the browser (512px, tens of KB),
+// so this cap only stops abuse. Vercel caps request bodies at 4.5 MB anyway.
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const AVATAR_TYPES: Record<string, { ext: string; matches: (b: Buffer) => boolean }> = {
+  'image/webp': { ext: 'webp', matches: (b) => b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' },
+  'image/jpeg': { ext: 'jpg', matches: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  'image/png': { ext: 'png', matches: (b) => b.toString('hex', 0, 8) === '89504e470d0a1a0a' },
+};
+
+// PUT /users/me/avatar - Replace the profile photo. The image goes to Vercel Blob;
+// the database only keeps its URL.
+router.put(
+  '/me/avatar',
+  express.raw({ type: Object.keys(AVATAR_TYPES), limit: MAX_AVATAR_BYTES }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const prisma: PrismaClient = req.app.locals.prisma;
+      const type = AVATAR_TYPES[req.headers['content-type'] ?? ''];
+      const body = req.body;
+      // Check the bytes too, so a mislabeled file can't be stored as an image.
+      if (!type || !Buffer.isBuffer(body) || body.length === 0 || !type.matches(body)) {
+        return res.status(400).json({ error: 'Upload a JPEG, PNG, or WebP photo.' });
+      }
+
+      const userId = req.user!.id;
+      const { avatarUrl: previousUrl } = await prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { avatarUrl: true },
+      });
+
+      // The random suffix makes each upload a new URL, so the CDN can cache it forever.
+      const blob = await put(`avatars/${userId}.${type.ext}`, body, {
+        access: 'public',
+        addRandomSuffix: true,
+        contentType: req.headers['content-type'],
+        cacheControlMaxAge: 60 * 60 * 24 * 365,
+      });
+
+      const user = await prisma.user.update({
+        where: { id: userId },
+        data: { avatarUrl: blob.url },
+        select: { avatarUrl: true },
+      });
+
+      // Don't leave the old photo behind; the new one is already saved.
+      if (previousUrl) await del(previousUrl).catch((e) => console.error('Delete old avatar error:', e));
+
+      res.json({ user });
+    } catch (error) {
+      console.error('Upload avatar error:', error);
+      res.status(500).json({ error: 'Failed to upload photo' });
+    }
+  }
+);
 
 // PATCH /users/me - Update current user profile
 router.patch('/me', async (req: AuthenticatedRequest, res: Response) => {
@@ -70,6 +127,7 @@ router.patch('/me', async (req: AuthenticatedRequest, res: Response) => {
         major: true,
         pronouns: true,
         isVerified: true,
+        avatarUrl: true,
         isAdmin: true,
       },
     });
@@ -101,6 +159,7 @@ router.get('/me/rides', async (req: AuthenticatedRequest, res: Response) => {
                 id: true,
                 name: true,
                 isVerified: true,
+                avatarUrl: true,
               },
             },
           },
@@ -125,6 +184,7 @@ router.get('/me/rides', async (req: AuthenticatedRequest, res: Response) => {
                 id: true,
                 name: true,
                 isVerified: true,
+                avatarUrl: true,
                 phone: true,
               },
             },
@@ -201,6 +261,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
         major: true,
         pronouns: true,
         isVerified: true,
+        avatarUrl: true,
         createdAt: true,
         // Count stats
         _count: {

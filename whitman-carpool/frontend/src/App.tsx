@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
 import RoadScene from './components/RoadScene';
@@ -13,6 +13,7 @@ import RideRequestsPage from './pages/RideRequestsPage';
 import MyRidesPage from './pages/MyRidesPage';
 import ProfilePage from './pages/ProfilePage';
 import AdminDashboard from './pages/AdminDashboard';
+import ProfileSetupPage from './pages/ProfileSetupPage';
 
 // Shown only while a saved session token is being checked with the server.
 function SessionCheck() {
@@ -29,8 +30,18 @@ function SessionCheck() {
   );
 }
 
-function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
+function ProtectedRoute({
+  children,
+  adminOnly = false,
+  allowIncomplete = false,
+}: {
+  children: React.ReactNode;
+  adminOnly?: boolean;
+  // Lets someone without a profile photo in, i.e. the setup page itself.
+  allowIncomplete?: boolean;
+}) {
   const { isAuthenticated, isLoading, user } = useAuth();
+  const location = useLocation();
 
   if (isLoading) {
     return <SessionCheck />;
@@ -38,6 +49,11 @@ function ProtectedRoute({ children, adminOnly = false }: { children: React.React
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  // A profile photo is required before using the app.
+  if (!allowIncomplete && !user?.avatarUrl) {
+    return <Navigate to="/welcome" replace state={{ from: location.pathname + location.search }} />;
   }
 
   if (adminOnly && !user?.isAdmin) {
@@ -87,6 +103,16 @@ export default function App() {
           <PublicRoute>
             <ForgotPasswordPage />
           </PublicRoute>
+        }
+      />
+
+      {/* Profile setup, before the rest of the app opens up */}
+      <Route
+        path="/welcome"
+        element={
+          <ProtectedRoute allowIncomplete>
+            <ProfileSetupPage />
+          </ProtectedRoute>
         }
       />
 

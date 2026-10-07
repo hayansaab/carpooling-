@@ -53,7 +53,7 @@ export default function RideCard({ ride, style }: { ride: Ride; style?: CSSPrope
 
       <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Avatar name={ride.driver.name} size="sm" />
+          <Avatar name={ride.driver.name} src={ride.driver.avatarUrl} size="sm" />
           <div className="min-w-0">
             <p className="flex items-center gap-1 truncate text-sm font-semibold text-ink">
               <span className="truncate">{ride.driver.name}</span>

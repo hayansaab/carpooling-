@@ -195,6 +195,14 @@ class ApiClient {
     });
   }
 
+  async uploadAvatar(photo: Blob) {
+    return this.request<{ user: { avatarUrl: string } }>('/users/me/avatar', {
+      method: 'PUT',
+      headers: { 'Content-Type': photo.type },
+      body: photo,
+    });
+  }
+
   async getUser(id: string) {
     return this.request<{ user: any }>(`/users/${id}`);
   }

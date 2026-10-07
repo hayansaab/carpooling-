@@ -313,7 +313,7 @@ export default function RideDetailsPage() {
             <h2 className="mb-3 text-base font-bold">Driver</h2>
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <Avatar name={ride.driver.name} />
+                <Avatar name={ride.driver.name} src={ride.driver.avatarUrl} />
                 <div>
                   <p className="flex items-center gap-1.5 font-semibold text-ink">
                     {ride.driver.name}
@@ -467,7 +467,7 @@ export default function RideDetailsPage() {
                   {pendingRequests.map((participant) => (
                     <li key={participant.id} className="animate-pop rounded-control border border-amber-200 bg-amber-50/60 p-3">
                       <div className="flex items-center gap-3">
-                        <Avatar name={participant.passenger.name} size="sm" />
+                        <Avatar name={participant.passenger.name} src={participant.passenger.avatarUrl} size="sm" />
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-ink">{participant.passenger.name}</p>
                           <p className="text-sm text-ink-soft">
@@ -520,7 +520,7 @@ export default function RideDetailsPage() {
                 <ul className="mt-3 divide-y divide-line">
                   {confirmedPassengers.map((participant) => (
                     <li key={participant.id} className="flex items-center gap-3 py-3">
-                      <Avatar name={participant.passenger.name} size="sm" />
+                      <Avatar name={participant.passenger.name} src={participant.passenger.avatarUrl} size="sm" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold text-ink">{participant.passenger.name}</p>
                         <p className="text-sm text-ink-soft">

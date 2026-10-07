@@ -144,6 +144,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
             major: true,
             pronouns: true,
             isVerified: true,
+            avatarUrl: true,
   
           },
         },
@@ -253,6 +254,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
             id: true,
             name: true,
             isVerified: true,
+            avatarUrl: true,
           },
         },
       },
@@ -281,6 +283,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
             major: true,
             pronouns: true,
             isVerified: true,
+            avatarUrl: true,
             phone: true, // Will filter below
           },
         },
@@ -293,6 +296,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
                 classYear: true,
                 pronouns: true,
                 isVerified: true,
+                avatarUrl: true,
                 phone: true, // Will filter below
               },
             },
@@ -451,6 +455,7 @@ router.post('/:id/claim', async (req: AuthenticatedRequest, res: Response) => {
             id: true,
             name: true,
             isVerified: true,
+            avatarUrl: true,
           },
         },
       },
