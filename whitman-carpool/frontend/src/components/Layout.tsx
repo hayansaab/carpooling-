@@ -103,6 +103,8 @@ function AccountMenu() {
 
 export default function Layout() {
   const { pathname } = useLocation();
+  // Home spans the whole window so its side panel sits at the right edge.
+  const fullWidth = pathname === '/rides';
   const active = (isActive: boolean, alsoActiveOn: string[]) => isActive || alsoActiveOn.includes(pathname);
 
   // Keep each new page starting at the top.
@@ -120,7 +122,7 @@ export default function Layout() {
       </a>
 
       <header className="sticky top-0 z-50 border-b border-line bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center gap-6 px-4 sm:px-6 lg:px-8">
           <Link to="/rides" className="rounded-control" aria-label="Whitman Carpool, home">
             <Wordmark />
           </Link>
@@ -157,7 +159,10 @@ export default function Layout() {
         </div>
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-10 md:pb-16 lg:px-8">
+      <main
+        id="main"
+        className={`mx-auto w-full flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-10 md:pb-16 ${fullWidth ? 'lg:pl-8 lg:pr-4' : 'max-w-6xl lg:px-8'}`}
+      >
         <div key={pathname} className="route-enter">
           <Outlet />
         </div>

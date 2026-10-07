@@ -17,12 +17,11 @@ interface RequestListProps {
   // Bumped by Home after a new request is posted, to reload the list
   refreshKey: number;
   onOfferRide: (request: RideRequest) => void;
-  onRequestRide: () => void;
   onClearFilters: () => void;
 }
 
 /** Open ride requests, shown on Home's Requests view. */
-export default function RequestList({ filters, refreshKey, onOfferRide, onRequestRide, onClearFilters }: RequestListProps) {
+export default function RequestList({ filters, refreshKey, onOfferRide, onClearFilters }: RequestListProps) {
   const [requests, setRequests] = useState<RideRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -66,7 +65,7 @@ export default function RequestList({ filters, refreshKey, onOfferRide, onReques
       </p>
 
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2" aria-hidden="true">
+        <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="card p-5">
               <div className="skeleton mb-5 h-5 w-24" />
@@ -93,20 +92,12 @@ export default function RequestList({ filters, refreshKey, onOfferRide, onReques
             Try a wider date range or a different place.
           </EmptyState>
         ) : (
-          <EmptyState
-            icon={<Hand size={22} />}
-            title="No open requests"
-            action={
-              <button type="button" onClick={onRequestRide} className="btn-primary">
-                Request a ride
-              </button>
-            }
-          >
-            Can’t find a ride? Post where you’re headed and when.
+          <EmptyState icon={<Hand size={22} />} title="No open requests">
+            Students who need a ride will show up here.
           </EmptyState>
         )
       ) : (
-        <ul className="stagger grid gap-4 sm:grid-cols-2">
+        <ul className="stagger grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
           {requests.map((request, i) => (
             <li
               key={request.id}

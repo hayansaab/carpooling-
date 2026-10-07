@@ -173,7 +173,7 @@ export default function HomePage() {
             onSubmit={handleFilter}
             role="search"
             aria-label={view === 'rides' ? 'Filter rides' : 'Filter requests'}
-            className="card mb-8 grid gap-3 p-4 sm:grid-cols-2 sm:p-5"
+            className="card mb-8 grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-4"
           >
             <div>
               <label className="label" htmlFor="filter-origin">
@@ -227,7 +227,7 @@ export default function HomePage() {
                 className="input"
               />
             </div>
-            <div className="flex items-end gap-2 sm:col-span-2 sm:justify-end">
+            <div className="flex items-end gap-2 sm:col-span-full sm:justify-end">
               {(hasFilterInput || applied) && (
                 <button type="button" onClick={clearFilters} className="btn-ghost animate-pop">
                   <X size={18} aria-hidden="true" />
@@ -279,7 +279,6 @@ export default function HomePage() {
               setOfferFor(request);
               openPanel();
             }}
-            onRequestRide={openPanel}
             onClearFilters={clearFilters}
           />
         ) : (
@@ -297,7 +296,7 @@ export default function HomePage() {
             {isLoading ? (
               <div aria-hidden="true">
                 <div className="skeleton mb-4 h-6 w-40" />
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
                   {[0, 1, 2, 3].map((i) => (
                     <div key={i} className="card p-5">
                       <div className="mb-5 flex justify-between">
@@ -355,7 +354,7 @@ export default function HomePage() {
                       </h2>
                       <span className="text-sm text-ink-soft">{plural(day.rides.length, 'ride')}</span>
                     </div>
-                    <div className="stagger grid gap-4 sm:grid-cols-2">
+                    <div className="stagger grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
                       {day.rides.map((ride, i) => (
                         <RideCard key={ride.id} ride={ride} style={{ '--i': i } as React.CSSProperties} />
                       ))}
