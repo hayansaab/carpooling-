@@ -3,7 +3,8 @@
   "services": {
     "backend": {
       "root": "whitman-carpool/backend",
-      "framework": "express"
+      "framework": "express",
+      "buildCommand": "npx prisma generate && npx prisma migrate deploy"
     },
     "frontend": {
       "root": "whitman-carpool/frontend",
