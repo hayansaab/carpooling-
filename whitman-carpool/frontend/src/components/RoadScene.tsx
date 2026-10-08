@@ -6,6 +6,8 @@ interface RoadSceneProps {
   driving: boolean;
   /** Roll the car in from the left once when the scene first mounts. */
   entrance?: boolean;
+  /** Cycle the sky between day and night, with the sun and moon arcing across. */
+  dayNight?: boolean;
   className?: string;
 }
 
@@ -21,6 +23,40 @@ const SCENERY_W = 1300;
 
 const speedAt = (p: number) => CRUISE + (1 - CRUISE) * p * p;
 
+// One full day: the sun crosses in the first half, the moon in the second.
+const DAY_CYCLE_MS = 48000;
+// The road's horizon and how high the sun and moon climb above it (SVG units).
+const HORIZON_Y = 96;
+const ARC_HEIGHT = 146;
+// Top of the scene; the sky fades into the navy panel above it.
+const SKY_TOP = -80;
+const NAVY = '#002855';
+const SKY_NIGHT = '#0A3264';
+const SKY_DUSK = '#E3895C';
+const SKY_DAY = '#78AEE3';
+const STARS = [
+  [-120, -44], [-60, -8], [-10, -62], [30, -20], [70, -48], [118, 2], [160, -66], [205, -30],
+  [250, -52], [292, -6], [338, -70], [380, -24], [430, -56], [480, -14], [530, -40],
+];
+
+function mix(a: string, b: string, t: number) {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const ch = (shift: number) => {
+    const ca = (pa >> shift) & 255;
+    const cb = (pb >> shift) & 255;
+    return Math.round(ca + (cb - ca) * t);
+  };
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+}
+
+/** Sky color at the horizon for a sun altitude from 0 (on the horizon) to 1 (overhead). */
+function horizonColor(alt: number) {
+  if (alt <= 0) return SKY_NIGHT;
+  if (alt < 0.15) return mix(SKY_NIGHT, SKY_DUSK, alt / 0.15);
+  return mix(SKY_DUSK, SKY_DAY, Math.min(1, (alt - 0.15) / 0.3));
+}
+
 /**
  * A small car cruising past Whitman (Styx, Memorial, Hunter and its fountain,
  * and trees) with the Blue Mountains drifting by behind. The car is always moving; while
@@ -30,7 +66,7 @@ const speedAt = (p: number) => CRUISE + (1 - CRUISE) * p * p;
  * Every animation runs through the Web Animations API on transform only, so
  * it never blocks clicks or navigation and can reverse mid-way.
  */
-export default function RoadScene({ driving, entrance = false, className = '' }: RoadSceneProps) {
+export default function RoadScene({ driving, entrance = false, dayNight = false, className = '' }: RoadSceneProps) {
   const reducedMotion = useReducedMotion();
   const svgRef = useRef<SVGSVGElement>(null);
   const dashesRef = useRef<SVGGElement>(null);
@@ -38,6 +74,11 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
   const mountainsRef = useRef<SVGGElement>(null);
   const farMountainsRef = useRef<SVGGElement>(null);
   const surgeRef = useRef<SVGGElement>(null);
+  const skyMidRef = useRef<SVGStopElement>(null);
+  const skyLowRef = useRef<SVGStopElement>(null);
+  const sunRef = useRef<SVGGElement>(null);
+  const moonRef = useRef<SVGGElement>(null);
+  const starsRef = useRef<SVGGElement>(null);
   const bodyRef = useRef<SVGGElement>(null);
   const wheelRefs = [useRef<SVGGElement>(null), useRef<SVGGElement>(null)];
 
@@ -155,18 +196,95 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
     };
   }, [driving, reducedMotion]);
 
+  // Day and night: the sun, then the moon, rise at one edge of the visible
+  // scene and set at the other in a half-ellipse; the sky follows the sun.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!dayNight || !svg) return;
+    let halfWidth = 200;
+    let raf = 0;
+    const start = performance.now() - DAY_CYCLE_MS * 0.06;
+
+    const paint = (now: number) => {
+      // With reduced motion, hold a still night with the moon overhead.
+      const t = reducedMotion ? 0.75 : ((now - start) % DAY_CYCLE_MS) / DAY_CYCLE_MS;
+      const isDay = t < 0.5;
+      const angle = Math.PI * (isDay ? t * 2 : t * 2 - 1);
+      const alt = Math.sin(angle);
+      const x = 200 - halfWidth * Math.cos(angle);
+      const y = HORIZON_Y - ARC_HEIGHT * alt;
+      const hidden = 'translate(0 400)';
+      sunRef.current?.setAttribute('transform', isDay ? `translate(${x.toFixed(1)} ${y.toFixed(1)})` : hidden);
+      moonRef.current?.setAttribute('transform', isDay ? hidden : `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+
+      const low = horizonColor(isDay ? alt : 0);
+      skyLowRef.current?.setAttribute('stop-color', low);
+      skyMidRef.current?.setAttribute('stop-color', isDay ? mix(NAVY, low, Math.min(1, alt / 0.3) * 0.85) : NAVY);
+      starsRef.current?.setAttribute('opacity', isDay ? '0' : Math.min(1, alt * 3).toFixed(2));
+
+      if (!reducedMotion) raf = requestAnimationFrame(paint);
+    };
+
+    // The scene is wider than its viewBox on wide screens; arc across what's visible.
+    const measure = () => {
+      const r = svg.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const scale = Math.min(r.width / 400, r.height / (HORIZON_Y + 36 - SKY_TOP));
+      halfWidth = r.width / scale / 2;
+      if (reducedMotion) paint(performance.now());
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(svg);
+    if (!reducedMotion) raf = requestAnimationFrame(paint);
+
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [dayNight, reducedMotion]);
+
   const wheelStyle = { transformBox: 'fill-box', transformOrigin: 'center' } as const;
 
   return (
     <svg
       ref={svgRef}
-      viewBox="0 -30 400 162"
+      viewBox={`0 ${SKY_TOP} 400 ${HORIZON_Y + 36 - SKY_TOP}`}
       preserveAspectRatio="xMidYMax meet"
       overflow="visible"
-      className={`block h-[140px] w-full sm:h-[170px] lg:h-[220px] ${driving && !reducedMotion ? 'is-driving' : ''} ${className}`}
+      className={`block h-[180px] w-full sm:h-[220px] lg:h-[288px] ${driving && !reducedMotion ? 'is-driving' : ''} ${className}`}
       aria-hidden="true"
       focusable="false"
     >
+      {dayNight && (
+        <>
+          <defs>
+            <linearGradient id="road-scene-sky" gradientUnits="userSpaceOnUse" x1="0" y1={SKY_TOP} x2="0" y2={HORIZON_Y}>
+              <stop offset="0" stopColor={NAVY} />
+              <stop ref={skyMidRef} offset="0.45" stopColor={NAVY} />
+              <stop ref={skyLowRef} offset="1" stopColor={SKY_NIGHT} />
+            </linearGradient>
+          </defs>
+          <rect x="-1000" y="-400" width="2400" height={HORIZON_Y + 400} fill="url(#road-scene-sky)" />
+          <g ref={starsRef} opacity="0" fill="#FFFFFF">
+            {STARS.map(([sx, sy], i) => (
+              <circle key={i} cx={sx} cy={sy} r={i % 3 === 0 ? 1.1 : 0.7} />
+            ))}
+          </g>
+          <g ref={sunRef} transform="translate(0 400)">
+            <circle r="20" fill="#FFD86B" opacity="0.22" />
+            <circle r="11" fill="#FFD86B" />
+          </g>
+          <g ref={moonRef} transform="translate(0 400)">
+            <circle r="15" fill="#F4F1E4" opacity="0.12" />
+            <circle r="9" fill="#F4F1E4" />
+            <circle cx="-3" cy="-2" r="2" fill="#DAD5C2" />
+            <circle cx="3" cy="3" r="1.4" fill="#DAD5C2" />
+            <circle cx="2.5" cy="-4" r="1" fill="#DAD5C2" />
+          </g>
+        </>
+      )}
+
       {/* Blue Mountains: a hazy far range and a nearer ridge, tiled so wide screens never show an edge */}
       <g ref={farMountainsRef}>
         {[-400, 0, 400, 800].map((x) => (

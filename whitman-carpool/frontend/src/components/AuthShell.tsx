@@ -34,7 +34,7 @@ export default function AuthShell({ driving, status, children }: AuthShellProps)
 
         <div className="-mx-4 mt-4 bg-[#001a3a] sm:-mx-8 lg:-mx-12 lg:mt-0">
           <div className="overflow-hidden bg-whitman-blue">
-            <RoadScene driving={driving} entrance={entrance} />
+            <RoadScene driving={driving} entrance={entrance} dayNight />
           </div>
           {/* The road continues under the car; status text sits on it. */}
           <p
