@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { RefObject, useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, ChevronDown, Home, ListChecks, LogOut, User } from 'lucide-react';
+import { BarChart3, CalendarDays, Car, Check, ChevronDown, Home, House, ListChecks, LogOut, Menu, Store, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Wordmark } from './ui';
 
@@ -11,14 +11,22 @@ const NAV = [
   { to: '/my-rides', label: 'My rides', short: 'My rides', icon: ListChecks, alsoActiveOn: [] as string[] },
 ];
 
-function AccountMenu() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
+// Whitman services reachable from the menu. Only Carpool exists so far; the
+// rest will be separate apps with their own backends.
+const SERVICES = [
+  { label: 'Carpool', description: 'Share rides in and out of town', icon: Car, to: '/rides' },
+  { label: 'Housing', description: 'Rooms, sublets, and roommates', icon: House },
+  { label: 'Marketplace', description: 'Buy and sell with Whitties', icon: Store },
+  { label: 'Events', description: "What's happening on campus", icon: CalendarDays },
+];
 
+/** Closes a dropdown on an outside click or Escape, returning focus to its button. */
+function useDismiss(
+  open: boolean,
+  setOpen: (open: boolean) => void,
+  wrapRef: RefObject<HTMLElement>,
+  buttonRef: RefObject<HTMLButtonElement>
+) {
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: PointerEvent) => {
@@ -36,7 +44,87 @@ function AccountMenu() {
       document.removeEventListener('pointerdown', onPointer);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, setOpen, wrapRef, buttonRef]);
+}
+
+function ServicesMenu() {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  useDismiss(open, setOpen, wrapRef, buttonRef);
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={menuId}
+        className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-whitman-blue transition-colors hover:bg-whitman-blue/5"
+      >
+        <Menu size={22} aria-hidden="true" />
+        <span className="sr-only">Whitman services</span>
+      </button>
+
+      {open && (
+        <div
+          id={menuId}
+          className="menu-enter absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-panel bg-white p-2 shadow-raised"
+        >
+          <p className="px-3 pb-2 pt-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-soft">
+            Whitman
+          </p>
+          {SERVICES.map(({ label, description, icon: Icon, to }) => {
+            const body = (
+              <>
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+                    to ? 'bg-whitman-blue text-white' : 'bg-whitman-cream text-whitman-blue'
+                  }`}
+                >
+                  <Icon size={20} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-ink">{label}</span>
+                  <span className="block truncate text-sm text-ink-soft">{description}</span>
+                </span>
+                {to ? (
+                  <Check size={18} className="shrink-0 text-whitman-blue" aria-label="Current" />
+                ) : (
+                  <span className="shrink-0 rounded-full bg-whitman-cream px-2 py-0.5 text-xs font-semibold text-ink-soft">
+                    Soon
+                  </span>
+                )}
+              </>
+            );
+            const rowClass = 'flex min-h-[56px] w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors';
+            return to ? (
+              <Link key={label} to={to} onClick={() => setOpen(false)} className={`${rowClass} hover:bg-whitman-cream`}>
+                {body}
+              </Link>
+            ) : (
+              // Not built yet: shown so people know it's coming, but does nothing.
+              <button key={label} type="button" aria-disabled="true" className={`${rowClass} cursor-default`}>
+                {body}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AccountMenu() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  useDismiss(open, setOpen, wrapRef, buttonRef);
 
   const itemClass =
     'flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-[0.9375rem] font-medium text-ink transition-colors hover:bg-whitman-cream';
@@ -123,9 +211,12 @@ export default function Layout() {
 
       <header className="sticky top-0 z-50 border-b border-line bg-white">
         <div className="flex h-16 items-center gap-6 px-4 sm:px-6 lg:px-8">
-          <Link to="/rides" className="rounded-control" aria-label="Whitman Carpool, home">
-            <Wordmark />
-          </Link>
+          <div className="flex items-center gap-2">
+            <ServicesMenu />
+            <Link to="/rides" className="rounded-control" aria-label="Whitman Carpool, home">
+              <Wordmark />
+            </Link>
+          </div>
 
           <nav aria-label="Main" className="hidden h-full items-stretch gap-1 md:flex">
             {NAV.map(({ to, label, alsoActiveOn }) => (
