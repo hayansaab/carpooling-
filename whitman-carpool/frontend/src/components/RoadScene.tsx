@@ -17,13 +17,13 @@ const SURGE = 26;
 // Idle cruising speed as a fraction of full speed. The car never stops.
 const CRUISE = 0.35;
 // Width of one pass of the campus scenery before it repeats (SVG units).
-const SCENERY_W = 1200;
+const SCENERY_W = 1300;
 
 const speedAt = (p: number) => CRUISE + (1 - CRUISE) * p * p;
 
 /**
- * A small car cruising past Whitman (Stick, Memorial, Hunter, and trees) with
- * the Blue Mountains drifting by behind. The car is always moving; while
+ * A small car cruising past Whitman (Styx, Memorial, Hunter and its fountain,
+ * and trees) with the Blue Mountains drifting by behind. The car is always moving; while
  * `driving`, the wheels, lane markings, and scenery speed up together and the
  * car surges forward, then it eases back to cruising speed.
  *
@@ -36,6 +36,7 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
   const dashesRef = useRef<SVGGElement>(null);
   const sceneryRef = useRef<SVGGElement>(null);
   const mountainsRef = useRef<SVGGElement>(null);
+  const farMountainsRef = useRef<SVGGElement>(null);
   const surgeRef = useRef<SVGGElement>(null);
   const bodyRef = useRef<SVGGElement>(null);
   const wheelRefs = [useRef<SVGGElement>(null), useRef<SVGGElement>(null)];
@@ -53,18 +54,23 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
       made.push(
         sceneryRef.current.animate(
           [{ transform: 'translateX(0)' }, { transform: `translateX(-${SCENERY_W}px)` }],
-          { duration: 9000, iterations: Infinity }
+          { duration: 9750, iterations: Infinity }
         )
       );
     }
-    if (mountainsRef.current) {
-      made.push(
-        mountainsRef.current.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-400px)' }], {
-          duration: 18000,
-          iterations: Infinity,
-        })
-      );
-    }
+    [
+      [mountainsRef.current, 16000],
+      [farMountainsRef.current, 30000],
+    ].forEach(([el, duration]) => {
+      if (el) {
+        made.push(
+          (el as SVGGElement).animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-400px)' }], {
+            duration: duration as number,
+            iterations: Infinity,
+          })
+        );
+      }
+    });
     const dashes = dashesRef.current;
     if (dashes) {
       made.push(
@@ -154,22 +160,35 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
   return (
     <svg
       ref={svgRef}
-      viewBox="0 0 400 132"
+      viewBox="0 -30 400 162"
       preserveAspectRatio="xMidYMax meet"
       overflow="visible"
-      className={`block h-[116px] w-full sm:h-[140px] lg:h-[180px] ${driving && !reducedMotion ? 'is-driving' : ''} ${className}`}
+      className={`block h-[140px] w-full sm:h-[170px] lg:h-[220px] ${driving && !reducedMotion ? 'is-driving' : ''} ${className}`}
       aria-hidden="true"
       focusable="false"
     >
-      {/* Blue Mountains on the horizon, tiled so wide screens never show an edge */}
+      {/* Blue Mountains: a hazy far range and a nearer ridge, tiled so wide screens never show an edge */}
+      <g ref={farMountainsRef}>
+        {[-400, 0, 400, 800].map((x) => (
+          <path
+            key={x}
+            transform={`translate(${x} 0)`}
+            d="M0 96V34C24 28 44 14 74 12S122 26 152 22 202 0 236 2 282 24 312 20 362 6 400 34V96Z"
+            fill="#2F5C97"
+          />
+        ))}
+      </g>
       <g ref={mountainsRef}>
         {[-400, 0, 400, 800].map((x) => (
           <g key={x} transform={`translate(${x} 0)`}>
-            <path d="M0 96V72C30 66 50 58 80 60S130 70 160 64 210 50 240 52 290 66 320 64 370 70 400 72V96Z" fill="#0B3A73" />
-            <path d="M0 96V86C40 82 70 78 110 80S180 88 220 84 300 76 340 80 380 86 400 86V96Z" fill="#06305F" />
+            <path d="M0 96V56C30 50 60 36 96 38S152 54 186 48 242 30 278 34 332 54 362 50 392 54 400 56V96Z" fill="#1E4C87" />
+            <path d="M0 96V80C40 74 80 70 120 74S200 84 240 80 320 70 360 74 392 80 400 80V96Z" fill="#123A6E" />
           </g>
         ))}
       </g>
+
+      {/* Lawn */}
+      <rect x="-600" y="91" width="1600" height="5" fill="#1C4A3D" />
 
       {/* Campus along the road, tiled so it loops seamlessly */}
       <g ref={sceneryRef}>
@@ -240,32 +259,43 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
   );
 }
 
-const BRICK = '#7E4238';
-const BRICK_DARK = '#5E2F29';
-const ROOF = '#2E2430';
-const LIT = '#FFE7A3';
 const TRUNK = '#3A2A22';
+const GLASS = '#34506F';
+// Memorial: cream brick, sandstone base, red tile roof.
+const CREAM = '#CDB68A';
+const CREAM_SHADE = '#B39C70';
+const SANDSTONE = '#A39276';
+const TRIM = '#EADFC4';
+const TILE = '#B4492F';
+const TILE_DARK = '#8E3824';
+// Hunter: red brick with cream stone trim.
+const RED_BRICK = '#9C4433';
+const RED_BRICK_DARK = '#7A3327';
+const STONE = '#E2D7B8';
 
-/** One pass of scenery, in the order you drive past it: Stick, Memorial, Hunter. */
+/** One pass of scenery, in the order you drive past it: Styx, Memorial, Hunter. */
 function Campus() {
   return (
     <g>
       <Pine x={20} h={30} />
       <Leafy x={60} r={13} />
-      <StickHouse x={110} />
-      <Leafy x={230} r={15} />
-      <Pine x={262} h={26} />
-      <Memorial x={320} />
-      <Leafy x={560} r={12} />
-      <Leafy x={590} r={16} />
-      <Pine x={630} h={34} />
-      <Hunter x={700} />
-      <Leafy x={880} r={14} />
-      <Pine x={930} h={28} />
-      <Leafy x={985} r={12} />
-      <Pine x={1040} h={36} />
-      <Leafy x={1100} r={15} />
-      <Pine x={1160} h={24} />
+      <Styx x={95} />
+      <Leafy x={185} r={15} />
+      <Pine x={215} h={28} />
+      <Memorial x={250} />
+      <Leafy x={515} r={14} />
+      <Pine x={545} h={32} />
+      <Leafy x={580} r={16} />
+      <Hunter x={625} />
+      <Leafy x={850} r={15} />
+      <Pine x={895} h={28} />
+      <Leafy x={945} r={12} />
+      <Pine x={1000} h={36} />
+      <Leafy x={1060} r={15} />
+      <Pine x={1110} h={24} />
+      <Leafy x={1170} r={13} />
+      <Pine x={1230} h={30} />
+      <Leafy x={1275} r={12} />
     </g>
   );
 }
@@ -292,77 +322,152 @@ function Pine({ x, h }: { x: number; h: number }) {
   );
 }
 
-/** Stick: a two-story house with a front gable and a porch. */
-function StickHouse({ x }: { x: number }) {
+// Driftwood pieces of Styx, laid over the horse's silhouette: [x1, y1, x2, y2, shade]
+const STYX_STICKS: [number, number, number, number, number][] = [
+  // Tail
+  [7, 69, 2, 85, 1], [8, 71, 4, 86, 2],
+  // Legs
+  [12, 77, 10, 96, 0], [17, 77, 18, 96, 2], [38, 77, 39, 96, 1], [43, 75, 45, 96, 0],
+  // Barrel and hindquarters
+  [6, 69, 26, 64, 2], [10, 75, 42, 66, 0], [14, 79, 40, 71, 1], [18, 66, 44, 76, 2], [8, 72, 30, 78, 1],
+  // Neck, arched up
+  [40, 70, 50, 47, 0], [44, 68, 54, 46, 2], [38, 64, 52, 52, 1],
+  // Head, muzzle dipping forward
+  [51, 45, 62, 54, 0], [54, 44, 60, 56, 2], [50, 49, 58, 51, 1],
+];
+const STYX_SHADES = ['#C4B8A2', '#958772', '#DDD3BD'];
+
+/** Styx: Deborah Butterfield's driftwood horse, cast in bronze, at the edge of Ankeny Field. */
+function Styx({ x }: { x: number }) {
   return (
-    <g transform={`translate(${x} 0)`}>
-      <rect x="0" y="62" width="84" height="34" fill="#D9CBA6" />
-      <path d="M-5 64L42 38L89 64Z" fill={ROOF} />
-      <path d="M30 52L42 44L54 52V62H30Z" fill="#CBBB93" />
-      <rect x="38" y="51" width="8" height="7" fill={LIT} opacity="0.85" />
-      {[10, 64].map((wx) => (
-        <rect key={wx} x={wx} y="67" width="10" height="9" fill={LIT} opacity="0.8" />
+    <g transform={`translate(${x} 0)`} strokeLinecap="round">
+      <path
+        d="M6 70Q8 64 18 64L36 63Q43 61 46 54L50 46Q53 41 57 44L63 52Q64 56 60 55L55 52L51 60Q48 68 44 75L42 79L14 80Q8 78 6 70Z"
+        fill="#7C705C"
+      />
+      {STYX_STICKS.map(([x1, y1, x2, y2, shade], i) => (
+        <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={STYX_SHADES[shade]} strokeWidth={i < 6 ? 2.6 : 2} />
       ))}
-      {/* Porch */}
-      <path d="M4 82H80L84 79H0Z" fill={ROOF} />
-      {[8, 30, 54, 76].map((px) => (
-        <rect key={px} x={px} y="82" width="2" height="14" fill="#F2EAD6" />
-      ))}
-      <rect x="38" y="84" width="8" height="12" fill="#5B4636" />
-      <rect x="-1" y="94" width="86" height="2" fill="#F2EAD6" />
     </g>
   );
 }
 
-/** Memorial Building: long brick wings around the clock tower, facing the road. */
+/** Memorial Building: cream brick, red tile roofs, and the clock tower over the arched entrance. */
 function Memorial({ x }: { x: number }) {
+  const floors = [66, 80];
+  const windowXs = [8, 22, 48, 62, 78, 144, 160, 174, 200, 214];
   return (
     <g transform={`translate(${x} 0)`}>
-      {/* Wings */}
-      <path d="M0 68L6 60H78V96H0Z" fill={ROOF} />
-      <path d="M122 60H194L200 68V96H122Z" fill={ROOF} />
-      <rect x="0" y="68" width="80" height="28" fill={BRICK} />
-      <rect x="120" y="68" width="80" height="28" fill={BRICK} />
-      {[8, 24, 40, 56, 128, 144, 160, 176].map((wx) => (
-        <g key={wx}>
-          <path d={`M${wx} 76a4 4 0 0 1 8 0v6h-8Z`} fill={LIT} opacity="0.75" />
-          <rect x={wx} y="86" width="8" height="6" fill={LIT} opacity="0.55" />
+      {/* Hip roofs: end pavilions and the main block */}
+      <path d="M38 60L50 45H180L192 60Z" fill={TILE} />
+      <path d="M-2 56L7 43H35L42 56Z" fill={TILE} />
+      <path d="M188 56L195 43H223L232 56Z" fill={TILE} />
+      {/* Gabled dormers with three arched windows */}
+      {[67, 163].map((cx) => (
+        <g key={cx}>
+          <rect x={cx - 9} y="48" width="18" height="12" fill={CREAM} />
+          <path d={`M${cx - 11} 49L${cx} 39L${cx + 11} 49Z`} fill={CREAM_SHADE} />
+          {[-6, -1.5, 3].map((dx) => (
+            <path key={dx} d={`M${cx + dx} 58V53a1.5 1.5 0 0 1 3 0V58Z`} fill={GLASS} />
+          ))}
         </g>
       ))}
+      {/* Walls */}
+      <rect x="40" y="60" width="150" height="36" fill={CREAM} />
+      <rect x="0" y="56" width="40" height="40" fill={CREAM_SHADE} />
+      <rect x="190" y="56" width="40" height="40" fill={CREAM_SHADE} />
+      <rect x="-1" y="55" width="42" height="2" fill={TRIM} />
+      <rect x="189" y="55" width="42" height="2" fill={TRIM} />
+      <rect x="40" y="59" width="150" height="2" fill={TRIM} />
+      {floors.map((y) =>
+        windowXs.map((wx) => (
+          <rect key={`${y}-${wx}`} x={wx} y={y} width="8" height="10" fill={GLASS} stroke={TRIM} strokeWidth="0.8" />
+        ))
+      )}
+      <rect x="0" y="93" width="230" height="3" fill={SANDSTONE} />
+
       {/* Clock tower */}
-      <rect x="80" y="26" width="40" height="70" fill={BRICK_DARK} />
-      <rect x="84" y="26" width="32" height="70" fill={BRICK} />
-      <path d="M77 28L100 4L123 28Z" fill={ROOF} />
-      <rect x="78" y="27" width="44" height="3" fill="#C9B48A" />
-      <circle cx="100" cy="42" r="8" fill="#F2EAD6" />
-      <circle cx="100" cy="42" r="8" fill="none" stroke="#C9B48A" strokeWidth="1.2" />
-      <path d="M100 42V36.5M100 42L104 44" stroke={ROOF} strokeWidth="1.3" strokeLinecap="round" />
-      <path d="M94 66a6 6 0 0 1 12 0v6H94Z" fill={LIT} opacity="0.8" />
-      {/* Arched entrance */}
-      <path d="M92 96V84a8 8 0 0 1 16 0V96Z" fill="#3A1F1B" />
+      <rect x="100" y="20" width="30" height="52" fill={CREAM} />
+      <rect x="125" y="20" width="5" height="52" fill={CREAM_SHADE} />
+      {[46, 56].map((y) => (
+        <g key={y}>
+          <rect x="107" y={y} width="7" height="8" fill={GLASS} />
+          <rect x="116" y={y} width="7" height="8" fill={GLASS} />
+        </g>
+      ))}
+      <rect x="97" y="40" width="36" height="3" fill={TRIM} />
+      <path d="M106 37V30a3.5 3.5 0 0 1 7 0V37ZM117 37V30a3.5 3.5 0 0 1 7 0V37Z" fill="#2A2A33" />
+      <path d="M103 37V29a12 12 0 0 1 24 0" fill="none" stroke={SANDSTONE} strokeWidth="1.5" />
+      <rect x="100" y="2" width="30" height="20" fill="#E6D9B8" />
+      <circle cx="115" cy="12" r="6.5" fill="#FAF7EE" stroke="#4A4038" strokeWidth="1" />
+      <path d="M115 12V7.5M115 12L118.5 13.5" stroke="#2A2A33" strokeWidth="1" strokeLinecap="round" />
+      <rect x="97" y="-1" width="36" height="4" fill={TRIM} />
+      {Array.from({ length: 9 }, (_, i) => (
+        <rect key={i} x={98.5 + i * 3.9} y="3" width="1.8" height="1.6" fill="#C9B88F" />
+      ))}
+      <path d="M96 -1L115 -21L134 -1Z" fill={TILE} />
+      <path d="M115 -21L134 -1H115Z" fill={TILE_DARK} />
+      <path d="M115 -21V-28M112.5 -26H117.5" stroke="#3A3A44" strokeWidth="0.9" />
+      {/* Sandstone base with the arched entrance and steps */}
+      <rect x="98" y="70" width="34" height="26" fill={SANDSTONE} />
+      <path d="M105 96V84a10 10 0 0 1 20 0V96" fill="none" stroke="#C4B494" strokeWidth="2" />
+      <path d="M107 96V84a8 8 0 0 1 16 0V96Z" fill="#3A2B22" />
+      <rect x="104" y="93" width="22" height="3" fill="#C4B494" />
     </g>
   );
 }
 
-/** Hunter Conservatory: gabled brick hall with a tall, pointed tower. */
+/** Hunter Conservatory: three-story red brick with cream cornices, and the fountain out front. */
 function Hunter({ x }: { x: number }) {
   return (
     <g transform={`translate(${x} 0)`}>
-      {/* Hall */}
-      <rect x="0" y="60" width="104" height="36" fill={BRICK} />
-      <path d="M-4 62L52 36L108 62Z" fill={ROOF} />
-      <path d="M40 74a12 12 0 0 1 24 0v16H40Z" fill={LIT} opacity="0.8" />
-      <path d="M52 62V90M40 80H64" stroke={BRICK} strokeWidth="1.2" />
-      {[10, 24, 76, 90].map((wx) => (
-        <path key={wx} d={`M${wx} 72a3.5 3.5 0 0 1 7 0v10h-7Z`} fill={LIT} opacity="0.65" />
+      <rect x="0" y="42" width="180" height="54" fill={RED_BRICK} />
+      <rect x="-2" y="40" width="184" height="3" fill={STONE} />
+      {/* Top floor */}
+      {Array.from({ length: 12 }, (_, i) => (
+        <rect key={i} x={6 + i * 14.5} y="46" width="8" height="7" fill={GLASS} stroke={STONE} strokeWidth="0.8" />
       ))}
-      {/* Tower */}
-      <rect x="104" y="30" width="26" height="66" fill={BRICK_DARK} />
-      <rect x="107" y="30" width="20" height="66" fill={BRICK} />
-      <path d="M101 32L117 2L133 32Z" fill={ROOF} />
-      <path d="M113 42a4 4 0 0 1 8 0v8h-8Z" fill={LIT} opacity="0.75" />
-      <rect x="113" y="62" width="8" height="10" fill={LIT} opacity="0.6" />
-      <path d="M111 96V84a6 6 0 0 1 12 0V96Z" fill="#3A1F1B" />
+      {/* Entablature between the second and top floors */}
+      <rect x="-3" y="56" width="186" height="5" fill={STONE} />
+      <rect x="-1" y="61" width="182" height="1.2" fill="#C9BC98" />
+      {/* Second floor: paired windows */}
+      {Array.from({ length: 6 }, (_, i) => (
+        <g key={i}>
+          <rect x={6 + i * 29.5} y="64" width="19" height="9" fill={STONE} />
+          <rect x={7.5 + i * 29.5} y="65" width="7.5" height="7" fill={GLASS} />
+          <rect x={16 + i * 29.5} y="65" width="7.5" height="7" fill={GLASS} />
+        </g>
+      ))}
+      {/* Ground floor: windows under brick arches with cream keystones */}
+      {[8, 30, 52, 118, 140, 162].map((wx) => (
+        <g key={wx}>
+          <path d={`M${wx - 3} 81a8 5 0 0 1 16 0`} fill="none" stroke={RED_BRICK_DARK} strokeWidth="1.6" />
+          <rect x={wx + 3.5} y="75" width="3" height="3" fill={STONE} />
+          <rect x={wx - 1} y="80" width="12" height="1.5" fill={STONE} />
+          <rect x={wx} y="81.5" width="10" height="9.5" fill={GLASS} stroke={STONE} strokeWidth="0.8" />
+        </g>
+      ))}
+      {/* Entrance with arched stone surround, lamps either side */}
+      <path d="M80 93V80a10 10 0 0 1 20 0V93Z" fill={STONE} />
+      <rect x="84" y="80" width="12" height="13" fill="#6B4428" />
+      <path d="M90 80V93" stroke="#4E301C" strokeWidth="0.8" />
+      {[75, 105].map((lx) => (
+        <g key={lx}>
+          <rect x={lx - 0.6} y="84" width="1.2" height="9" fill="#2A2A33" />
+          <circle cx={lx} cy="83.5" r="1.8" fill="#FFF6DA" />
+        </g>
+      ))}
+      <rect x="0" y="92" width="180" height="4" fill={STONE} />
+
+      {/* Fountain: wide stone bowl on a pedestal, out on the lawn */}
+      <g transform="translate(58 2)">
+        <path d="M0 80V71Q-1 66 0 61Q1 66 0 71" fill="none" stroke="#DCEFFB" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M-1.5 71Q-6 64 -9 74M1.5 71Q6 64 9 74" fill="none" stroke="#DCEFFB" strokeWidth="1" strokeLinecap="round" opacity="0.85" />
+        <path d="M-19 77H19L14 85H-14Z" fill="#E4D9BC" stroke="#B9AC88" strokeWidth="0.6" />
+        <rect x="-19.5" y="75.8" width="39" height="2.4" rx="1.2" fill="#F3ECD8" />
+        <path d="M-4.5 85H4.5L6 94H-6Z" fill="#D2C5A2" />
+        <ellipse cy="94" rx="16" ry="2" fill="#CDBF9B" />
+      </g>
     </g>
   );
 }
