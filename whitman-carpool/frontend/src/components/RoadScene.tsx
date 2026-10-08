@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
 interface RoadSceneProps {
-  /** True only while real work (sign-in, session check) is in progress. */
+  /** True while real work (sign-in, session check) is in progress: the car speeds up. */
   driving: boolean;
   /** Roll the car in from the left once when the scene first mounts. */
   entrance?: boolean;
@@ -14,12 +14,18 @@ const ACCELERATE_MS = 1100;
 const BRAKE_MS = 420;
 // How far the car surges forward at full speed (SVG units).
 const SURGE = 26;
+// Idle cruising speed as a fraction of full speed. The car never stops.
+const CRUISE = 0.35;
+// Width of one pass of the campus scenery before it repeats (SVG units).
+const SCENERY_W = 1200;
+
+const speedAt = (p: number) => CRUISE + (1 - CRUISE) * p * p;
 
 /**
- * A small car on a road below the Blue Mountains. While `driving`, the wheels
- * spin, the lane markings scroll, and the car accelerates: all three share one
- * speed value that eases in, so the motion reads as a car picking up speed
- * rather than a looping spinner. When `driving` turns off, it brakes to a stop.
+ * A small car cruising past Whitman (Stick, Memorial, Hunter, and trees) with
+ * the Blue Mountains drifting by behind. The car is always moving; while
+ * `driving`, the wheels, lane markings, and scenery speed up together and the
+ * car surges forward, then it eases back to cruising speed.
  *
  * Every animation runs through the Web Animations API on transform only, so
  * it never blocks clicks or navigation and can reverse mid-way.
@@ -28,6 +34,8 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
   const reducedMotion = useReducedMotion();
   const svgRef = useRef<SVGSVGElement>(null);
   const dashesRef = useRef<SVGGElement>(null);
+  const sceneryRef = useRef<SVGGElement>(null);
+  const mountainsRef = useRef<SVGGElement>(null);
   const surgeRef = useRef<SVGGElement>(null);
   const bodyRef = useRef<SVGGElement>(null);
   const wheelRefs = [useRef<SVGGElement>(null), useRef<SVGGElement>(null)];
@@ -36,10 +44,27 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
   const progress = useRef(0); // 0 = parked, 1 = full speed
   const frame = useRef<number>();
 
-  // Build the looping animations once, parked (playbackRate 0).
+  // Build the looping animations once, at the current speed.
   useEffect(() => {
     if (reducedMotion) return;
     const made: Animation[] = [];
+    // Scenery moves a little slower than the road, the mountains much slower.
+    if (sceneryRef.current) {
+      made.push(
+        sceneryRef.current.animate(
+          [{ transform: 'translateX(0)' }, { transform: `translateX(-${SCENERY_W}px)` }],
+          { duration: 9000, iterations: Infinity }
+        )
+      );
+    }
+    if (mountainsRef.current) {
+      made.push(
+        mountainsRef.current.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-400px)' }], {
+          duration: 18000,
+          iterations: Infinity,
+        })
+      );
+    }
     const dashes = dashesRef.current;
     if (dashes) {
       made.push(
@@ -69,7 +94,7 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
         })
       );
     }
-    made.forEach((a) => (a.playbackRate = 0));
+    made.forEach((a) => (a.playbackRate = speedAt(progress.current)));
     loops.current = made;
 
     // Wheels roll during the entrance so the car isn't sliding in.
@@ -107,7 +132,7 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
 
       const p = progress.current;
       // Ease-in for speed (slow start, quick finish) and ease-out for the surge.
-      const speed = p * p;
+      const speed = speedAt(p);
       const surge = 1 - Math.pow(1 - p, 3);
       loops.current.forEach((a) => (a.playbackRate = speed));
       surgeRef.current?.setAttribute('transform', `translate(${(surge * SURGE).toFixed(2)} 0)`);
@@ -137,12 +162,23 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
       focusable="false"
     >
       {/* Blue Mountains on the horizon, tiled so wide screens never show an edge */}
-      {[-400, 0, 400].map((x) => (
-        <g key={x} transform={`translate(${x} 0)`}>
-          <path d="M0 96V72C30 66 50 58 80 60S130 70 160 64 210 50 240 52 290 66 320 64 370 70 400 72V96Z" fill="#0B3A73" />
-          <path d="M0 96V86C40 82 70 78 110 80S180 88 220 84 300 76 340 80 380 86 400 86V96Z" fill="#06305F" />
-        </g>
-      ))}
+      <g ref={mountainsRef}>
+        {[-400, 0, 400, 800].map((x) => (
+          <g key={x} transform={`translate(${x} 0)`}>
+            <path d="M0 96V72C30 66 50 58 80 60S130 70 160 64 210 50 240 52 290 66 320 64 370 70 400 72V96Z" fill="#0B3A73" />
+            <path d="M0 96V86C40 82 70 78 110 80S180 88 220 84 300 76 340 80 380 86 400 86V96Z" fill="#06305F" />
+          </g>
+        ))}
+      </g>
+
+      {/* Campus along the road, tiled so it loops seamlessly */}
+      <g ref={sceneryRef}>
+        {[-SCENERY_W, 0, SCENERY_W].map((x) => (
+          <g key={x} transform={`translate(${x} 0)`}>
+            <Campus />
+          </g>
+        ))}
+      </g>
 
       {/* Road */}
       <rect x="-600" y="96" width="1600" height="36" fill="#001a3a" />
@@ -201,5 +237,132 @@ export default function RoadScene({ driving, entrance = false, className = '' }:
         </g>
       </g>
     </svg>
+  );
+}
+
+const BRICK = '#7E4238';
+const BRICK_DARK = '#5E2F29';
+const ROOF = '#2E2430';
+const LIT = '#FFE7A3';
+const TRUNK = '#3A2A22';
+
+/** One pass of scenery, in the order you drive past it: Stick, Memorial, Hunter. */
+function Campus() {
+  return (
+    <g>
+      <Pine x={20} h={30} />
+      <Leafy x={60} r={13} />
+      <StickHouse x={110} />
+      <Leafy x={230} r={15} />
+      <Pine x={262} h={26} />
+      <Memorial x={320} />
+      <Leafy x={560} r={12} />
+      <Leafy x={590} r={16} />
+      <Pine x={630} h={34} />
+      <Hunter x={700} />
+      <Leafy x={880} r={14} />
+      <Pine x={930} h={28} />
+      <Leafy x={985} r={12} />
+      <Pine x={1040} h={36} />
+      <Leafy x={1100} r={15} />
+      <Pine x={1160} h={24} />
+    </g>
+  );
+}
+
+function Leafy({ x, r }: { x: number; r: number }) {
+  return (
+    <g transform={`translate(${x} 96)`}>
+      <rect x="-1.5" y={-r - 4} width="3" height={r + 4} fill={TRUNK} />
+      <circle cy={-r - 8} r={r} fill="#1F5B4A" />
+      <circle cx={-r * 0.45} cy={-r - 4} r={r * 0.7} fill="#1A4F40" />
+      <circle cx={r * 0.4} cy={-r * 1.4 - 8} r={r * 0.55} fill="#286B57" />
+    </g>
+  );
+}
+
+function Pine({ x, h }: { x: number; h: number }) {
+  const w = h * 0.38;
+  return (
+    <g transform={`translate(${x} 96)`}>
+      <rect x="-1.2" y="-5" width="2.4" height="5" fill={TRUNK} />
+      <path d={`M0 ${-h}L${w} -5H${-w}Z`} fill="#174638" />
+      <path d={`M0 ${-h}L${w * 0.7} ${-h * 0.45}H${-w * 0.7}Z`} fill="#1D5444" />
+    </g>
+  );
+}
+
+/** Stick: a two-story house with a front gable and a porch. */
+function StickHouse({ x }: { x: number }) {
+  return (
+    <g transform={`translate(${x} 0)`}>
+      <rect x="0" y="62" width="84" height="34" fill="#D9CBA6" />
+      <path d="M-5 64L42 38L89 64Z" fill={ROOF} />
+      <path d="M30 52L42 44L54 52V62H30Z" fill="#CBBB93" />
+      <rect x="38" y="51" width="8" height="7" fill={LIT} opacity="0.85" />
+      {[10, 64].map((wx) => (
+        <rect key={wx} x={wx} y="67" width="10" height="9" fill={LIT} opacity="0.8" />
+      ))}
+      {/* Porch */}
+      <path d="M4 82H80L84 79H0Z" fill={ROOF} />
+      {[8, 30, 54, 76].map((px) => (
+        <rect key={px} x={px} y="82" width="2" height="14" fill="#F2EAD6" />
+      ))}
+      <rect x="38" y="84" width="8" height="12" fill="#5B4636" />
+      <rect x="-1" y="94" width="86" height="2" fill="#F2EAD6" />
+    </g>
+  );
+}
+
+/** Memorial Building: long brick wings around the clock tower, facing the road. */
+function Memorial({ x }: { x: number }) {
+  return (
+    <g transform={`translate(${x} 0)`}>
+      {/* Wings */}
+      <path d="M0 68L6 60H78V96H0Z" fill={ROOF} />
+      <path d="M122 60H194L200 68V96H122Z" fill={ROOF} />
+      <rect x="0" y="68" width="80" height="28" fill={BRICK} />
+      <rect x="120" y="68" width="80" height="28" fill={BRICK} />
+      {[8, 24, 40, 56, 128, 144, 160, 176].map((wx) => (
+        <g key={wx}>
+          <path d={`M${wx} 76a4 4 0 0 1 8 0v6h-8Z`} fill={LIT} opacity="0.75" />
+          <rect x={wx} y="86" width="8" height="6" fill={LIT} opacity="0.55" />
+        </g>
+      ))}
+      {/* Clock tower */}
+      <rect x="80" y="26" width="40" height="70" fill={BRICK_DARK} />
+      <rect x="84" y="26" width="32" height="70" fill={BRICK} />
+      <path d="M77 28L100 4L123 28Z" fill={ROOF} />
+      <rect x="78" y="27" width="44" height="3" fill="#C9B48A" />
+      <circle cx="100" cy="42" r="8" fill="#F2EAD6" />
+      <circle cx="100" cy="42" r="8" fill="none" stroke="#C9B48A" strokeWidth="1.2" />
+      <path d="M100 42V36.5M100 42L104 44" stroke={ROOF} strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M94 66a6 6 0 0 1 12 0v6H94Z" fill={LIT} opacity="0.8" />
+      {/* Arched entrance */}
+      <path d="M92 96V84a8 8 0 0 1 16 0V96Z" fill="#3A1F1B" />
+    </g>
+  );
+}
+
+/** Hunter Conservatory: gabled brick hall with a tall, pointed tower. */
+function Hunter({ x }: { x: number }) {
+  return (
+    <g transform={`translate(${x} 0)`}>
+      {/* Hall */}
+      <rect x="0" y="60" width="104" height="36" fill={BRICK} />
+      <path d="M-4 62L52 36L108 62Z" fill={ROOF} />
+      <path d="M40 74a12 12 0 0 1 24 0v16H40Z" fill={LIT} opacity="0.8" />
+      <path d="M52 62V90M40 80H64" stroke={BRICK} strokeWidth="1.2" />
+      {[10, 24, 76, 90].map((wx) => (
+        <path key={wx} d={`M${wx} 72a3.5 3.5 0 0 1 7 0v10h-7Z`} fill={LIT} opacity="0.65" />
+      ))}
+      {/* Tower */}
+      <rect x="104" y="30" width="26" height="66" fill={BRICK_DARK} />
+      <rect x="107" y="30" width="20" height="66" fill={BRICK} />
+      <path d="M101 32L117 2L133 32Z" fill={ROOF} />
+      <path d="M113 42a4 4 0 0 1 8 0v8h-8Z" fill={LIT} opacity="0.75" />
+      <rect x="113" y="62" width="8" height="10" fill={LIT} opacity="0.6" />
+      <path d="M111 96V84a6 6 0 0 1 12 0V96Z" fill="#3A1F1B" />
+    </g>
   );
 }
