@@ -33,6 +33,8 @@ model User {
   rideRequests       RideRequest[]
   reportsFiled       Report[]          @relation("ReporterReports")
   reportsAgainst     Report[]          @relation("ReportedUserReports")
+  housingListings    HousingListing[]  @relation("HousingListings")
+  housingInquiries   HousingInquiry[]
 
   @@index([email])
 }
@@ -152,20 +154,22 @@ enum RequestStatus {
 }
 
 model Report {
-  id             String       @id @default(uuid())
-  reporterId     String
-  reportedUserId String?
-  reportedRideId String?
-  reason         String
-  description    String?
-  status         ReportStatus @default(PENDING)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  id                String       @id @default(uuid())
+  reporterId        String
+  reportedUserId    String?
+  reportedRideId    String?
+  reportedListingId String?
+  reason            String
+  description       String?
+  status            ReportStatus @default(PENDING)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
   // Relations
-  reporter     User  @relation("ReporterReports", fields: [reporterId], references: [id])
-  reportedUser User? @relation("ReportedUserReports", fields: [reportedUserId], references: [id])
-  reportedRide Ride? @relation(fields: [reportedRideId], references: [id])
+  reporter        User            @relation("ReporterReports", fields: [reporterId], references: [id])
+  reportedUser    User?           @relation("ReportedUserReports", fields: [reportedUserId], references: [id])
+  reportedRide    Ride?           @relation(fields: [reportedRideId], references: [id])
+  reportedListing HousingListing? @relation(fields: [reportedListingId], references: [id], onDelete: SetNull)
 
   @@index([status])
 }
@@ -175,4 +179,76 @@ enum ReportStatus {
   REVIEWED
   RESOLVED
   DISMISSED
+}
+
+// ---------- Housing ----------
+
+model HousingListing {
+  id                String        @id @default(uuid())
+  ownerId           String
+  type              HousingType
+  title             String
+  description       String
+  rentMonthly       Int // Whole dollars per person per month; the budget for ROOMMATE_WANTED
+  utilitiesIncluded Boolean       @default(false)
+  address           String? // Only shown to the owner and accepted inquirers
+  neighborhood      String? // Public, e.g. "Near Pioneer Park"
+  lat               Float? // Private like address
+  lng               Float?
+  distanceMiles     Float? // Straight-line miles to campus, computed on the server
+  availableFrom     DateTime
+  availableTo       DateTime? // Null means open-ended
+  bedrooms          Int? // Total in the unit
+  bathrooms         Float?
+  roomsAvailable    Int           @default(1)
+  furnished         Boolean       @default(false)
+  petsAllowed       Boolean       @default(false)
+  status            HousingStatus @default(ACTIVE)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  owner     User             @relation("HousingListings", fields: [ownerId], references: [id])
+  inquiries HousingInquiry[]
+  reports   Report[]
+
+  @@index([ownerId])
+  @@index([status, availableFrom])
+  @@index([type])
+}
+
+enum HousingType {
+  ROOM
+  SUBLET
+  ROOMMATE_WANTED
+}
+
+enum HousingStatus {
+  ACTIVE
+  FILLED
+  CANCELLED
+  REMOVED // Taken down by an admin
+}
+
+// A student's interest in a listing, the housing version of RideParticipant.
+model HousingInquiry {
+  id         String        @id @default(uuid())
+  listingId  String
+  inquirerId String
+  message    String
+  status     InquiryStatus @default(PENDING)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  listing  HousingListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  inquirer User           @relation(fields: [inquirerId], references: [id])
+
+  @@unique([listingId, inquirerId])
+  @@index([inquirerId])
+  @@index([status])
+}
+
+enum InquiryStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
 }

@@ -61,6 +61,41 @@ export function splitPlace(place: string): { name: string; code: string | null }
   return match ? { name: match[1], code: match[2] } : { name: place, code: null };
 }
 
+/**
+ * A date-only value ("2027-01-05" or its UTC-midnight ISO form) as a local
+ * date, so it doesn't show as the day before west of UTC.
+ */
+export function localDate(dateStr: string): Date {
+  return new Date(`${dateStr.slice(0, 10)}T00:00`);
+}
+
+/** "Jan 5 – May 20, 2027", or "From Jan 5, 2027" when open-ended. */
+export function formatDateRange(from: string, to?: string | null): string {
+  const start = localDate(from);
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+  if (!to) return `From ${start.toLocaleDateString('en-US', { ...opts, year: 'numeric' })}`;
+  const end = localDate(to);
+  const startText = start.toLocaleDateString('en-US', start.getFullYear() === end.getFullYear() ? opts : { ...opts, year: 'numeric' });
+  return `${startText} – ${end.toLocaleDateString('en-US', { ...opts, year: 'numeric' })}`;
+}
+
+/** "Available now", or "January 2027" for listings grouped by move-in month. */
+export function formatMoveInHeading(dateStr: string): string {
+  const d = localDate(dateStr);
+  if (d <= startOfDay(new Date())) return 'Available now';
+  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+/** "just now", "3 hours ago", "2 days ago" */
+export function formatRelative(dateStr: string): string {
+  const minutes = Math.round((Date.now() - new Date(dateStr).getTime()) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${plural(hours, 'hour')} ago`;
+  return `${plural(Math.round(hours / 24), 'day')} ago`;
+}
+
 export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }

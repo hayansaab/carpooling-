@@ -18,10 +18,10 @@ import {
   searchPlaces,
   townsAlongRoute,
 } from '../utils/mapbox';
-import { formatMoney, proportionalPrice } from '../utils/pricing';
+import { formatMoney, parseMoney, proportionalPrice } from '../utils/pricing';
 import PlaceInput from '../components/PlaceInput';
 import largeTowns from '../data/largeTowns.json';
-import { Alert, Dialog, PageHeader, RouteLine, SeatStepper, Spinner, seatCountError } from '../components/ui';
+import { Alert, Dialog, MoneyInput, PageHeader, RouteLine, SeatStepper, Spinner, seatCountError } from '../components/ui';
 
 const RouteMap = lazy(() => import('../components/RouteMap'));
 
@@ -83,13 +83,6 @@ interface PostRidePageProps {
   embedded?: boolean;
   // The ride request this ride is being offered for
   forRequest?: RideRequest | null;
-}
-
-/** Parses a dollar amount; null for blank, NaN for junk. */
-function parseMoney(raw: string): number | null {
-  const text = raw.trim();
-  if (text === '') return null;
-  return /^\d+(\.\d{1,2})?$/.test(text) ? Number(text) : NaN;
 }
 
 function samePlaceName(a: string, b: string): boolean {
@@ -805,41 +798,6 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
           </div>
         </Dialog>
       )}
-    </div>
-  );
-}
-
-function MoneyInput({
-  id,
-  value,
-  onChange,
-  invalid,
-  placeholder = '0',
-  describedBy,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  invalid?: boolean;
-  placeholder?: string;
-  describedBy?: string;
-}) {
-  return (
-    <div className="relative">
-      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft" aria-hidden="true">
-        $
-      </span>
-      <input
-        id={id}
-        type="text"
-        inputMode="decimal"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="input pl-8"
-        placeholder={placeholder}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-      />
     </div>
   );
 }

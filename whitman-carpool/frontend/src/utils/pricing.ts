@@ -35,3 +35,10 @@ export function segmentSeats(points: RoutePoint[], from: number, to: number): nu
 export function formatMoney(amount: number): string {
   return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
 }
+
+/** Parses a dollar amount; null for blank, NaN for junk. */
+export function parseMoney(raw: string): number | null {
+  const text = raw.trim();
+  if (text === '') return null;
+  return /^\d+(\.\d{1,2})?$/.test(text) ? Number(text) : NaN;
+}

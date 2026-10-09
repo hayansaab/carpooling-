@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { PrismaClient, ParticipantStatus, RideStatus, ReportStatus } from '@prisma/client';
+import { PrismaClient, ParticipantStatus, RideStatus, ReportStatus, HousingStatus } from '@prisma/client';
 import { authMiddleware, adminMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 
 const router = Router();
@@ -17,11 +17,14 @@ router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
     const prisma: PrismaClient = req.app.locals.prisma;
 
     // Basic counts
-    const [totalUsers, totalRides, activeRides, totalRequests] = await Promise.all([
+    const [totalUsers, totalRides, activeRides, totalRequests, totalListings, activeListings, totalInquiries] = await Promise.all([
       prisma.user.count(),
       prisma.ride.count(),
       prisma.ride.count({ where: { status: RideStatus.ACTIVE } }),
       prisma.rideRequest.count(),
+      prisma.housingListing.count(),
+      prisma.housingListing.count({ where: { status: HousingStatus.ACTIVE } }),
+      prisma.housingInquiry.count(),
     ]);
 
     // Seat statistics
@@ -122,6 +125,9 @@ router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
         totalRides,
         activeRides,
         totalRequests,
+        totalListings,
+        activeListings,
+        totalInquiries,
         pendingReports,
       },
       seats: {
@@ -192,6 +198,14 @@ router.get('/reports', async (req: AuthenticatedRequest, res: Response) => {
             departureDate: true,
           },
         },
+        reportedListing: {
+          select: {
+            id: true,
+            title: true,
+            type: true,
+            status: true,
+          },
+        },
       },
       orderBy: {
         createdAt: 'desc',
@@ -248,6 +262,7 @@ router.get('/users', async (req: AuthenticatedRequest, res: Response) => {
             ridesAsDriver: true,
             rideParticipations: true,
             reportsAgainst: true,
+            housingListings: true,
           },
         },
       },

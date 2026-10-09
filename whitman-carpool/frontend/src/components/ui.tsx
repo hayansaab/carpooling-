@@ -28,14 +28,14 @@ export function Logo({ tone = 'dark', size = 36 }: { tone?: 'dark' | 'light'; si
   );
 }
 
-export function Wordmark({ tone = 'dark' }: { tone?: 'dark' | 'light' }) {
+export function Wordmark({ tone = 'dark', product = 'Carpool' }: { tone?: 'dark' | 'light'; product?: string }) {
   return (
     <span className="flex items-center gap-2.5">
       <Logo tone={tone} />
       <span
         className={`text-lg font-bold tracking-[-0.01em] ${tone === 'dark' ? 'text-whitman-blue' : 'text-white'}`}
       >
-        Whitman Carpool
+        Whitman {product}
       </span>
     </span>
   );
@@ -205,6 +205,11 @@ const STATUS: Record<string, { label: string; className: string }> = {
   CANCELLED: { label: 'Cancelled', className: 'bg-red-50 text-red-800' },
   OPEN: { label: 'Open', className: 'bg-sky-50 text-sky' },
   FULFILLED: { label: 'Matched', className: 'bg-emerald-50 text-emerald-800' },
+  ACCEPTED: { label: 'Accepted', className: 'bg-emerald-50 text-emerald-800' },
+  DECLINED: { label: 'Declined', className: 'bg-red-50 text-red-800' },
+  FILLED: { label: 'Filled', className: 'bg-emerald-50 text-emerald-800' },
+  EXPIRED: { label: 'Expired', className: 'bg-slate-100 text-slate-700' },
+  REMOVED: { label: 'Removed', className: 'bg-red-50 text-red-800' },
 };
 
 export function StatusBadge({ status }: { status: string }) {
@@ -268,6 +273,46 @@ export function RouteLine({
           )}
         </p>
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Money                                                               */
+/* ------------------------------------------------------------------ */
+
+/** Text input with a $ prefix, for dollar amounts. */
+export function MoneyInput({
+  id,
+  value,
+  onChange,
+  invalid,
+  placeholder = '0',
+  describedBy,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  invalid?: boolean;
+  placeholder?: string;
+  describedBy?: string;
+}) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft" aria-hidden="true">
+        $
+      </span>
+      <input
+        id={id}
+        type="text"
+        inputMode="decimal"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="input pl-8"
+        placeholder={placeholder}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+      />
     </div>
   );
 }

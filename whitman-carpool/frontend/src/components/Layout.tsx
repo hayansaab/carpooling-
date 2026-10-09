@@ -1,21 +1,50 @@
 import { RefObject, useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, CalendarDays, Car, Check, ChevronDown, Home, House, ListChecks, LogOut, Menu, Store, User } from 'lucide-react';
+import { BarChart3, CalendarDays, Car, Check, ChevronDown, ChevronRight, Home, House, ListChecks, LogOut, Menu, Store, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Wordmark } from './ui';
 
-// Ride requests and posting a ride live inside Home, so its tab also stays
-// active on the standalone post-ride route.
-const NAV = [
-  { to: '/rides', label: 'Home', short: 'Home', icon: Home, alsoActiveOn: ['/post-ride'] },
-  { to: '/my-rides', label: 'My rides', short: 'My rides', icon: ListChecks, alsoActiveOn: [] as string[] },
-];
+type Section = 'carpool' | 'housing';
 
-// Whitman services reachable from the menu. Only Carpool exists so far; the
-// rest will be separate apps with their own backends.
-const SERVICES = [
-  { label: 'Carpool', description: 'Share rides in and out of town', icon: Car, to: '/rides' },
-  { label: 'Housing', description: 'Rooms, sublets, and roommates', icon: House },
+// Each service has its own nav. Ride requests and posting a ride live inside
+// Home, so its tab also stays active on the standalone post-ride route; the
+// same goes for Housing's browse tab and its post-a-listing route.
+const NAVS: Record<Section, { to: string; label: string; short: string; icon: typeof Home; alsoActiveOn: string[]; end?: boolean }[]> = {
+  carpool: [
+    { to: '/rides', label: 'Home', short: 'Home', icon: Home, alsoActiveOn: ['/post-ride'] },
+    { to: '/my-rides', label: 'My rides', short: 'My rides', icon: ListChecks, alsoActiveOn: [] },
+  ],
+  housing: [
+    { to: '/housing', label: 'Browse', short: 'Browse', icon: House, alsoActiveOn: ['/housing/new'], end: true },
+    { to: '/housing/mine', label: 'My housing', short: 'My housing', icon: ListChecks, alsoActiveOn: [] },
+  ],
+};
+
+const HOME: Record<Section, string> = { carpool: '/rides', housing: '/housing' };
+const PRODUCT: Record<Section, string> = { carpool: 'Carpool', housing: 'Housing' };
+
+// Profile and admin pages belong to no service, so they keep the nav of the
+// one the person came from.
+const SECTION_KEY = 'lastSection';
+function rememberedSection(): Section {
+  try {
+    return sessionStorage.getItem(SECTION_KEY) === 'housing' ? 'housing' : 'carpool';
+  } catch {
+    return 'carpool';
+  }
+}
+
+function sectionFor(pathname: string): Section | null {
+  if (pathname.startsWith('/housing')) return 'housing';
+  if (pathname.startsWith('/rides') || pathname === '/post-ride' || pathname === '/my-rides') return 'carpool';
+  return null;
+}
+
+// Whitman services reachable from the menu. Marketplace and Events will be
+// separate apps with their own backends.
+const SERVICES: { key?: Section; label: string; description: string; icon: typeof Car; to?: string }[] = [
+  { key: 'carpool', label: 'Carpool', description: 'Share rides in and out of town', icon: Car, to: '/rides' },
+  { key: 'housing', label: 'Housing', description: 'Rooms, sublets, and roommates', icon: House, to: '/housing' },
   { label: 'Marketplace', description: 'Buy and sell with Whitties', icon: Store },
   { label: 'Events', description: "What's happening on campus", icon: CalendarDays },
 ];
@@ -47,7 +76,7 @@ function useDismiss(
   }, [open, setOpen, wrapRef, buttonRef]);
 }
 
-function ServicesMenu() {
+function ServicesMenu({ current }: { current: Section }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -76,12 +105,13 @@ function ServicesMenu() {
           <p className="px-3 pb-2 pt-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-soft">
             Whitman
           </p>
-          {SERVICES.map(({ label, description, icon: Icon, to }) => {
+          {SERVICES.map(({ key, label, description, icon: Icon, to }) => {
+            const isCurrent = key === current;
             const body = (
               <>
                 <span
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-                    to ? 'bg-whitman-blue text-white' : 'bg-whitman-cream text-whitman-blue'
+                    isCurrent ? 'bg-whitman-blue text-white' : 'bg-whitman-cream text-whitman-blue'
                   }`}
                 >
                   <Icon size={20} aria-hidden="true" />
@@ -90,8 +120,10 @@ function ServicesMenu() {
                   <span className="block font-semibold text-ink">{label}</span>
                   <span className="block truncate text-sm text-ink-soft">{description}</span>
                 </span>
-                {to ? (
+                {isCurrent ? (
                   <Check size={18} className="shrink-0 text-whitman-blue" aria-label="Current" />
+                ) : to ? (
+                  <ChevronRight size={18} className="shrink-0 text-ink-faint" aria-hidden="true" />
                 ) : (
                   <span className="shrink-0 rounded-full bg-whitman-cream px-2 py-0.5 text-xs font-semibold text-ink-soft">
                     Soon
@@ -101,7 +133,13 @@ function ServicesMenu() {
             );
             const rowClass = 'flex min-h-[56px] w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors';
             return to ? (
-              <Link key={label} to={to} onClick={() => setOpen(false)} className={`${rowClass} hover:bg-whitman-cream`}>
+              <Link
+                key={label}
+                to={to}
+                onClick={() => setOpen(false)}
+                aria-current={isCurrent ? 'page' : undefined}
+                className={`${rowClass} hover:bg-whitman-cream`}
+              >
                 {body}
               </Link>
             ) : (
@@ -191,14 +229,24 @@ function AccountMenu() {
 
 export default function Layout() {
   const { pathname } = useLocation();
-  // Home spans the whole window so its side panel sits at the right edge.
-  const fullWidth = pathname === '/rides';
+  const section = sectionFor(pathname) ?? rememberedSection();
+  const nav = NAVS[section];
+  // Browse pages span the whole window so their side panel sits at the right edge.
+  const fullWidth = pathname === '/rides' || pathname === '/housing';
   const active = (isActive: boolean, alsoActiveOn: string[]) => isActive || alsoActiveOn.includes(pathname);
 
   // Keep each new page starting at the top.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(SECTION_KEY, section);
+    } catch {
+      // Private mode: Profile just falls back to the Carpool nav.
+    }
+  }, [section]);
 
   return (
     <div className="flex min-h-screen flex-col bg-whitman-cream">
@@ -212,17 +260,18 @@ export default function Layout() {
       <header className="sticky top-0 z-50 border-b border-line bg-white">
         <div className="flex h-16 items-center gap-6 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
-            <ServicesMenu />
-            <Link to="/rides" className="rounded-control" aria-label="Whitman Carpool, home">
-              <Wordmark />
+            <ServicesMenu current={section} />
+            <Link to={HOME[section]} className="rounded-control" aria-label={`Whitman ${PRODUCT[section]}, home`}>
+              <Wordmark product={PRODUCT[section]} />
             </Link>
           </div>
 
           <nav aria-label="Main" className="hidden h-full items-stretch gap-1 md:flex">
-            {NAV.map(({ to, label, alsoActiveOn }) => (
+            {nav.map(({ to, label, alsoActiveOn, end }) => (
               <NavLink
                 key={to}
                 to={to}
+                end={end}
                 className={({ isActive }) =>
                   `group relative flex items-center px-3 text-[0.9375rem] font-semibold transition-colors duration-fast ${
                     active(isActive, alsoActiveOn) ? 'text-whitman-blue' : 'text-ink-soft hover:text-whitman-blue'
@@ -265,10 +314,11 @@ export default function Layout() {
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="grid grid-cols-2">
-          {NAV.map(({ to, short, icon: Icon, alsoActiveOn }) => (
+          {nav.map(({ to, short, icon: Icon, alsoActiveOn, end }) => (
             <NavLink
               key={to}
               to={to}
+              end={end}
               className={({ isActive }) =>
                 `relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors duration-fast ${
                   active(isActive, alsoActiveOn) ? 'text-whitman-blue' : 'text-ink-soft'

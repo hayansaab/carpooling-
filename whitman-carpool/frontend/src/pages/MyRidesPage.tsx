@@ -15,7 +15,7 @@ interface MyRidesData {
 type TabId = 'driving' | 'riding' | 'requests';
 
 /** Calendar-page date block used at the start of each trip row. */
-function DateStub({ date }: { date: string }) {
+export function DateStub({ date }: { date: string }) {
   const d = new Date(date);
   return (
     <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-control bg-primary-50 text-whitman-blue">

@@ -1,4 +1,4 @@
-import type { CreateRideForm } from '../types';
+import type { CreateRideForm, HousingFilters, Inquiry, Listing, ListingForm } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -207,8 +207,65 @@ class ApiClient {
     return this.request<{ user: any }>(`/users/${id}`);
   }
 
+  // Housing
+  async getListings(filters?: HousingFilters) {
+    return this.request<{ listings: Listing[] }>('/housing', {
+      params: filters as Record<string, string | undefined>,
+    });
+  }
+
+  async getListing(id: string) {
+    return this.request<{ listing: Listing }>(`/housing/${id}`);
+  }
+
+  async createListing(data: ListingForm) {
+    return this.request<{ listing: Listing }>('/housing', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateListing(id: string, data: Partial<ListingForm> & { status?: 'ACTIVE' | 'FILLED' }) {
+    return this.request<{ listing: Listing }>(`/housing/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async removeListing(id: string) {
+    return this.request(`/housing/${id}`, { method: 'DELETE' });
+  }
+
+  async getMyHousing() {
+    return this.request<{ listings: Listing[]; inquiries: Inquiry[] }>('/housing/mine');
+  }
+
+  async sendInquiry(listingId: string, message: string) {
+    return this.request<{ inquiry: Inquiry }>(`/housing/${listingId}/inquiries`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    });
+  }
+
+  async respondToInquiry(listingId: string, inquiryId: string, status: 'ACCEPTED' | 'DECLINED') {
+    return this.request(`/housing/${listingId}/inquiries/${inquiryId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  async withdrawInquiry(listingId: string) {
+    return this.request(`/housing/${listingId}/inquiries`, { method: 'DELETE' });
+  }
+
   // Reports
-  async submitReport(data: { reportedUserId?: string; reportedRideId?: string; reason: string; description?: string }) {
+  async submitReport(data: {
+    reportedUserId?: string;
+    reportedRideId?: string;
+    reportedListingId?: string;
+    reason: string;
+    description?: string;
+  }) {
     return this.request('/reports', {
       method: 'POST',
       body: JSON.stringify(data),

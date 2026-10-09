@@ -12,11 +12,12 @@ router.use(authMiddleware);
 const createReportSchema = z.object({
   reportedUserId: z.string().uuid().optional(),
   reportedRideId: z.string().uuid().optional(),
+  reportedListingId: z.string().uuid().optional(),
   reason: z.string().min(5).max(100),
   description: z.string().max(1000).optional(),
 }).refine(
-  (data) => data.reportedUserId || data.reportedRideId,
-  { message: 'Must report either a user or a ride' }
+  (data) => data.reportedUserId || data.reportedRideId || data.reportedListingId,
+  { message: 'Must report a user, ride, or listing' }
 );
 
 // POST /reports - Submit a report
@@ -32,7 +33,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       });
     }
 
-    const { reportedUserId, reportedRideId, reason, description } = validation.data;
+    const { reportedUserId, reportedRideId, reportedListingId, reason, description } = validation.data;
 
     // Verify reported entities exist
     if (reportedUserId) {
@@ -52,11 +53,19 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       }
     }
 
+    if (reportedListingId) {
+      const listing = await prisma.housingListing.findUnique({ where: { id: reportedListingId } });
+      if (!listing) {
+        return res.status(404).json({ error: 'Reported listing not found' });
+      }
+    }
+
     const report = await prisma.report.create({
       data: {
         reporterId: req.user!.id,
         reportedUserId,
         reportedRideId,
+        reportedListingId,
         reason,
         description,
       },

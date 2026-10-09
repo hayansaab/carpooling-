@@ -1,5 +1,5 @@
 /**
- * Resend Email Service for sending verification codes.
+ * Resend Email Service for verification codes and housing notifications.
  * Uses the Resend REST API directly via fetch (no extra npm packages).
  *
  * Required env vars:
@@ -23,13 +23,95 @@ export async function sendPasswordResetEmail(to: string, code: string): Promise<
 }
 
 async function sendCodeEmail(to: string, code: string, subject: string, intro: string): Promise<void> {
+  await sendEmail(to, subject, {
+    simulated: `code ${code}`,
+    text: `${intro} ${code}\n\nThis code expires in 10 minutes.`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
+        <h2 style="color: #002855; margin-bottom: 8px;">Whitman Carpool</h2>
+        <p style="color: #555; font-size: 16px;">${intro}</p>
+        <div style="background: #f4f4f5; border-radius: 8px; padding: 20px; text-align: center; margin: 24px 0;">
+          <span style="font-size: 32px; letter-spacing: 6px; font-weight: bold; color: #002855;">${code}</span>
+        </div>
+        <p style="color: #777; font-size: 14px;">This code expires in 10 minutes. If you didn't request this, you can ignore this email.</p>
+      </div>
+      `,
+  });
+}
+
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function noticeHtml(heading: string, paragraphs: string[], linkUrl: string, linkLabel: string): string {
+  return `
+      <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
+        <h2 style="color: #002855; margin-bottom: 8px;">${heading}</h2>
+        ${paragraphs.map((p) => `<p style="color: #555; font-size: 16px; white-space: pre-line;">${p}</p>`).join('\n        ')}
+        <p style="margin-top: 24px;"><a href="${linkUrl}" style="background: #002855; color: #fff; padding: 10px 18px; border-radius: 6px; text-decoration: none;">${linkLabel}</a></p>
+      </div>
+      `;
+}
+
+export async function sendHousingInquiryEmail(
+  to: string,
+  p: { inquirerName: string; listingTitle: string; message: string; listingId: string }
+): Promise<void> {
+  const url = `${FRONTEND_URL}/housing/${p.listingId}`;
+  await sendEmail(to, `${p.inquirerName} is interested in "${p.listingTitle}"`, {
+    simulated: url,
+    text: `${p.inquirerName} asked about "${p.listingTitle}":\n\n${p.message}\n\nAccept or decline: ${url}`,
+    html: noticeHtml(
+      'Whitman Housing',
+      [
+        `<strong>${escapeHtml(p.inquirerName)}</strong> asked about <strong>${escapeHtml(p.listingTitle)}</strong>:`,
+        `“${escapeHtml(p.message)}”`,
+      ],
+      url,
+      'Review inquiry'
+    ),
+  });
+}
+
+export async function sendInquiryAcceptedEmail(
+  to: string,
+  p: { ownerName: string; listingTitle: string; listingId: string }
+): Promise<void> {
+  const url = `${FRONTEND_URL}/housing/${p.listingId}`;
+  await sendEmail(to, `${p.ownerName} accepted your inquiry`, {
+    simulated: url,
+    text: `${p.ownerName} accepted your inquiry about "${p.listingTitle}". Their contact details and the address are now on the listing: ${url}`,
+    html: noticeHtml(
+      'Whitman Housing',
+      [
+        `<strong>${escapeHtml(p.ownerName)}</strong> accepted your inquiry about <strong>${escapeHtml(p.listingTitle)}</strong>.`,
+        'Their contact details and the address are now on the listing. Never send a deposit before you’ve seen the place.',
+      ],
+      url,
+      'View listing'
+    ),
+  });
+}
+
+async function sendEmail(
+  to: string,
+  subject: string,
+  body: { text: string; html: string; simulated: string }
+): Promise<void> {
   if (!RESEND_API_KEY) {
     if (IS_PRODUCTION) {
       console.error('[EMAIL] RESEND_API_KEY is not set; cannot send email in production');
       throw new EmailSendError('Email service is not configured');
     }
-    // Local development: log the code instead of sending
-    console.log(`[EMAIL SIMULATION] ${subject}: code ${code} → ${to}`);
+    // Local development: log instead of sending
+    console.log(`[EMAIL SIMULATION] ${subject}: ${body.simulated} → ${to}`);
     return;
   }
 
@@ -43,23 +125,14 @@ async function sendCodeEmail(to: string, code: string, subject: string, intro: s
       from: RESEND_FROM,
       to: [to],
       subject,
-      text: `${intro} ${code}\n\nThis code expires in 10 minutes.`,
-      html: `
-      <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
-        <h2 style="color: #002855; margin-bottom: 8px;">Whitman Carpool</h2>
-        <p style="color: #555; font-size: 16px;">${intro}</p>
-        <div style="background: #f4f4f5; border-radius: 8px; padding: 20px; text-align: center; margin: 24px 0;">
-          <span style="font-size: 32px; letter-spacing: 6px; font-weight: bold; color: #002855;">${code}</span>
-        </div>
-        <p style="color: #777; font-size: 14px;">This code expires in 10 minutes. If you didn't request this, you can ignore this email.</p>
-      </div>
-      `,
+      text: body.text,
+      html: body.html,
     }),
   });
 
   if (!response.ok) {
-    const body = await response.text();
-    console.error('[RESEND ERROR]', response.status, body);
+    const text = await response.text();
+    console.error('[RESEND ERROR]', response.status, text);
     throw new EmailSendError(`Resend responded with ${response.status}`);
   }
 

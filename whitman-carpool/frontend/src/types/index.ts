@@ -114,6 +114,89 @@ export interface RideRequest {
   fulfilledByRide?: Pick<Ride, 'id' | 'origin' | 'destination' | 'departureDate' | 'departureTime'> | null;
 }
 
+// Housing types
+export type HousingType = 'ROOM' | 'SUBLET' | 'ROOMMATE_WANTED';
+export type HousingStatus = 'ACTIVE' | 'FILLED' | 'CANCELLED' | 'REMOVED';
+export type InquiryStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED';
+
+type HousingPerson = Pick<User, 'id' | 'name' | 'classYear' | 'major' | 'pronouns' | 'isVerified' | 'avatarUrl'> & {
+  phone?: string | null;
+  email?: string | null;
+};
+
+export interface Listing {
+  id: string;
+  ownerId: string;
+  type: HousingType;
+  title: string;
+  description: string;
+  rentMonthly: number;
+  utilitiesIncluded: boolean;
+  /** Only sent to the owner and to people the owner accepted. */
+  address?: string | null;
+  neighborhood?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  distanceMiles?: number | null;
+  availableFrom: string;
+  availableTo?: string | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  roomsAvailable: number;
+  furnished: boolean;
+  petsAllowed: boolean;
+  status: HousingStatus;
+  createdAt: string;
+  owner: HousingPerson;
+  /** Past its end date; on details and My listings. */
+  expired?: boolean;
+  isOwner?: boolean;
+  userInquiry?: Pick<Inquiry, 'id' | 'status' | 'message' | 'createdAt'> | null;
+  /** Owner only. */
+  inquiries?: Inquiry[];
+}
+
+export interface Inquiry {
+  id: string;
+  listingId: string;
+  inquirerId: string;
+  message: string;
+  status: InquiryStatus;
+  createdAt: string;
+  inquirer?: HousingPerson;
+  listing?: Listing;
+}
+
+export interface ListingForm {
+  type: HousingType;
+  title: string;
+  description: string;
+  rentMonthly: number;
+  utilitiesIncluded: boolean;
+  address?: string | null;
+  neighborhood?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  availableFrom: string;
+  availableTo?: string | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  roomsAvailable: number;
+  furnished: boolean;
+  petsAllowed: boolean;
+}
+
+export interface HousingFilters {
+  view?: 'places' | 'wanted';
+  type?: string;
+  q?: string;
+  maxRent?: string;
+  moveIn?: string;
+  moveOut?: string;
+  furnished?: string;
+  sort?: string;
+}
+
 // Form types
 export interface CreateRideForm {
   origin: string;
@@ -148,6 +231,9 @@ export interface AdminStats {
     totalRides: number;
     activeRides: number;
     totalRequests: number;
+    totalListings: number;
+    activeListings: number;
+    totalInquiries: number;
     pendingReports: number;
   };
   seats: {

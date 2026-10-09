@@ -13,6 +13,10 @@ import MyRidesPage from './pages/MyRidesPage';
 import ProfilePage from './pages/ProfilePage';
 import AdminDashboard from './pages/AdminDashboard';
 import ProfileSetupPage from './pages/ProfileSetupPage';
+import HousingPage from './pages/HousingPage';
+import PostListingPage from './pages/PostListingPage';
+import ListingDetailsPage from './pages/ListingDetailsPage';
+import MyHousingPage from './pages/MyHousingPage';
 
 // Shown only while a saved session token is being checked with the server.
 function SessionCheck() {
@@ -129,6 +133,11 @@ export default function App() {
         <Route path="post-ride" element={<PostRidePage />} />
         <Route path="requests" element={<Navigate to="/rides?view=requests" replace />} />
         <Route path="my-rides" element={<MyRidesPage />} />
+        <Route path="housing" element={<HousingPage />} />
+        <Route path="housing/new" element={<PostListingPage />} />
+        <Route path="housing/mine" element={<MyHousingPage />} />
+        <Route path="housing/:id" element={<ListingDetailsPage />} />
+        <Route path="housing/:id/edit" element={<PostListingPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route
           path="admin"
