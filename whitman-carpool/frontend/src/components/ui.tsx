@@ -210,6 +210,8 @@ const STATUS: Record<string, { label: string; className: string }> = {
   FILLED: { label: 'Filled', className: 'bg-emerald-50 text-emerald-800' },
   EXPIRED: { label: 'Expired', className: 'bg-slate-100 text-slate-700' },
   REMOVED: { label: 'Removed', className: 'bg-red-50 text-red-800' },
+  SOLD: { label: 'Sold', className: 'bg-emerald-50 text-emerald-800' },
+  RESERVED: { label: 'On hold', className: 'bg-amber-50 text-amber-900' },
 };
 
 export function StatusBadge({ status }: { status: string }) {
@@ -289,6 +291,7 @@ export function MoneyInput({
   invalid,
   placeholder = '0',
   describedBy,
+  disabled,
 }: {
   id: string;
   value: string;
@@ -296,6 +299,7 @@ export function MoneyInput({
   invalid?: boolean;
   placeholder?: string;
   describedBy?: string;
+  disabled?: boolean;
 }) {
   return (
     <div className="relative">
@@ -312,6 +316,7 @@ export function MoneyInput({
         placeholder={placeholder}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
+        disabled={disabled}
       />
     </div>
   );

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { put, del } from '@vercel/blob';
 import { PrismaClient, ParticipantStatus, RideStatus, RequestStatus } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
+import { IMAGE_TYPES, imageTypeOf } from '../services/images.js';
 
 const router = Router();
 
@@ -50,24 +51,18 @@ router.get('/me', async (req: AuthenticatedRequest, res: Response) => {
 // Photos arrive already cropped and shrunk by the browser (512px, tens of KB),
 // so this cap only stops abuse. Vercel caps request bodies at 4.5 MB anyway.
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
-const AVATAR_TYPES: Record<string, { ext: string; matches: (b: Buffer) => boolean }> = {
-  'image/webp': { ext: 'webp', matches: (b) => b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' },
-  'image/jpeg': { ext: 'jpg', matches: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
-  'image/png': { ext: 'png', matches: (b) => b.toString('hex', 0, 8) === '89504e470d0a1a0a' },
-};
 
 // PUT /users/me/avatar - Replace the profile photo. The image goes to Vercel Blob;
 // the database only keeps its URL.
 router.put(
   '/me/avatar',
-  express.raw({ type: Object.keys(AVATAR_TYPES), limit: MAX_AVATAR_BYTES }),
+  express.raw({ type: Object.keys(IMAGE_TYPES), limit: MAX_AVATAR_BYTES }),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const prisma: PrismaClient = req.app.locals.prisma;
-      const type = AVATAR_TYPES[req.headers['content-type'] ?? ''];
       const body = req.body;
-      // Check the bytes too, so a mislabeled file can't be stored as an image.
-      if (!type || !Buffer.isBuffer(body) || body.length === 0 || !type.matches(body)) {
+      const type = imageTypeOf(req.headers['content-type'], body);
+      if (!type) {
         return res.status(400).json({ error: 'Upload a JPEG, PNG, or WebP photo.' });
       }
 

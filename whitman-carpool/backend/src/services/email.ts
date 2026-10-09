@@ -1,5 +1,5 @@
 /**
- * Resend Email Service for verification codes and housing notifications.
+ * Resend Email Service for verification codes and housing and marketplace notifications.
  * Uses the Resend REST API directly via fetch (no extra npm packages).
  *
  * Required env vars:
@@ -96,6 +96,56 @@ export async function sendInquiryAcceptedEmail(
       ],
       url,
       'View listing'
+    ),
+  });
+}
+
+function dollars(n: number): string {
+  return n === 0 ? 'Free' : `$${n}`;
+}
+
+export async function sendMarketOfferEmail(
+  to: string,
+  p: { buyerName: string; itemTitle: string; message: string; offeredPrice: number | null; askingPrice: number; itemId: string }
+): Promise<void> {
+  const url = `${FRONTEND_URL}/marketplace/${p.itemId}`;
+  const what =
+    p.offeredPrice != null
+      ? `offered ${dollars(p.offeredPrice)} for`
+      : p.askingPrice === 0
+        ? 'would like'
+        : 'is interested in';
+  await sendEmail(to, `${p.buyerName} ${what} "${p.itemTitle}"`, {
+    simulated: url,
+    text: `${p.buyerName} ${what} "${p.itemTitle}" (asking ${dollars(p.askingPrice)}):\n\n${p.message}\n\nAccept or decline: ${url}`,
+    html: noticeHtml(
+      'Whitman Marketplace',
+      [
+        `<strong>${escapeHtml(p.buyerName)}</strong> ${what} <strong>${escapeHtml(p.itemTitle)}</strong> (asking ${dollars(p.askingPrice)}):`,
+        `“${escapeHtml(p.message)}”`,
+      ],
+      url,
+      'Review offer'
+    ),
+  });
+}
+
+export async function sendMarketOfferAcceptedEmail(
+  to: string,
+  p: { sellerName: string; itemTitle: string; itemId: string }
+): Promise<void> {
+  const url = `${FRONTEND_URL}/marketplace/${p.itemId}`;
+  await sendEmail(to, `${p.sellerName} accepted your offer`, {
+    simulated: url,
+    text: `${p.sellerName} accepted your offer on "${p.itemTitle}". Their contact details are now on the item: ${url}`,
+    html: noticeHtml(
+      'Whitman Marketplace',
+      [
+        `<strong>${escapeHtml(p.sellerName)}</strong> accepted your offer on <strong>${escapeHtml(p.itemTitle)}</strong>.`,
+        'Their contact details are now on the item. Meet somewhere public on campus and look it over before you pay.',
+      ],
+      url,
+      'View item'
     ),
   });
 }

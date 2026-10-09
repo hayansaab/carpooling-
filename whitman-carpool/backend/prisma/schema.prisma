@@ -35,6 +35,8 @@ model User {
   reportsAgainst     Report[]          @relation("ReportedUserReports")
   housingListings    HousingListing[]  @relation("HousingListings")
   housingInquiries   HousingInquiry[]
+  marketItems        MarketItem[]      @relation("MarketItems")
+  marketOffers       MarketOffer[]
 
   @@index([email])
 }
@@ -159,6 +161,7 @@ model Report {
   reportedUserId    String?
   reportedRideId    String?
   reportedListingId String?
+  reportedItemId    String?
   reason            String
   description       String?
   status            ReportStatus @default(PENDING)
@@ -170,6 +173,7 @@ model Report {
   reportedUser    User?           @relation("ReportedUserReports", fields: [reportedUserId], references: [id])
   reportedRide    Ride?           @relation(fields: [reportedRideId], references: [id])
   reportedListing HousingListing? @relation(fields: [reportedListingId], references: [id], onDelete: SetNull)
+  reportedItem    MarketItem?     @relation(fields: [reportedItemId], references: [id], onDelete: SetNull)
 
   @@index([status])
 }
@@ -251,4 +255,82 @@ enum InquiryStatus {
   PENDING
   ACCEPTED
   DECLINED
+}
+
+// ---------- Marketplace ----------
+
+model MarketItem {
+  id          String           @id @default(uuid())
+  sellerId    String
+  title       String
+  description String
+  category    MarketCategory
+  condition   ItemCondition
+  price       Int // Whole dollars; 0 means free
+  negotiable  Boolean          @default(false)
+  courseCode  String? // Textbooks, e.g. "BIOL 111"
+  photoUrls   String[]         @default([]) // Vercel Blob URLs; the first is the cover
+  pickupArea  String? // Public and coarse, e.g. "Jewett" or "Near Safeway"
+  canDeliver  Boolean          @default(false)
+  status      MarketItemStatus @default(ACTIVE)
+  soldAt      DateTime?
+  renewedAt   DateTime         @default(now()) // Items drop out of browse 60 days after this
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  seller  User          @relation("MarketItems", fields: [sellerId], references: [id])
+  offers  MarketOffer[]
+  reports Report[]
+
+  @@index([sellerId])
+  @@index([status, renewedAt])
+  @@index([category])
+}
+
+enum MarketCategory {
+  TEXTBOOKS
+  FURNITURE
+  ELECTRONICS
+  BIKES
+  CLOTHING
+  KITCHEN
+  DORM
+  SPORTS_OUTDOORS
+  TICKETS
+  OTHER
+}
+
+enum ItemCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+  FOR_PARTS
+}
+
+enum MarketItemStatus {
+  ACTIVE
+  RESERVED // The seller has a buyer lined up but still takes backup offers
+  SOLD
+  CANCELLED // Taken down by the seller
+  REMOVED // Taken down by an admin
+}
+
+// A buyer's offer or question about an item.
+model MarketOffer {
+  id           String        @id @default(uuid())
+  itemId       String
+  buyerId      String
+  message      String
+  offeredPrice Int? // Whole dollars; null means the asking price, or just a question
+  status       InquiryStatus @default(PENDING)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  item  MarketItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  buyer User       @relation(fields: [buyerId], references: [id])
+
+  @@unique([itemId, buyerId])
+  @@index([buyerId])
+  @@index([status])
 }

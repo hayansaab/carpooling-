@@ -1,4 +1,4 @@
-import type { CreateRideForm, HousingFilters, Inquiry, Listing, ListingForm } from '../types';
+import type { CreateRideForm, HousingFilters, Inquiry, Item, ItemForm, Listing, ListingForm, MarketplaceFilters, Offer } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -258,11 +258,74 @@ class ApiClient {
     return this.request(`/housing/${listingId}/inquiries`, { method: 'DELETE' });
   }
 
+  // Marketplace
+  async getItems(filters?: MarketplaceFilters) {
+    return this.request<{ items: Item[] }>('/marketplace', {
+      params: filters as Record<string, string | undefined>,
+    });
+  }
+
+  async getItem(id: string) {
+    return this.request<{ item: Item }>(`/marketplace/${id}`);
+  }
+
+  async createItem(data: ItemForm) {
+    return this.request<{ item: Item }>('/marketplace', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateItem(
+    id: string,
+    data: Partial<ItemForm> & { status?: 'ACTIVE' | 'RESERVED' | 'SOLD'; renew?: true }
+  ) {
+    return this.request<{ item: Item }>(`/marketplace/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async removeItem(id: string) {
+    return this.request(`/marketplace/${id}`, { method: 'DELETE' });
+  }
+
+  async uploadItemPhoto(photo: Blob) {
+    return this.request<{ url: string }>('/marketplace/photos', {
+      method: 'PUT',
+      headers: { 'Content-Type': photo.type },
+      body: photo,
+    });
+  }
+
+  async getMyMarketplace() {
+    return this.request<{ items: Item[]; offers: Offer[] }>('/marketplace/mine');
+  }
+
+  async sendOffer(itemId: string, data: { message: string; offeredPrice: number | null }) {
+    return this.request<{ offer: Offer }>(`/marketplace/${itemId}/offers`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async respondToOffer(itemId: string, offerId: string, status: 'ACCEPTED' | 'DECLINED') {
+    return this.request(`/marketplace/${itemId}/offers/${offerId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  async withdrawOffer(itemId: string) {
+    return this.request(`/marketplace/${itemId}/offers`, { method: 'DELETE' });
+  }
+
   // Reports
   async submitReport(data: {
     reportedUserId?: string;
     reportedRideId?: string;
     reportedListingId?: string;
+    reportedItemId?: string;
     reason: string;
     description?: string;
   }) {

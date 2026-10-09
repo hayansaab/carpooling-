@@ -119,10 +119,11 @@ export type HousingType = 'ROOM' | 'SUBLET' | 'ROOMMATE_WANTED';
 export type HousingStatus = 'ACTIVE' | 'FILLED' | 'CANCELLED' | 'REMOVED';
 export type InquiryStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED';
 
-type HousingPerson = Pick<User, 'id' | 'name' | 'classYear' | 'major' | 'pronouns' | 'isVerified' | 'avatarUrl'> & {
+export type Person = Pick<User, 'id' | 'name' | 'classYear' | 'major' | 'pronouns' | 'isVerified' | 'avatarUrl'> & {
   phone?: string | null;
   email?: string | null;
 };
+type HousingPerson = Person;
 
 export interface Listing {
   id: string;
@@ -197,6 +198,83 @@ export interface HousingFilters {
   sort?: string;
 }
 
+// Marketplace types
+export type ItemCategory =
+  | 'TEXTBOOKS'
+  | 'FURNITURE'
+  | 'ELECTRONICS'
+  | 'BIKES'
+  | 'CLOTHING'
+  | 'KITCHEN'
+  | 'DORM'
+  | 'SPORTS_OUTDOORS'
+  | 'TICKETS'
+  | 'OTHER';
+export type ItemCondition = 'NEW' | 'LIKE_NEW' | 'GOOD' | 'FAIR' | 'FOR_PARTS';
+export type ItemStatus = 'ACTIVE' | 'RESERVED' | 'SOLD' | 'CANCELLED' | 'REMOVED';
+
+export interface Item {
+  id: string;
+  sellerId: string;
+  title: string;
+  description: string;
+  category: ItemCategory;
+  condition: ItemCondition;
+  /** Whole dollars; 0 means free. */
+  price: number;
+  negotiable: boolean;
+  courseCode?: string | null;
+  /** The first is the cover. */
+  photoUrls: string[];
+  pickupArea?: string | null;
+  canDeliver: boolean;
+  status: ItemStatus;
+  createdAt: string;
+  seller: Person;
+  /** Unrenewed for 60 days; on details and My marketplace. */
+  expired?: boolean;
+  isOwner?: boolean;
+  userOffer?: Pick<Offer, 'id' | 'status' | 'message' | 'offeredPrice' | 'createdAt'> | null;
+  /** Seller only. */
+  offers?: Offer[];
+}
+
+export interface Offer {
+  id: string;
+  itemId: string;
+  buyerId: string;
+  message: string;
+  /** Null means the asking price. */
+  offeredPrice: number | null;
+  status: InquiryStatus;
+  createdAt: string;
+  buyer?: Person;
+  item?: Item;
+}
+
+export interface ItemForm {
+  title: string;
+  description: string;
+  category: ItemCategory;
+  condition: ItemCondition;
+  price: number;
+  negotiable: boolean;
+  courseCode?: string | null;
+  photoUrls: string[];
+  pickupArea?: string | null;
+  canDeliver: boolean;
+}
+
+export interface MarketplaceFilters {
+  category?: string;
+  q?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  free?: string;
+  condition?: string;
+  sort?: string;
+}
+
 // Form types
 export interface CreateRideForm {
   origin: string;
@@ -234,6 +312,10 @@ export interface AdminStats {
     totalListings: number;
     activeListings: number;
     totalInquiries: number;
+    totalItems: number;
+    activeItems: number;
+    soldItems: number;
+    totalOffers: number;
     pendingReports: number;
   };
   seats: {

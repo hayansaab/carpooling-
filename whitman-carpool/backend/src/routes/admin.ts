@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { PrismaClient, ParticipantStatus, RideStatus, ReportStatus, HousingStatus } from '@prisma/client';
+import { PrismaClient, ParticipantStatus, RideStatus, ReportStatus, HousingStatus, MarketItemStatus } from '@prisma/client';
 import { authMiddleware, adminMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 
 const router = Router();
@@ -17,7 +17,19 @@ router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
     const prisma: PrismaClient = req.app.locals.prisma;
 
     // Basic counts
-    const [totalUsers, totalRides, activeRides, totalRequests, totalListings, activeListings, totalInquiries] = await Promise.all([
+    const [
+      totalUsers,
+      totalRides,
+      activeRides,
+      totalRequests,
+      totalListings,
+      activeListings,
+      totalInquiries,
+      totalItems,
+      activeItems,
+      soldItems,
+      totalOffers,
+    ] = await Promise.all([
       prisma.user.count(),
       prisma.ride.count(),
       prisma.ride.count({ where: { status: RideStatus.ACTIVE } }),
@@ -25,6 +37,10 @@ router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
       prisma.housingListing.count(),
       prisma.housingListing.count({ where: { status: HousingStatus.ACTIVE } }),
       prisma.housingInquiry.count(),
+      prisma.marketItem.count(),
+      prisma.marketItem.count({ where: { status: { in: [MarketItemStatus.ACTIVE, MarketItemStatus.RESERVED] } } }),
+      prisma.marketItem.count({ where: { status: MarketItemStatus.SOLD } }),
+      prisma.marketOffer.count(),
     ]);
 
     // Seat statistics
@@ -128,6 +144,10 @@ router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
         totalListings,
         activeListings,
         totalInquiries,
+        totalItems,
+        activeItems,
+        soldItems,
+        totalOffers,
         pendingReports,
       },
       seats: {
@@ -206,6 +226,14 @@ router.get('/reports', async (req: AuthenticatedRequest, res: Response) => {
             status: true,
           },
         },
+        reportedItem: {
+          select: {
+            id: true,
+            title: true,
+            category: true,
+            status: true,
+          },
+        },
       },
       orderBy: {
         createdAt: 'desc',
@@ -263,6 +291,7 @@ router.get('/users', async (req: AuthenticatedRequest, res: Response) => {
             rideParticipations: true,
             reportsAgainst: true,
             housingListings: true,
+            marketItems: true,
           },
         },
       },

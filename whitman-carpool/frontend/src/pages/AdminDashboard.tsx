@@ -77,8 +77,8 @@ export default function AdminDashboard() {
     return (
       <div>
         {header}
-        <div className="card grid grid-cols-2 lg:grid-cols-5" aria-hidden="true">
-          {[0, 1, 2, 3, 4].map((i) => (
+        <div className="card grid grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
             <div key={i} className="p-6">
               <div className="skeleton mb-3 h-4 w-24" />
               <div className="skeleton h-8 w-16" />
@@ -113,6 +113,11 @@ export default function AdminDashboard() {
       value: stats.overview.totalListings,
       note: `${stats.overview.activeListings} active, ${stats.overview.totalInquiries} inquiries`,
     },
+    {
+      label: 'Marketplace items',
+      value: stats.overview.totalItems,
+      note: `${stats.overview.activeItems} listed, ${stats.overview.soldItems} sold, ${stats.overview.totalOffers} offers`,
+    },
     { label: 'Open reports', value: stats.overview.pendingReports },
   ];
 
@@ -124,7 +129,7 @@ export default function AdminDashboard() {
       {header}
       {error && <Alert onRetry={fetchStats}>{error}</Alert>}
 
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-panel bg-line shadow-card lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-panel bg-line shadow-card lg:grid-cols-3">
         {overview.map((item) => (
           <div key={item.label} className="bg-white p-5 sm:p-6">
             <dt className="text-sm text-ink-soft">{item.label}</dt>

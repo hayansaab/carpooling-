@@ -17,6 +17,10 @@ import HousingPage from './pages/HousingPage';
 import PostListingPage from './pages/PostListingPage';
 import ListingDetailsPage from './pages/ListingDetailsPage';
 import MyHousingPage from './pages/MyHousingPage';
+import MarketplacePage from './pages/MarketplacePage';
+import PostItemPage from './pages/PostItemPage';
+import ItemDetailsPage from './pages/ItemDetailsPage';
+import MyMarketplacePage from './pages/MyMarketplacePage';
 
 // Shown only while a saved session token is being checked with the server.
 function SessionCheck() {
@@ -138,6 +142,11 @@ export default function App() {
         <Route path="housing/mine" element={<MyHousingPage />} />
         <Route path="housing/:id" element={<ListingDetailsPage />} />
         <Route path="housing/:id/edit" element={<PostListingPage />} />
+        <Route path="marketplace" element={<MarketplacePage />} />
+        <Route path="marketplace/new" element={<PostItemPage />} />
+        <Route path="marketplace/mine" element={<MyMarketplacePage />} />
+        <Route path="marketplace/:id" element={<ItemDetailsPage />} />
+        <Route path="marketplace/:id/edit" element={<PostItemPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route
           path="admin"

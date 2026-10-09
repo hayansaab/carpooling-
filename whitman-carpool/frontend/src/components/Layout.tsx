@@ -4,11 +4,11 @@ import { BarChart3, CalendarDays, Car, Check, ChevronDown, ChevronRight, Home, H
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Wordmark } from './ui';
 
-type Section = 'carpool' | 'housing';
+type Section = 'carpool' | 'housing' | 'marketplace';
 
 // Each service has its own nav. Ride requests and posting a ride live inside
 // Home, so its tab also stays active on the standalone post-ride route; the
-// same goes for Housing's browse tab and its post-a-listing route.
+// same goes for the Housing and Marketplace browse tabs and their post routes.
 const NAVS: Record<Section, { to: string; label: string; short: string; icon: typeof Home; alsoActiveOn: string[]; end?: boolean }[]> = {
   carpool: [
     { to: '/rides', label: 'Home', short: 'Home', icon: Home, alsoActiveOn: ['/post-ride'] },
@@ -18,17 +18,22 @@ const NAVS: Record<Section, { to: string; label: string; short: string; icon: ty
     { to: '/housing', label: 'Browse', short: 'Browse', icon: House, alsoActiveOn: ['/housing/new'], end: true },
     { to: '/housing/mine', label: 'My housing', short: 'My housing', icon: ListChecks, alsoActiveOn: [] },
   ],
+  marketplace: [
+    { to: '/marketplace', label: 'Browse', short: 'Browse', icon: Store, alsoActiveOn: ['/marketplace/new'], end: true },
+    { to: '/marketplace/mine', label: 'My marketplace', short: 'My items', icon: ListChecks, alsoActiveOn: [] },
+  ],
 };
 
-const HOME: Record<Section, string> = { carpool: '/rides', housing: '/housing' };
-const PRODUCT: Record<Section, string> = { carpool: 'Carpool', housing: 'Housing' };
+const HOME: Record<Section, string> = { carpool: '/rides', housing: '/housing', marketplace: '/marketplace' };
+const PRODUCT: Record<Section, string> = { carpool: 'Carpool', housing: 'Housing', marketplace: 'Marketplace' };
 
 // Profile and admin pages belong to no service, so they keep the nav of the
 // one the person came from.
 const SECTION_KEY = 'lastSection';
 function rememberedSection(): Section {
   try {
-    return sessionStorage.getItem(SECTION_KEY) === 'housing' ? 'housing' : 'carpool';
+    const saved = sessionStorage.getItem(SECTION_KEY);
+    return saved && saved in NAVS ? (saved as Section) : 'carpool';
   } catch {
     return 'carpool';
   }
@@ -36,16 +41,17 @@ function rememberedSection(): Section {
 
 function sectionFor(pathname: string): Section | null {
   if (pathname.startsWith('/housing')) return 'housing';
+  if (pathname.startsWith('/marketplace')) return 'marketplace';
   if (pathname.startsWith('/rides') || pathname === '/post-ride' || pathname === '/my-rides') return 'carpool';
   return null;
 }
 
-// Whitman services reachable from the menu. Marketplace and Events will be
-// separate apps with their own backends.
+// Whitman services reachable from the menu. Events will be a separate app
+// with its own backend.
 const SERVICES: { key?: Section; label: string; description: string; icon: typeof Car; to?: string }[] = [
   { key: 'carpool', label: 'Carpool', description: 'Share rides in and out of town', icon: Car, to: '/rides' },
   { key: 'housing', label: 'Housing', description: 'Rooms, sublets, and roommates', icon: House, to: '/housing' },
-  { label: 'Marketplace', description: 'Buy and sell with Whitties', icon: Store },
+  { key: 'marketplace', label: 'Marketplace', description: 'Buy, sell, and give away', icon: Store, to: '/marketplace' },
   { label: 'Events', description: "What's happening on campus", icon: CalendarDays },
 ];
 
@@ -232,7 +238,7 @@ export default function Layout() {
   const section = sectionFor(pathname) ?? rememberedSection();
   const nav = NAVS[section];
   // Browse pages span the whole window so their side panel sits at the right edge.
-  const fullWidth = pathname === '/rides' || pathname === '/housing';
+  const fullWidth = pathname === '/rides' || pathname === '/housing' || pathname === '/marketplace';
   const active = (isActive: boolean, alsoActiveOn: string[]) => isActive || alsoActiveOn.includes(pathname);
 
   // Keep each new page starting at the top.
