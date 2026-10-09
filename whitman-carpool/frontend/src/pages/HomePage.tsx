@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Car, Filter, Hand, Plus, Search, X } from 'lucide-react';
+import { Car, Filter, Hand, PanelRightClose, Plus, Search, X } from 'lucide-react';
 import { api } from '../utils/api';
 import { Ride, RideRequest } from '../types';
 import { dayKey, formatDayHeading, plural } from '../utils/format';
@@ -36,13 +36,16 @@ export default function HomePage() {
   const [offerFor, setOfferFor] = useState<RideRequest | null>(null);
   // Reloads the request list after a new request is posted from the panel
   const [requestsVersion, setRequestsVersion] = useState(0);
-  // Phones have no room for a side panel, so it opens inline on demand.
+  // The add/request panel stays hidden until asked for. On wide screens it sits
+  // beside the list; on phones it opens inline, so scroll it into view.
   const [panelOpen, setPanelOpen] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
 
   const openPanel = () => {
     setPanelOpen(true);
-    requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if (!window.matchMedia('(min-width: 1024px)').matches) {
+      requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
   };
 
   // Filters, shared by both views. The draft is what's typed; `filters` is what was searched.
@@ -115,7 +118,9 @@ export default function HomePage() {
     }`;
 
   return (
-    <div className="grid items-start gap-x-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr]">
+    <div
+      className={`grid items-start gap-x-8 lg:grid-rows-[auto_1fr] ${panelOpen ? 'lg:grid-cols-[minmax(0,1fr)_400px]' : ''}`}
+    >
       <div className="lg:col-start-1 lg:row-start-1">
         <PageHeader
           title={header.title}
@@ -151,16 +156,24 @@ export default function HomePage() {
                     <span className="rounded-full bg-whitman-gold px-2 py-0.5 text-xs text-whitman-navy">Active</span>
                   )}
                 </button>
-                {/* The side panel is always visible on wide screens; on phones this opens it. */}
                 <button
                   type="button"
                   onClick={() => (panelOpen ? setPanelOpen(false) : openPanel())}
                   aria-expanded={panelOpen}
                   aria-controls="home-panel"
-                  className={`${panelOpen ? 'btn-primary' : 'btn-secondary'} lg:hidden`}
+                  className={panelOpen ? 'btn-secondary' : 'btn-primary'}
                 >
-                  <Plus size={18} aria-hidden="true" />
-                  {panelLabel}
+                  {panelOpen ? (
+                    <>
+                      <PanelRightClose size={18} aria-hidden="true" />
+                      Hide side panel
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={18} aria-hidden="true" />
+                      {panelLabel}
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -247,7 +260,7 @@ export default function HomePage() {
         id="home-panel"
         ref={panelRef}
         aria-labelledby="home-panel-title"
-        className={`${panelOpen ? 'block' : 'hidden'} mb-8 scroll-mt-24 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-panel lg:border lg:border-line lg:bg-white/60 lg:p-4`}
+        className={`${panelOpen ? 'block' : 'hidden'} mb-8 scroll-mt-24 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-panel lg:border lg:border-line lg:bg-white/60 lg:p-4`}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
@@ -332,7 +345,7 @@ export default function HomePage() {
                   title="No upcoming rides yet"
                   action={
                     <div className="flex flex-wrap justify-center gap-2">
-                      <button type="button" onClick={openPanel} className="btn-primary lg:hidden">
+                      <button type="button" onClick={openPanel} className="btn-primary">
                         Add a ride
                       </button>
                       <button type="button" onClick={() => setView('requests')} className="btn-secondary">
