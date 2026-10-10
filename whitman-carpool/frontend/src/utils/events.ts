@@ -137,16 +137,14 @@ export function venueLine(venue: EventVenue): string {
 /* Maps and calendar links                                             */
 /* ------------------------------------------------------------------ */
 
-// A web page can't read which maps or calendar app someone has set as default,
-// so go by device: Apple's apps on iPhone, iPad, and Safari on a Mac, where
-// they're the default; Google everywhere else. On Android a Google Maps link
-// opens the Maps app (or asks which app to use).
+// Directions always go to Google Maps; on phones with the Google Maps app the
+// link opens it. For calendars, a web page can't read which app someone uses,
+// so Safari on iPhone and iPad gets Apple Calendar and everyone else Google.
 const ua = () => (typeof navigator === 'undefined' ? '' : navigator.userAgent);
 // iPadOS reports itself as a Mac, so a touch screen is what gives it away.
 const isIos = () => /iPhone|iPad|iPod/.test(ua()) || (/Macintosh/.test(ua()) && navigator.maxTouchPoints > 1);
 // Chrome, Firefox, and Edge on iOS still say "Safari", so rule them out by name.
 const isSafari = () => /Safari/.test(ua()) && !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|EdgA?\/|OPR\//.test(ua());
-const usesAppleApps = () => isIos() || isSafari();
 
 /**
  * What to ask the maps app to route to. A name and address beats a raw pin,
@@ -158,11 +156,9 @@ function destinationOf(venue: EventVenue): string {
   return `${venue.lat},${venue.lng}`;
 }
 
-/** Directions to the venue in Apple Maps or Google Maps, whichever fits the device. */
+/** Directions to the venue in Google Maps. */
 export function directionsUrl(venue: EventVenue): string {
-  const to = encodeURIComponent(destinationOf(venue));
-  if (usesAppleApps()) return `https://maps.apple.com/?daddr=${to}`;
-  return `https://www.google.com/maps/dir/?api=1&destination=${to}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destinationOf(venue))}`;
 }
 
 const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');

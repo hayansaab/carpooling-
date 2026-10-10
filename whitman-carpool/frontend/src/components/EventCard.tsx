@@ -90,7 +90,7 @@ interface EventCardProps {
 /**
  * One event in the list: a time column on the left (or a live mark), then
  * what, where, and who. The whole card opens the event; "Get a ride" and the
- * Map button (directions in the device's maps app) sit above that link.
+ * Map button (directions in Google Maps) sit above that link.
  */
 export default function EventCard({ event, now, selected, onHover, style }: EventCardProps) {
   const live = isLive(event, now);
