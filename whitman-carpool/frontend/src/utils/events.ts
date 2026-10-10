@@ -148,13 +148,21 @@ const isIos = () => /iPhone|iPad|iPod/.test(ua()) || (/Macintosh/.test(ua()) && 
 const isSafari = () => /Safari/.test(ua()) && !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|EdgA?\/|OPR\//.test(ua());
 const usesAppleApps = () => isIos() || isSafari();
 
+/**
+ * What to ask the maps app to route to. A name and address beats a raw pin,
+ * which can land on the building next door; a dropped pin has nothing better.
+ */
+function destinationOf(venue: EventVenue): string {
+  if (venue.address) return `${venue.name}, ${venue.address}`;
+  if (venue.onCampus && venue.name !== 'Spot on campus') return `${venue.name}, Whitman College, Walla Walla, WA`;
+  return `${venue.lat},${venue.lng}`;
+}
+
 /** Directions to the venue in Apple Maps or Google Maps, whichever fits the device. */
 export function directionsUrl(venue: EventVenue): string {
-  const point = `${venue.lat},${venue.lng}`;
-  if (usesAppleApps()) {
-    return `https://maps.apple.com/?daddr=${point}&q=${encodeURIComponent(venue.name)}`;
-  }
-  return `https://www.google.com/maps/dir/?api=1&destination=${point}`;
+  const to = encodeURIComponent(destinationOf(venue));
+  if (usesAppleApps()) return `https://maps.apple.com/?daddr=${to}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${to}`;
 }
 
 const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
