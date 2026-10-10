@@ -29,7 +29,7 @@ const NAVS: Record<Section, { to: string; label: string; short: string; icon: ty
 };
 
 const HOME: Record<Section, string> = { carpool: '/rides', housing: '/housing', marketplace: '/marketplace', events: '/events' };
-const PRODUCT: Record<Section, string> = { carpool: 'Carpool', housing: 'Housing', marketplace: 'Marketplace', events: 'Events' };
+const PRODUCT: Record<Section, string> = { carpool: 'Rides', housing: 'Housing', marketplace: 'Marketplace', events: 'Events' };
 
 // Profile and admin pages belong to no service, so they keep the nav of the
 // one the person came from.
@@ -53,7 +53,7 @@ function sectionFor(pathname: string): Section | null {
 
 // Whitman services reachable from the menu.
 const SERVICES: { key?: Section; label: string; description: string; icon: typeof Car; to?: string }[] = [
-  { key: 'carpool', label: 'Carpool', description: 'Share rides in and out of town', icon: Car, to: '/rides' },
+  { key: 'carpool', label: 'Rides', description: 'Share rides in and out of town', icon: Car, to: '/rides' },
   { key: 'housing', label: 'Housing', description: 'Rooms, sublets, and roommates', icon: House, to: '/housing' },
   { key: 'marketplace', label: 'Marketplace', description: 'Buy, sell, and give away', icon: Store, to: '/marketplace' },
   { key: 'events', label: 'Events', description: "What's happening on campus", icon: CalendarDays, to: '/events' },
@@ -254,7 +254,7 @@ export default function Layout() {
     try {
       sessionStorage.setItem(SECTION_KEY, section);
     } catch {
-      // Private mode: Profile just falls back to the Carpool nav.
+      // Private mode: Profile just falls back to the Rides nav.
     }
   }, [section]);
 
