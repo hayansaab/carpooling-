@@ -222,7 +222,6 @@ export default function EventsPage() {
                 now={now}
                 selected={event.id === selectedId}
                 onHover={wide ? setHoveredId : undefined}
-                onFocusOnMap={wide && !panelOpen ? setSelectedId : undefined}
                 style={{ '--i': i } as CSSProperties}
               />
             ))}

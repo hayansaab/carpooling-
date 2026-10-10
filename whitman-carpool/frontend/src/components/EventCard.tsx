@@ -15,7 +15,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import { CampusEvent, EventCategory } from '../types';
-import { distanceLabel, isLive, needsRide, rideLink, timeRange, venueLine, whenLine, whenOf } from '../utils/events';
+import { directionsUrl, distanceLabel, isLive, needsRide, rideLink, timeRange, venueLine, whenLine, whenOf } from '../utils/events';
 import { Avatar } from './ui';
 
 export const EVENT_CATEGORIES: EventCategory[] = ['MUSIC', 'TALK', 'SPORTS', 'SOCIAL', 'ARTS', 'OUTDOORS', 'FOOD', 'CAREER'];
@@ -84,16 +84,15 @@ interface EventCardProps {
   now: Date;
   selected?: boolean;
   onHover?: (id: string | null) => void;
-  onFocusOnMap?: (id: string) => void;
   style?: CSSProperties;
 }
 
 /**
  * One event in the list: a time column on the left (or a live mark), then
  * what, where, and who. The whole card opens the event; "Get a ride" and the
- * map pin button sit above that link.
+ * Map button (directions in the device's maps app) sit above that link.
  */
-export default function EventCard({ event, now, selected, onHover, onFocusOnMap, style }: EventCardProps) {
+export default function EventCard({ event, now, selected, onHover, style }: EventCardProps) {
   const live = isLive(event, now);
   const meta = CATEGORY_META[event.category];
   const Icon = meta.icon;
@@ -166,17 +165,16 @@ export default function EventCard({ event, now, selected, onHover, onFocusOnMap,
             </span>
           </div>
           <div className="relative z-10 flex items-center gap-1">
-            {onFocusOnMap && (
-              <button
-                type="button"
-                onClick={() => onFocusOnMap(event.id)}
-                className="btn-ghost hidden min-h-[36px] px-2.5 text-sm lg:inline-flex"
-                aria-label={`Show ${event.title} on the map`}
-              >
-                <MapPin size={15} aria-hidden="true" />
-                Map
-              </button>
-            )}
+            <a
+              href={directionsUrl(event.venue)}
+              target="_blank"
+              rel="noreferrer"
+              className="btn-ghost min-h-[36px] px-2.5 text-sm"
+              aria-label={`Directions to ${venueLine(event.venue)}`}
+            >
+              <MapPin size={15} aria-hidden="true" />
+              Map
+            </a>
             {ride && (
               <Link to={rideLink(event)} className="btn-secondary min-h-[36px] px-3 text-sm">
                 <Car size={15} aria-hidden="true" />

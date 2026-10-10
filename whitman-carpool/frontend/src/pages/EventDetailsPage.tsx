@@ -8,8 +8,9 @@ import { useNow } from '../hooks/useNow';
 import { plural } from '../utils/format';
 import { mapsEnabled } from '../utils/mapbox';
 import {
+  addToCalendar,
+  directionsUrl,
   distanceLabel,
-  icsFor,
   isLive,
   longDay,
   needsRide,
@@ -26,16 +27,6 @@ import { Alert, Avatar, EmptyState, Spinner } from '../components/ui';
 const RouteMap = lazy(() => import('../components/RouteMap'));
 
 const HOST_KIND = { CLUB: 'Student club', OFFICE: 'Whitman office', STUDENT: 'Student' } as const;
-
-function downloadIcs(event: CampusEvent) {
-  const blob = new Blob([icsFor(event)], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${event.title.replace(/[^\w]+/g, '-').toLowerCase()}.ics`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 export default function EventDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -136,7 +127,6 @@ export default function EventDetailsPage() {
   const ride = needsRide(event.venue);
   const full = event.capacity != null && event.goingCount >= event.capacity && event.myRsvp !== 'GOING';
   const spotsLeft = event.capacity != null ? Math.max(event.capacity - event.goingCount, 0) : null;
-  const directions = `https://www.google.com/maps/dir/?api=1&destination=${event.venue.lat},${event.venue.lng}`;
 
   const rsvpButtons = (compact = false) =>
     event.myRsvp === 'GOING' ? (
@@ -244,7 +234,7 @@ export default function EventDetailsPage() {
                 {event.venue.address && <p className="text-sm text-ink-soft">{event.venue.address}</p>}
                 <p className="mt-1 text-sm text-ink-soft">{distanceLabel(event.venue)}{event.venue.onCampus ? '' : ' from campus'}</p>
               </div>
-              <a href={directions} target="_blank" rel="noreferrer" className="btn-secondary text-sm">
+              <a href={directionsUrl(event.venue)} target="_blank" rel="noreferrer" className="btn-secondary text-sm">
                 <ExternalLink size={15} aria-hidden="true" />
                 Directions
               </a>
@@ -277,7 +267,7 @@ export default function EventDetailsPage() {
               </span>
             </div>
             <div className="mt-5 hidden md:block">{rsvpButtons()}</div>
-            <button type="button" onClick={() => downloadIcs(event)} className="btn-ghost mt-3 w-full text-sm">
+            <button type="button" onClick={() => addToCalendar(event)} className="btn-ghost mt-3 w-full text-sm">
               <CalendarPlus size={16} aria-hidden="true" />
               Add to calendar
             </button>

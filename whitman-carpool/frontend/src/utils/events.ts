@@ -134,15 +134,48 @@ export function venueLine(venue: EventVenue): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* Calendar                                                            */
+/* Maps and calendar links                                             */
 /* ------------------------------------------------------------------ */
 
-/** A one-event .ics file, so "Add to calendar" works with any calendar app. */
-export function icsFor(event: CampusEvent): string {
-  const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+// A web page can't read which maps or calendar app someone has set as default,
+// so go by device: Apple's apps on iPhone, iPad, and Safari on a Mac, where
+// they're the default; Google everywhere else. On Android a Google Maps link
+// opens the Maps app (or asks which app to use).
+const ua = () => (typeof navigator === 'undefined' ? '' : navigator.userAgent);
+// iPadOS reports itself as a Mac, so a touch screen is what gives it away.
+const isIos = () => /iPhone|iPad|iPod/.test(ua()) || (/Macintosh/.test(ua()) && navigator.maxTouchPoints > 1);
+// Chrome, Firefox, and Edge on iOS still say "Safari", so rule them out by name.
+const isSafari = () => /Safari/.test(ua()) && !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|EdgA?\/|OPR\//.test(ua());
+const usesAppleApps = () => isIos() || isSafari();
+
+/** Directions to the venue in Apple Maps or Google Maps, whichever fits the device. */
+export function directionsUrl(venue: EventVenue): string {
+  const point = `${venue.lat},${venue.lng}`;
+  if (usesAppleApps()) {
+    return `https://maps.apple.com/?daddr=${point}&q=${encodeURIComponent(venue.name)}`;
+  }
+  return `https://www.google.com/maps/dir/?api=1&destination=${point}`;
+}
+
+const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const placeOf = (event: CampusEvent) => [event.venue.name, event.venue.room, event.venue.address].filter(Boolean).join(', ');
+
+/** A Google Calendar "new event" page, filled in with this event. */
+function googleCalendarUrl(event: CampusEvent): string {
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: event.title,
+    dates: `${stamp(event.startsAt)}/${stamp(event.endsAt)}`,
+    details: event.description,
+    location: placeOf(event),
+  });
+  return `https://calendar.google.com/calendar/render?${params}`;
+}
+
+/** The event as an .ics document; Safari on iOS opens this in the Calendar app's add sheet. */
+function icsDataUrl(event: CampusEvent): string {
   const esc = (text: string) => text.replace(/[\\,;]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
-  const where = [event.venue.name, event.venue.room, event.venue.address].filter(Boolean).join(', ');
-  return [
+  const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Whitman Events//EN',
@@ -152,11 +185,25 @@ export function icsFor(event: CampusEvent): string {
     `DTSTART:${stamp(event.startsAt)}`,
     `DTEND:${stamp(event.endsAt)}`,
     `SUMMARY:${esc(event.title)}`,
-    `LOCATION:${esc(where)}`,
+    `LOCATION:${esc(placeOf(event))}`,
     `DESCRIPTION:${esc(event.description)}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
+  return `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
+}
+
+/**
+ * Open the event in the device's calendar without downloading a file: Apple
+ * Calendar's add sheet in Safari on iPhone and iPad, Google Calendar everywhere
+ * else (a Mac's Safari would save an .ics file, so it gets Google too).
+ */
+export function addToCalendar(event: CampusEvent) {
+  if (isIos() && isSafari()) {
+    window.location.href = icsDataUrl(event);
+  } else {
+    window.open(googleCalendarUrl(event), '_blank', 'noopener');
+  }
 }
 
 /** Common Whitman venues, offered as one-tap choices when posting. */
