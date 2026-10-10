@@ -1,10 +1,10 @@
 import { RefObject, useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, CalendarDays, Car, Check, ChevronDown, ChevronRight, Home, House, ListChecks, LogOut, Menu, Store, User } from 'lucide-react';
+import { BarChart3, CalendarCheck, CalendarDays, Car, Check, ChevronDown, ChevronRight, Home, House, ListChecks, LogOut, Menu, Store, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Wordmark } from './ui';
 
-type Section = 'carpool' | 'housing' | 'marketplace';
+type Section = 'carpool' | 'housing' | 'marketplace' | 'events';
 
 // Each service has its own nav. Ride requests and posting a ride live inside
 // Home, so its tab also stays active on the standalone post-ride route; the
@@ -22,10 +22,14 @@ const NAVS: Record<Section, { to: string; label: string; short: string; icon: ty
     { to: '/marketplace', label: 'Browse', short: 'Browse', icon: Store, alsoActiveOn: ['/marketplace/new'], end: true },
     { to: '/marketplace/mine', label: 'My marketplace', short: 'My items', icon: ListChecks, alsoActiveOn: [] },
   ],
+  events: [
+    { to: '/events', label: 'What’s happening', short: 'Happening', icon: CalendarDays, alsoActiveOn: [], end: true },
+    { to: '/events/going', label: 'My events', short: 'My events', icon: CalendarCheck, alsoActiveOn: [] },
+  ],
 };
 
-const HOME: Record<Section, string> = { carpool: '/rides', housing: '/housing', marketplace: '/marketplace' };
-const PRODUCT: Record<Section, string> = { carpool: 'Carpool', housing: 'Housing', marketplace: 'Marketplace' };
+const HOME: Record<Section, string> = { carpool: '/rides', housing: '/housing', marketplace: '/marketplace', events: '/events' };
+const PRODUCT: Record<Section, string> = { carpool: 'Carpool', housing: 'Housing', marketplace: 'Marketplace', events: 'Events' };
 
 // Profile and admin pages belong to no service, so they keep the nav of the
 // one the person came from.
@@ -42,17 +46,17 @@ function rememberedSection(): Section {
 function sectionFor(pathname: string): Section | null {
   if (pathname.startsWith('/housing')) return 'housing';
   if (pathname.startsWith('/marketplace')) return 'marketplace';
+  if (pathname.startsWith('/events')) return 'events';
   if (pathname.startsWith('/rides') || pathname === '/post-ride' || pathname === '/my-rides') return 'carpool';
   return null;
 }
 
-// Whitman services reachable from the menu. Events will be a separate app
-// with its own backend.
+// Whitman services reachable from the menu.
 const SERVICES: { key?: Section; label: string; description: string; icon: typeof Car; to?: string }[] = [
   { key: 'carpool', label: 'Carpool', description: 'Share rides in and out of town', icon: Car, to: '/rides' },
   { key: 'housing', label: 'Housing', description: 'Rooms, sublets, and roommates', icon: House, to: '/housing' },
   { key: 'marketplace', label: 'Marketplace', description: 'Buy, sell, and give away', icon: Store, to: '/marketplace' },
-  { label: 'Events', description: "What's happening on campus", icon: CalendarDays },
+  { key: 'events', label: 'Events', description: "What's happening on campus", icon: CalendarDays, to: '/events' },
 ];
 
 /** Closes a dropdown on an outside click or Escape, returning focus to its button. */
@@ -238,7 +242,7 @@ export default function Layout() {
   const section = sectionFor(pathname) ?? rememberedSection();
   const nav = NAVS[section];
   // Browse pages span the whole window so their side panel sits at the right edge.
-  const fullWidth = pathname === '/rides' || pathname === '/housing' || pathname === '/marketplace';
+  const fullWidth = pathname === '/rides' || pathname === '/housing' || pathname === '/marketplace' || pathname === '/events';
   const active = (isActive: boolean, alsoActiveOn: string[]) => isActive || alsoActiveOn.includes(pathname);
 
   // Keep each new page starting at the top.

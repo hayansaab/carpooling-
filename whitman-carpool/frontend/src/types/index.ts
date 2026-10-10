@@ -275,6 +275,66 @@ export interface MarketplaceFilters {
   sort?: string;
 }
 
+// Events types
+// Shaped like a future /api/events response; served from data/events.ts for now.
+export type EventCategory = 'MUSIC' | 'TALK' | 'SPORTS' | 'SOCIAL' | 'ARTS' | 'OUTDOORS' | 'FOOD' | 'CAREER';
+export type RsvpStatus = 'GOING' | 'INTERESTED';
+
+export interface EventVenue {
+  name: string;
+  /** Room or spot inside the venue, e.g. "Room 208" or "North lawn". */
+  room?: string | null;
+  /** Street address, for off-campus venues and ride handoff. */
+  address?: string | null;
+  lat: number;
+  lng: number;
+  onCampus: boolean;
+}
+
+export interface EventHost {
+  id: string;
+  name: string;
+  kind: 'CLUB' | 'OFFICE' | 'STUDENT';
+  avatarUrl?: string | null;
+}
+
+export interface CampusEvent {
+  id: string;
+  title: string;
+  description: string;
+  category: EventCategory;
+  /** ISO timestamps. */
+  startsAt: string;
+  endsAt: string;
+  venue: EventVenue;
+  host: EventHost;
+  /** The student who posted it. */
+  postedBy: Pick<User, 'id' | 'name' | 'avatarUrl'>;
+  goingCount: number;
+  interestedCount: number;
+  /** Null when there's no cap. */
+  capacity?: number | null;
+  /** Whole dollars; null or 0 means free. */
+  cost?: number | null;
+  /** A few people going, for the avatar stack. */
+  attendeesPreview: Pick<User, 'id' | 'name' | 'avatarUrl'>[];
+  /** The signed-in student's RSVP. */
+  myRsvp: RsvpStatus | null;
+  createdAt: string;
+}
+
+export interface EventForm {
+  title: string;
+  description: string;
+  category: EventCategory;
+  startsAt: string;
+  endsAt: string;
+  venue: EventVenue;
+  hostName?: string;
+  capacity?: number | null;
+  cost?: number | null;
+}
+
 // Form types
 export interface CreateRideForm {
   origin: string;

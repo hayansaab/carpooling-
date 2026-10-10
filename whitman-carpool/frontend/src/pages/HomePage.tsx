@@ -1,18 +1,38 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Car, Filter, Hand, PanelRightClose, Plus, Search, X } from 'lucide-react';
+import { CalendarDays, Car, Filter, Hand, PanelRightClose, Plus, Search, X } from 'lucide-react';
 import { api } from '../utils/api';
 import { Ride, RideRequest } from '../types';
 import { dayKey, formatDayHeading, plural } from '../utils/format';
 import RideCard from '../components/RideCard';
 import RequestList, { RequestFilters } from '../components/RequestList';
-import RequestRideForm from '../components/RequestRideForm';
+import RequestRideForm, { RequestPrefill } from '../components/RequestRideForm';
 import { Alert, EmptyState, PageHeader } from '../components/ui';
 import PostRidePage from './PostRidePage';
 
 type View = 'rides' | 'requests';
 
 const NO_FILTERS: RequestFilters = { origin: '', destination: '', dateFrom: '', dateTo: '' };
+
+/** A trip handed over from another service, e.g. "Get a ride" on an event: /rides?to=…&date=…&for=… */
+interface Handoff {
+  to: string;
+  date: string;
+  reason: string;
+}
+
+function readHandoff(params: URLSearchParams): Handoff | null {
+  const to = params.get('to')?.trim();
+  if (!to) return null;
+  const date = params.get('date') ?? '';
+  return { to, date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '', reason: params.get('for')?.trim() ?? '' };
+}
+
+/** Rides are posted to towns, so search by the town: "Toyota Center, Kennewick, WA" → "Kennewick". */
+function handoffTown(to: string): string {
+  const parts = to.split(',').map((p) => p.trim()).filter(Boolean);
+  return parts.length >= 3 ? parts[parts.length - 2] : parts[0];
+}
 
 const HEADERS = {
   rides: { title: 'Upcoming rides', description: 'Trips posted by Whitman students, soonest first.' },
@@ -22,6 +42,8 @@ const HEADERS = {
 export default function HomePage() {
   // The view lives in the URL so links like /rides?view=requests open it directly.
   const [searchParams, setSearchParams] = useSearchParams();
+  // Read once: switching views rewrites the URL, but the handoff should stay.
+  const [handoff, setHandoff] = useState<Handoff | null>(() => readHandoff(searchParams));
   const view: View = searchParams.get('view') === 'requests' ? 'requests' : 'rides';
   const setView = (next: View) => {
     setOfferFor(null);
@@ -49,9 +71,23 @@ export default function HomePage() {
   };
 
   // Filters, shared by both views. The draft is what's typed; `filters` is what was searched.
-  const [showFilters, setShowFilters] = useState(false);
-  const [draft, setDraft] = useState<RequestFilters>(NO_FILTERS);
-  const [filters, setFilters] = useState<RequestFilters>(NO_FILTERS);
+  const handoffFilters: RequestFilters = handoff
+    ? { ...NO_FILTERS, destination: handoffTown(handoff.to), dateFrom: handoff.date, dateTo: handoff.date }
+    : NO_FILTERS;
+  const [showFilters, setShowFilters] = useState(Boolean(handoff));
+  const [draft, setDraft] = useState<RequestFilters>(handoffFilters);
+  const [filters, setFilters] = useState<RequestFilters>(handoffFilters);
+  const requestPrefill: RequestPrefill | null = handoff
+    ? {
+        destination: handoff.to,
+        preferredDate: handoff.date,
+        notes: handoff.reason ? `Going to ${handoff.reason}.` : undefined,
+      }
+    : null;
+  const requestSeat = () => {
+    setView('requests');
+    openPanel();
+  };
   const applied = Boolean(filters.origin || filters.destination || filters.dateFrom || filters.dateTo);
   const hasFilterInput = Boolean(draft.origin || draft.destination || draft.dateFrom || draft.dateTo);
   const setField = (field: keyof RequestFilters) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -180,6 +216,36 @@ export default function HomePage() {
           }
         />
 
+        {handoff && (
+          <Alert
+            tone="info"
+            className="mb-6"
+            onDismiss={() => setHandoff(null)}
+            action={
+              view === 'rides' ? (
+                <button type="button" onClick={requestSeat} className="btn-secondary -my-1 min-h-[36px] shrink-0 px-3 text-sm">
+                  <Hand size={15} aria-hidden="true" />
+                  Request a seat
+                </button>
+              ) : undefined
+            }
+          >
+            <span className="flex items-start gap-2">
+              <CalendarDays size={16} className="mt-0.5 hidden shrink-0 sm:block" aria-hidden="true" />
+              <span>
+                {handoff.reason ? (
+                  <>
+                    Heading to <span className="font-semibold">{handoff.reason}</span>?{' '}
+                  </>
+                ) : null}
+                {view === 'rides'
+                  ? `Showing rides to ${handoffTown(handoff.to)}${handoff.date ? ' that day' : ''}. No luck? Ask for a seat and drivers will see it.`
+                  : `Your request to ${handoff.to} is filled in. Check it and post.`}
+              </span>
+            </span>
+          </Alert>
+        )}
+
         {showFilters && (
           <form
             id="home-filters"
@@ -279,7 +345,7 @@ export default function HomePage() {
         {offerFor || view === 'rides' ? (
           <PostRidePage key={offerFor?.id ?? 'new'} embedded forRequest={offerFor} />
         ) : (
-          <RequestRideForm onPosted={() => setRequestsVersion((v) => v + 1)} />
+          <RequestRideForm prefill={requestPrefill} onPosted={() => setRequestsVersion((v) => v + 1)} />
         )}
       </aside>
 

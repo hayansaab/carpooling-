@@ -2,13 +2,22 @@ import { useState } from 'react';
 import { api } from '../utils/api';
 import { Alert, Spinner } from './ui';
 
-/** Posts a ride request; shown in Home's side panel while browsing requests. */
-export default function RequestRideForm({ onPosted }: { onPosted?: () => void }) {
+export interface RequestPrefill {
+  destination?: string;
+  preferredDate?: string;
+  notes?: string;
+}
+
+/**
+ * Posts a ride request; shown in Home's side panel while browsing requests.
+ * `prefill` comes from another service, like "Get a ride" on an event.
+ */
+export default function RequestRideForm({ onPosted, prefill }: { onPosted?: () => void; prefill?: RequestPrefill | null }) {
   const [origin, setOrigin] = useState('Whitman College');
-  const [destination, setDestination] = useState('');
-  const [preferredDate, setPreferredDate] = useState('');
+  const [destination, setDestination] = useState(prefill?.destination ?? '');
+  const [preferredDate, setPreferredDate] = useState(prefill?.preferredDate ?? '');
   const [flexibleDates, setFlexibleDates] = useState('');
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(prefill?.notes ?? '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');

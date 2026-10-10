@@ -287,6 +287,98 @@
   opacity: 1;
 }
 
+/* Events: live mark, a red dot with a soft ring that breathes */
+@layer components {
+  .live-dot {
+    position: relative;
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: #DC2626;
+  }
+  .live-dot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: inherit;
+    animation: live-ring 1.8s var(--ease-out) infinite;
+  }
+}
+
+@keyframes live-ring {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.8);
+  }
+}
+
+/* Events map pins (Leaflet divIcons). --c is the category color. */
+.evpin {
+  background: none;
+  border: 0;
+}
+.evpin-body {
+  position: relative;
+  display: flex;
+  height: 100%;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid var(--c, #002855);
+  box-shadow: 0 2px 6px rgba(0, 26, 58, 0.25);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.evpin-body::before {
+  content: '';
+  width: 45%;
+  height: 45%;
+  border-radius: 9999px;
+  background: var(--c, #002855);
+}
+.evpin.is-live .evpin-body::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  border: 2px solid #DC2626;
+  animation: live-ring 1.8s var(--ease-out) infinite;
+}
+.evpin.is-active .evpin-body {
+  transform: scale(1.35);
+  border-color: #002855;
+  box-shadow: 0 0 0 3px #B5A36A, 0 4px 10px rgba(0, 26, 58, 0.35);
+}
+.evpin.is-dim .evpin-body {
+  opacity: 0.45;
+}
+.evpin-drop .evpin-body {
+  border-color: #002855;
+  box-shadow: 0 0 0 3px #B5A36A, 0 4px 10px rgba(0, 26, 58, 0.35);
+}
+.evpin-drop .evpin-body::before {
+  background: #B5A36A;
+}
+.leaflet-container {
+  font-family: inherit;
+}
+.leaflet-tooltip.evpin-label {
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-weight: 700;
+  color: #002855;
+  box-shadow: 0 4px 12px rgba(0, 26, 58, 0.2);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -302,5 +394,11 @@
   }
   .speed-lines {
     display: none;
+  }
+  .live-dot::after,
+  .evpin.is-live .evpin-body::after {
+    animation: none;
+    opacity: 0.35;
+    transform: scale(1.8);
   }
 }

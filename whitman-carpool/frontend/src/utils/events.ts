@@ -1,0 +1,179 @@
+// Time and place helpers for Events: which part of the day an event falls in,
+// how to say when it is, and how far it is from campus.
+import { CampusEvent, EventVenue } from '../types';
+import { WHITMAN, milesBetween } from './mapbox';
+import { plural } from './format';
+
+export type When = 'now' | 'tonight' | 'week' | 'later';
+
+export const WHENS: { key: When; label: string; hint: string }[] = [
+  { key: 'now', label: 'Now', hint: 'Happening right now' },
+  { key: 'tonight', label: 'Tonight', hint: 'Later today' },
+  { key: 'week', label: 'This week', hint: 'The next seven days' },
+  { key: 'later', label: 'Later', hint: 'Further out' },
+];
+
+const HOUR = 3_600_000;
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+/** The next 4 AM after `now`: "tonight" runs until then, so a 1 AM show still counts. */
+function tonightEnds(now: Date): number {
+  const fourAm = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 4);
+  if (fourAm.getTime() <= now.getTime()) fourAm.setDate(fourAm.getDate() + 1);
+  return fourAm.getTime();
+}
+
+/** Which slice of time an event belongs to, or 'past' once it's over. */
+export function whenOf(event: CampusEvent, now: Date): When | 'past' {
+  const start = new Date(event.startsAt).getTime();
+  const end = new Date(event.endsAt).getTime();
+  const t = now.getTime();
+  if (end <= t) return 'past';
+  if (start <= t) return 'now';
+  if (start < tonightEnds(now)) return 'tonight';
+  if (start < startOfDay(now).getTime() + 7 * 24 * HOUR) return 'week';
+  return 'later';
+}
+
+export const isLive = (event: CampusEvent, now: Date) => whenOf(event, now) === 'now';
+
+const clock = (d: Date) =>
+  d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
+
+/** "7 – 9:30 PM", or "11 PM – 1 AM" when the halves differ. */
+export function timeRange(event: CampusEvent): string {
+  const start = new Date(event.startsAt);
+  const end = new Date(event.endsAt);
+  const s = clock(start);
+  const e = clock(end);
+  const sameHalf = (start.getHours() < 12) === (end.getHours() < 12);
+  return sameHalf ? `${s.replace(/\s?[AP]M$/, '')} – ${e}` : `${s} – ${e}`;
+}
+
+function minutesText(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h} h ${m} min` : plural(h, 'hour');
+}
+
+/**
+ * The short, live line under an event: "Ends 9:30 PM", "Starts in 40 min",
+ * "8 PM", "Thu · 7 PM", or "Sat, Oct 24 · 7 PM".
+ */
+export function whenLine(event: CampusEvent, now: Date): string {
+  const start = new Date(event.startsAt);
+  const end = new Date(event.endsAt);
+  const when = whenOf(event, now);
+  if (when === 'past') return 'Ended';
+  if (when === 'now') {
+    const left = Math.round((end.getTime() - now.getTime()) / 60_000);
+    return left <= 45 ? `Wrapping up · ${left} min left` : `Until ${clock(end)}`;
+  }
+  const until = Math.round((start.getTime() - now.getTime()) / 60_000);
+  if (until <= 90 || when === 'tonight') return `Starts in ${minutesText(Math.max(until, 1))}`;
+  const day =
+    when === 'week'
+      ? start.toLocaleDateString('en-US', { weekday: 'short' })
+      : start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const tomorrow = startOfDay(start).getTime() - startOfDay(now).getTime() === 24 * HOUR;
+  return `${tomorrow ? 'Tomorrow' : day} · ${clock(start)}`;
+}
+
+/** "Friday, October 16" */
+export function longDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+}
+
+/** Local calendar day as YYYY-MM-DD, for date inputs and the ride handoff. */
+export function isoDay(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Place                                                               */
+/* ------------------------------------------------------------------ */
+
+export const milesFromCampus = (venue: Pick<EventVenue, 'lat' | 'lng'>) => milesBetween(WHITMAN, venue);
+
+/** Far enough that most people would want a car. */
+export const RIDE_MILES = 1.5;
+export const needsRide = (venue: EventVenue) => !venue.onCampus && milesFromCampus(venue) >= RIDE_MILES;
+
+/** "On campus", "12 min walk", or "23 mi away". Straight-line, so a little generous. */
+export function distanceLabel(venue: EventVenue): string {
+  if (venue.onCampus) return 'On campus';
+  const miles = milesFromCampus(venue);
+  if (miles < RIDE_MILES) return `${Math.max(5, Math.round((miles * 1.25 * 60) / 3 / 5) * 5)} min walk`;
+  return `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi away`;
+}
+
+/** The place name a driver would type, e.g. "Bluewood Ski Area, Dayton, WA". */
+export function rideDestination(venue: EventVenue): string {
+  if (!venue.address) return venue.name;
+  const town = venue.address.split(',').slice(-2).join(',').trim();
+  return `${venue.name}, ${town}`;
+}
+
+/**
+ * Carpool link for an event: Home opens filtered to rides heading there,
+ * with a request ready to post if none fit.
+ */
+export function rideLink(event: CampusEvent): string {
+  const params = new URLSearchParams({
+    to: rideDestination(event.venue),
+    date: isoDay(new Date(event.startsAt)),
+    for: event.title,
+  });
+  return `/rides?${params}`;
+}
+
+export function venueLine(venue: EventVenue): string {
+  return venue.room ? `${venue.name} · ${venue.room}` : venue.name;
+}
+
+/* ------------------------------------------------------------------ */
+/* Calendar                                                            */
+/* ------------------------------------------------------------------ */
+
+/** A one-event .ics file, so "Add to calendar" works with any calendar app. */
+export function icsFor(event: CampusEvent): string {
+  const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const esc = (text: string) => text.replace(/[\\,;]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
+  const where = [event.venue.name, event.venue.room, event.venue.address].filter(Boolean).join(', ');
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Whitman Events//EN',
+    'BEGIN:VEVENT',
+    `UID:${event.id}@events.whitman`,
+    `DTSTAMP:${stamp(new Date().toISOString())}`,
+    `DTSTART:${stamp(event.startsAt)}`,
+    `DTEND:${stamp(event.endsAt)}`,
+    `SUMMARY:${esc(event.title)}`,
+    `LOCATION:${esc(where)}`,
+    `DESCRIPTION:${esc(event.description)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+}
+
+/** Common Whitman venues, offered as one-tap choices when posting. */
+export const CAMPUS_VENUES: EventVenue[] = [
+  { name: 'Reid Campus Center', lat: 46.0712, lng: -118.3293, onCampus: true },
+  { name: 'Ankeny Field', lat: 46.0718, lng: -118.3307, onCampus: true },
+  { name: 'Penrose Library', lat: 46.0705, lng: -118.3282, onCampus: true },
+  { name: 'Cordiner Hall', lat: 46.0697, lng: -118.3314, onCampus: true },
+  { name: 'Harper Joy Theatre', lat: 46.0693, lng: -118.3327, onCampus: true },
+  { name: 'Hunter Conservatory', lat: 46.0701, lng: -118.3319, onCampus: true },
+  { name: 'Olin Hall', lat: 46.0702, lng: -118.3298, onCampus: true },
+  { name: 'Maxey Hall', lat: 46.0722, lng: -118.3279, onCampus: true },
+  { name: 'Sherwood Center', lat: 46.069, lng: -118.327, onCampus: true },
+  { name: 'Memorial Building', lat: 46.0709, lng: -118.3303, onCampus: true },
+];
+
+/** Rough campus boundary, used to decide whether a dropped pin is on campus. */
+export function looksOnCampus(point: { lat: number; lng: number }): boolean {
+  return milesBetween(WHITMAN, point) < 0.35;
+}
