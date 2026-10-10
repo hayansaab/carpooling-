@@ -131,7 +131,7 @@ export default function RideDetailsPage() {
     if (ok) {
       setShowReportModal(false);
       setReportReason('');
-      setNotice('Report sent. A Whitman Carpool admin will review it.');
+      setNotice('Report sent. A Quack admin will review it.');
     }
   };
 
@@ -590,7 +590,7 @@ export default function RideDetailsPage() {
         open={showReportModal}
         onClose={() => setShowReportModal(false)}
         title="Report a problem"
-        description="Tell us what happened. Reports go to Whitman Carpool admins, not the driver."
+        description="Tell us what happened. Reports go to Quack admins, not the driver."
         initialFocusRef={reportRef}
       >
         <form onSubmit={handleReport}>

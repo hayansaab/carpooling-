@@ -9,33 +9,29 @@ import { splitPlace } from '../utils/format';
 
 /** Route mark: an origin dot joined to a destination pin by a road curve. */
 export function Logo({ tone = 'dark', size = 36 }: { tone?: 'dark' | 'light'; size?: number }) {
-  const bg = tone === 'dark' ? '#002855' : '#FFFFFF';
-  const road = tone === 'dark' ? '#FFFFFF' : '#002855';
   return (
     <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true" className="shrink-0">
-      <rect width="36" height="36" rx="10" fill={bg} />
+      <rect width="36" height="36" rx="10" fill={tone === 'dark' ? '#002855' : '#FFFFFF'} />
+      {/* A rubber duck, facing right */}
       <path
-        d="M10 26c0-6 4-7 8-8s8-2 8-8"
-        fill="none"
-        stroke={road}
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeDasharray="0.1 4.4"
+        d="M6.5 19.5c1.6 1.4 3.6 2 6 2h4.2c-1.9-1.3-3-3.3-3-5.6a6.8 6.8 0 0 1 13.6 0c0 1.2-.3 2.3-.9 3.3 2.2.4 3.6 1.8 3.6 4 0 4.6-5.2 7.3-11.5 7.3-6.6 0-12.1-3.6-12-11z"
+        fill="#FFC93C"
       />
-      <circle cx="10" cy="26.5" r="3" fill="#6E9BE6" />
-      <circle cx="26" cy="9.5" r="3.5" fill="#B5A36A" />
+      <path d="M27 14.2l5.2 1.3a.6.6 0 0 1 0 1.1L27 17.9z" fill="#F7882F" />
+      <circle cx="22.6" cy="14.1" r="1.25" fill="#002855" />
+      <path d="M12.5 23.8c2.2 2.1 6.2 2.4 8.8.6" fill="none" stroke="#E0A800" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
 
-export function Wordmark({ tone = 'dark', product = 'Carpool' }: { tone?: 'dark' | 'light'; product?: string }) {
+export function Wordmark({ tone = 'dark', product }: { tone?: 'dark' | 'light'; product?: string }) {
+  const color = tone === 'dark' ? 'text-whitman-blue' : 'text-white';
   return (
     <span className="flex items-center gap-2.5">
       <Logo tone={tone} />
-      <span
-        className={`text-lg font-bold tracking-[-0.01em] ${tone === 'dark' ? 'text-whitman-blue' : 'text-white'}`}
-      >
-        Whitman {product}
+      <span className={`text-lg font-bold tracking-[-0.01em] ${color}`}>
+        Quack
+        {product && <span className="font-medium opacity-70"> {product}</span>}
       </span>
     </span>
   );

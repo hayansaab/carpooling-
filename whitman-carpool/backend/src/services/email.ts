@@ -4,22 +4,22 @@
  *
  * Required env vars:
  *   RESEND_API_KEY   — your Resend API key (re_...)
- *   RESEND_FROM      — sender on a domain verified in Resend, e.g. "Whitman Carpool <noreply@yourdomain.com>"
+ *   RESEND_FROM      — sender on a domain verified in Resend, e.g. "Quack <noreply@yourdomain.com>"
  *                      (Resend's default onboarding@resend.dev can only send to the Resend account owner)
  */
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
-const RESEND_FROM = process.env.RESEND_FROM || 'Whitman Carpool <onboarding@resend.dev>';
+const RESEND_FROM = process.env.RESEND_FROM || 'Quack <onboarding@resend.dev>';
 const IS_PRODUCTION = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
 
 export class EmailSendError extends Error {}
 
 export async function sendVerificationEmail(to: string, code: string): Promise<void> {
-  await sendCodeEmail(to, code, 'Your Whitman Carpool Verification Code', 'Here is your verification code:');
+  await sendCodeEmail(to, code, 'Your Quack Verification Code', 'Here is your verification code:');
 }
 
 export async function sendPasswordResetEmail(to: string, code: string): Promise<void> {
-  await sendCodeEmail(to, code, 'Reset your Whitman Carpool password', 'Use this code to reset your password:');
+  await sendCodeEmail(to, code, 'Reset your Quack password', 'Use this code to reset your password:');
 }
 
 async function sendCodeEmail(to: string, code: string, subject: string, intro: string): Promise<void> {
@@ -28,7 +28,7 @@ async function sendCodeEmail(to: string, code: string, subject: string, intro: s
     text: `${intro} ${code}\n\nThis code expires in 10 minutes.`,
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
-        <h2 style="color: #002855; margin-bottom: 8px;">Whitman Carpool</h2>
+        <h2 style="color: #002855; margin-bottom: 8px;">Quack</h2>
         <p style="color: #555; font-size: 16px;">${intro}</p>
         <div style="background: #f4f4f5; border-radius: 8px; padding: 20px; text-align: center; margin: 24px 0;">
           <span style="font-size: 32px; letter-spacing: 6px; font-weight: bold; color: #002855;">${code}</span>
@@ -69,7 +69,7 @@ export async function sendHousingInquiryEmail(
     simulated: url,
     text: `${p.inquirerName} asked about "${p.listingTitle}":\n\n${p.message}\n\nAccept or decline: ${url}`,
     html: noticeHtml(
-      'Whitman Housing',
+      'Quack Housing',
       [
         `<strong>${escapeHtml(p.inquirerName)}</strong> asked about <strong>${escapeHtml(p.listingTitle)}</strong>:`,
         `“${escapeHtml(p.message)}”`,
@@ -89,7 +89,7 @@ export async function sendInquiryAcceptedEmail(
     simulated: url,
     text: `${p.ownerName} accepted your inquiry about "${p.listingTitle}". Their contact details and the address are now on the listing: ${url}`,
     html: noticeHtml(
-      'Whitman Housing',
+      'Quack Housing',
       [
         `<strong>${escapeHtml(p.ownerName)}</strong> accepted your inquiry about <strong>${escapeHtml(p.listingTitle)}</strong>.`,
         'Their contact details and the address are now on the listing. Never send a deposit before you’ve seen the place.',
@@ -119,7 +119,7 @@ export async function sendMarketOfferEmail(
     simulated: url,
     text: `${p.buyerName} ${what} "${p.itemTitle}" (asking ${dollars(p.askingPrice)}):\n\n${p.message}\n\nAccept or decline: ${url}`,
     html: noticeHtml(
-      'Whitman Marketplace',
+      'Quack Marketplace',
       [
         `<strong>${escapeHtml(p.buyerName)}</strong> ${what} <strong>${escapeHtml(p.itemTitle)}</strong> (asking ${dollars(p.askingPrice)}):`,
         `“${escapeHtml(p.message)}”`,
@@ -139,7 +139,7 @@ export async function sendMarketOfferAcceptedEmail(
     simulated: url,
     text: `${p.sellerName} accepted your offer on "${p.itemTitle}". Their contact details are now on the item: ${url}`,
     html: noticeHtml(
-      'Whitman Marketplace',
+      'Quack Marketplace',
       [
         `<strong>${escapeHtml(p.sellerName)}</strong> accepted your offer on <strong>${escapeHtml(p.itemTitle)}</strong>.`,
         'Their contact details are now on the item. Meet somewhere public on campus and look it over before you pay.',

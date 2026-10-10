@@ -137,7 +137,7 @@ export default function ListingDetailsPage() {
     if (ok) {
       setShowReportModal(false);
       setReportReason('');
-      setNotice('Report sent. A Whitman admin will review it.');
+      setNotice('Report sent. A Quack admin will review it.');
     }
   };
 
@@ -568,7 +568,7 @@ export default function ListingDetailsPage() {
         open={showReportModal}
         onClose={() => setShowReportModal(false)}
         title="Report a problem"
-        description="Tell us what happened. Reports go to Whitman admins, not the person who posted."
+        description="Tell us what happened. Reports go to Quack admins, not the person who posted."
         initialFocusRef={reportRef}
       >
         <form onSubmit={handleReport}>

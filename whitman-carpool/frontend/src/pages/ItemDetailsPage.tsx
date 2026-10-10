@@ -158,7 +158,7 @@ export default function ItemDetailsPage() {
     if (ok) {
       setShowReportModal(false);
       setReportReason('');
-      setNotice('Report sent. A Whitman admin will review it.');
+      setNotice('Report sent. A Quack admin will review it.');
     }
   };
 
@@ -618,7 +618,7 @@ export default function ItemDetailsPage() {
         open={showReportModal}
         onClose={() => setShowReportModal(false)}
         title="Report a problem"
-        description="Tell us what happened. Reports go to Whitman admins, not the seller."
+        description="Tell us what happened. Reports go to Quack admins, not the seller."
         initialFocusRef={reportRef}
       >
         <form onSubmit={handleReport}>

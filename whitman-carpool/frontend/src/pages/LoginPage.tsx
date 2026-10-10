@@ -122,7 +122,7 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-8 text-center text-ink-soft">
-            New to Whitman Carpool?{' '}
+            New to Quack?{' '}
             <Link to="/register" className="link">
               Create an account
             </Link>

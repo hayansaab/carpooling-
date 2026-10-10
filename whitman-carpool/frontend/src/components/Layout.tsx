@@ -51,7 +51,7 @@ function sectionFor(pathname: string): Section | null {
   return null;
 }
 
-// Whitman services reachable from the menu.
+// Quack services reachable from the menu.
 const SERVICES: { key?: Section; label: string; description: string; icon: typeof Car; to?: string }[] = [
   { key: 'carpool', label: 'Rides', description: 'Share rides in and out of town', icon: Car, to: '/rides' },
   { key: 'housing', label: 'Housing', description: 'Rooms, sublets, and roommates', icon: House, to: '/housing' },
@@ -104,7 +104,7 @@ function ServicesMenu({ current }: { current: Section }) {
         className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-whitman-blue transition-colors hover:bg-whitman-blue/5"
       >
         <Menu size={22} aria-hidden="true" />
-        <span className="sr-only">Whitman services</span>
+        <span className="sr-only">Quack services</span>
       </button>
 
       {open && (
@@ -113,7 +113,7 @@ function ServicesMenu({ current }: { current: Section }) {
           className="menu-enter absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-panel bg-white p-2 shadow-raised"
         >
           <p className="px-3 pb-2 pt-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-soft">
-            Whitman
+            Quack
           </p>
           {SERVICES.map(({ key, label, description, icon: Icon, to }) => {
             const isCurrent = key === current;
@@ -271,7 +271,7 @@ export default function Layout() {
         <div className="flex h-16 items-center gap-6 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
             <ServicesMenu current={section} />
-            <Link to={HOME[section]} className="rounded-control" aria-label={`Whitman ${PRODUCT[section]}, home`}>
+            <Link to={HOME[section]} className="rounded-control" aria-label={`Quack ${PRODUCT[section]}, home`}>
               <Wordmark product={PRODUCT[section]} />
             </Link>
           </div>

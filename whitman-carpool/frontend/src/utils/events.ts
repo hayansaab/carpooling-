@@ -182,7 +182,7 @@ function icsDataUrl(event: CampusEvent): string {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Whitman Events//EN',
+    'PRODID:-//Quack Events//EN',
     'BEGIN:VEVENT',
     `UID:${event.id}@events.whitman`,
     `DTSTAMP:${stamp(new Date().toISOString())}`,
