@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { HousingType, Listing, ListingForm } from '../types';
 import { LatLng, mapsEnabled, milesBetween, WHITMAN } from '../utils/mapbox';
 import { parseMoney } from '../utils/pricing';
+import PhotoPicker from '../components/PhotoPicker';
 import PlaceInput from '../components/PlaceInput';
 import ListingCard from '../components/ListingCard';
 import { Alert, EmptyState, MoneyInput, PageHeader, Spinner } from '../components/ui';
@@ -24,6 +25,7 @@ interface PostListingPageProps {
 const MAX_DESCRIPTION = 3000;
 const COUNTS = ['', '1', '2', '3', '4', '5', '6'];
 const BATHS = ['', '1', '1.5', '2', '2.5', '3', '3.5', '4'];
+const MAX_PHOTOS = 8;
 
 export default function PostListingPage({ embedded = false, kind, onPosted }: PostListingPageProps = {}) {
   const { id } = useParams<{ id: string }>();
@@ -57,6 +59,7 @@ export default function PostListingPage({ embedded = false, kind, onPosted }: Po
   const [furnished, setFurnished] = useState(false);
   const [petsAllowed, setPetsAllowed] = useState(false);
   const [description, setDescription] = useState('');
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
 
   const wanted = type === 'ROOMMATE_WANTED';
 
@@ -88,6 +91,7 @@ export default function PostListingPage({ embedded = false, kind, onPosted }: Po
         setFurnished(listing.furnished);
         setPetsAllowed(listing.petsAllowed);
         setDescription(listing.description);
+        setPhotoUrls(listing.photoUrls);
       })
       .catch((err) => !cancelled && setLoadError(err instanceof Error ? err.message : 'Failed to load listing'))
       .finally(() => !cancelled && setIsLoadingListing(false));
@@ -126,6 +130,7 @@ export default function PostListingPage({ embedded = false, kind, onPosted }: Po
     roomsAvailable: wanted ? 1 : Number(roomsAvailable),
     furnished: wanted ? false : furnished,
     petsAllowed: wanted ? false : petsAllowed,
+    photoUrls: wanted ? [] : photoUrls,
   });
 
   const reset = () => {
@@ -135,6 +140,7 @@ export default function PostListingPage({ embedded = false, kind, onPosted }: Po
     setAvailableTo('');
     setRent('');
     setDescription('');
+    setPhotoUrls([]);
     setShowErrors(false);
   };
 
@@ -494,6 +500,26 @@ export default function PostListingPage({ embedded = false, kind, onPosted }: Po
               {description.length}/{MAX_DESCRIPTION}
             </p>
           </section>
+
+          {!wanted && (
+            <section className={`space-y-3 ${pad}`} aria-labelledby="photos-heading">
+              <h2 id="photos-heading" className="text-subhead">
+                Photos <span className="text-base font-normal text-ink-soft">(optional)</span>
+              </h2>
+              <PhotoPicker
+                id="listing-photos"
+                photos={photoUrls}
+                onChange={setPhotoUrls}
+                max={MAX_PHOTOS}
+                upload={(photo) => api.uploadListingPhoto(photo)}
+                describedBy="listing-photos-hint"
+              />
+              <p id="listing-photos-hint" className="hint">
+                Up to {MAX_PHOTOS}. The first one is the cover. Skip anything that shows the house number or street sign, since
+                the exact address stays private until you accept someone.
+              </p>
+            </section>
+          )}
 
           {showErrors && errors.length > 0 && (
             <div className={pad}>

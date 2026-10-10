@@ -207,6 +207,7 @@ model HousingListing {
   roomsAvailable    Int           @default(1)
   furnished         Boolean       @default(false)
   petsAllowed       Boolean       @default(false)
+  photoUrls         String[]      @default([]) // Vercel Blob URLs; the first is the cover
   status            HousingStatus @default(ACTIVE)
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt

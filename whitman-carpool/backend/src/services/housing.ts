@@ -1,6 +1,29 @@
 // Shared helpers for the housing routes. Kept apart from carpool so Housing
 // can move into its own service later.
 
+export const MAX_PHOTOS = 8;
+
+// Photos arrive shrunk by the browser (1600px, a few hundred KB). Vercel caps
+// request bodies at 4.5 MB anyway.
+export const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
+
+// Only photos this app uploaded can be attached to a listing, so listings
+// can't hotlink arbitrary images.
+export function isHousingPhotoUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && u.hostname.endsWith('.public.blob.vercel-storage.com') && u.pathname.startsWith('/housing/');
+  } catch {
+    return false;
+  }
+}
+
+// Uploads are named after the uploader, so a listing can't borrow someone
+// else's photos.
+export function isUploadedBy(url: string, userId: string): boolean {
+  return new URL(url).pathname.startsWith(`/housing/${userId}`);
+}
+
 // Memorial Building, the same point the frontend uses for campus.
 const WHITMAN_CAMPUS = { lat: 46.0708, lng: -118.3297 };
 

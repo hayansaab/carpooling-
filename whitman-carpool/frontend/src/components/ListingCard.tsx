@@ -68,9 +68,18 @@ export default function ListingCard({
   const wanted = listing.type === 'ROOMMATE_WANTED';
   const place = locationLine(listing);
   const facts = factsLine(listing);
+  const cover = listing.photoUrls?.[0];
 
   const body: ReactNode = (
     <>
+      {cover && (
+        <img
+          src={cover}
+          alt=""
+          loading="lazy"
+          className="-mx-5 -mt-5 mb-4 aspect-[4/3] w-[calc(100%+2.5rem)] max-w-none bg-primary-50 object-cover"
+        />
+      )}
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <Rent listing={listing} className="text-subhead font-bold text-whitman-blue" />
         <TypeBadge type={listing.type} />
@@ -127,14 +136,14 @@ export default function ListingCard({
 
   if (preview) {
     return (
-      <div className="card flex flex-col p-5" aria-hidden="true">
+      <div className="card flex flex-col overflow-hidden p-5" aria-hidden="true">
         {body}
       </div>
     );
   }
 
   return (
-    <Link to={`/housing/${listing.id}`} style={style} className="card-hover group flex flex-col p-5 focus-visible:shadow-raised">
+    <Link to={`/housing/${listing.id}`} style={style} className="card-hover group flex flex-col overflow-hidden p-5 focus-visible:shadow-raised">
       {body}
     </Link>
   );

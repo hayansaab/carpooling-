@@ -46,6 +46,7 @@ export default function ListingDetailsPage() {
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('');
+  const [photoIndex, setPhotoIndex] = useState(0);
   const reportRef = useRef<HTMLTextAreaElement>(null);
 
   const fetchListing = async (showSkeleton = true) => {
@@ -197,6 +198,9 @@ export default function ListingDetailsPage() {
   const canInquire = !isOwner && !userInquiry && open;
   const facts = factsLine(listing);
   const place = locationLine(listing);
+  const photos = listing.photoUrls ?? [];
+  // A listing edited down to fewer photos can leave the index past the end.
+  const shown = Math.min(photoIndex, Math.max(photos.length - 1, 0));
   const hasPin = listing.lat != null && listing.lng != null;
   const closedNote =
     listing.status === 'REMOVED'
@@ -231,6 +235,42 @@ export default function ListingDetailsPage() {
 
       <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <article className="card overflow-hidden">
+          {photos.length > 0 && (
+            <>
+              <div
+                className="bg-primary-50"
+                onKeyDown={(e) => {
+                  if (photos.length < 2) return;
+                  if (e.key === 'ArrowRight') setPhotoIndex((shown + 1) % photos.length);
+                  if (e.key === 'ArrowLeft') setPhotoIndex((shown - 1 + photos.length) % photos.length);
+                }}
+              >
+                <img
+                  src={photos[shown]}
+                  alt={`${listing.title}, photo ${shown + 1} of ${photos.length}`}
+                  className="aspect-[4/3] max-h-[560px] w-full object-contain sm:aspect-[16/10]"
+                />
+              </div>
+              {photos.length > 1 && (
+                <div role="group" aria-label="Photos" className="flex gap-2 overflow-x-auto border-b border-line px-4 py-3 sm:px-6">
+                  {photos.map((src, i) => (
+                    <button
+                      key={src}
+                      type="button"
+                      onClick={() => setPhotoIndex(i)}
+                      aria-pressed={shown === i}
+                      aria-label={`Show photo ${i + 1}`}
+                      className={`h-16 w-16 shrink-0 overflow-hidden rounded-control transition-shadow ${
+                        shown === i ? 'ring-2 ring-sky ring-offset-2' : 'opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      <img src={src} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
           <header className="bg-whitman-blue px-6 pb-7 pt-6 text-white sm:px-8">
             <p className="mb-4 text-primary-100">
               {TYPE_LABELS[listing.type]} ·{' '}

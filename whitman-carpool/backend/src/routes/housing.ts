@@ -1,9 +1,22 @@
-import { Router, Response } from 'express';
+import express, { Router, Response } from 'express';
 import { z } from 'zod';
+import { put, del } from '@vercel/blob';
 import { Prisma, PrismaClient, HousingStatus, HousingType, InquiryStatus } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { sendHousingInquiryEmail, sendInquiryAcceptedEmail } from '../services/email.js';
-import { contactSelect, hidePrivate, isExpired, milesToCampus, ownerSelect, startOfToday } from '../services/housing.js';
+import { IMAGE_TYPES, imageTypeOf } from '../services/images.js';
+import {
+  MAX_PHOTOS,
+  MAX_PHOTO_BYTES,
+  contactSelect,
+  hidePrivate,
+  isExpired,
+  isHousingPhotoUrl,
+  isUploadedBy,
+  milesToCampus,
+  ownerSelect,
+  startOfToday,
+} from '../services/housing.js';
 
 const router = Router();
 
@@ -33,6 +46,10 @@ const listingFields = z.object({
   roomsAvailable: z.number().int().min(1).max(20).default(1),
   furnished: z.boolean().default(false),
   petsAllowed: z.boolean().default(false),
+  photoUrls: z
+    .array(z.string().url().refine(isHousingPhotoUrl, 'Upload photos through the app'))
+    .max(MAX_PHOTOS, `Up to ${MAX_PHOTOS} photos`)
+    .default([]),
 });
 
 type ListingInput = Partial<z.infer<typeof listingFields>>;
@@ -94,6 +111,10 @@ function validationError(res: Response, error: z.ZodError) {
 async function hasProfilePhoto(prisma: PrismaClient, userId: string): Promise<boolean> {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { avatarUrl: true } });
   return !!user?.avatarUrl;
+}
+
+function deletePhotos(urls: string[]) {
+  return Promise.all(urls.map((url) => del(url).catch((e) => console.error('Delete listing photo error:', e))));
 }
 
 // GET /housing - Browse active listings
@@ -162,6 +183,9 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     const validation = createListingSchema.safeParse(req.body);
     if (!validation.success) return validationError(res, validation.error);
     const data = validation.data;
+    if (!data.photoUrls.every((url) => isUploadedBy(url, req.user!.id))) {
+      return res.status(400).json({ error: 'Upload photos through the app' });
+    }
 
     if (!(await hasProfilePhoto(prisma, req.user!.id))) {
       return res.status(403).json({ error: 'Add a profile photo before posting housing' });
@@ -182,6 +206,34 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     res.status(500).json({ error: 'Failed to create listing' });
   }
 });
+
+// PUT /housing/photos - Upload one listing photo. The URL then goes into the
+// listing's photoUrls when it's posted or saved.
+router.put(
+  '/photos',
+  express.raw({ type: Object.keys(IMAGE_TYPES), limit: MAX_PHOTO_BYTES }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const type = imageTypeOf(req.headers['content-type'], req.body);
+      if (!type) {
+        return res.status(400).json({ error: 'Upload a JPEG, PNG, or WebP photo.' });
+      }
+
+      // The random suffix makes each upload a new URL, so the CDN can cache it forever.
+      const blob = await put(`housing/${req.user!.id}.${type.ext}`, req.body, {
+        access: 'public',
+        addRandomSuffix: true,
+        contentType: req.headers['content-type'],
+        cacheControlMaxAge: 60 * 60 * 24 * 365,
+      });
+
+      res.status(201).json({ url: blob.url });
+    } catch (error) {
+      console.error('Upload listing photo error:', error);
+      res.status(500).json({ error: 'Failed to upload photo' });
+    }
+  }
+);
 
 // GET /housing/mine - The user's own listings and the inquiries they've sent
 router.get('/mine', async (req: AuthenticatedRequest, res: Response) => {
@@ -300,6 +352,9 @@ router.patch('/:id', async (req: AuthenticatedRequest, res: Response) => {
     if (listing.status === HousingStatus.CANCELLED || listing.status === HousingStatus.REMOVED) {
       return res.status(400).json({ error: 'This listing has been taken down' });
     }
+    if (data.photoUrls && !data.photoUrls.every((url) => listing.photoUrls.includes(url) || isUploadedBy(url, listing.ownerId))) {
+      return res.status(400).json({ error: 'Upload photos through the app' });
+    }
 
     // Only check dates and location the edit touches, so a plain "mark as
     // filled" on a listing that has since expired still works.
@@ -333,6 +388,10 @@ router.patch('/:id', async (req: AuthenticatedRequest, res: Response) => {
         include: { owner: { select: ownerSelect } },
       });
     });
+
+    if (data.photoUrls) {
+      await deletePhotos(listing.photoUrls.filter((url) => !data.photoUrls!.includes(url)));
+    }
 
     res.json({ listing: updated });
   } catch (error) {

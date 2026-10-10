@@ -146,6 +146,8 @@ export interface Listing {
   roomsAvailable: number;
   furnished: boolean;
   petsAllowed: boolean;
+  /** Blob URLs; the first is the cover. */
+  photoUrls: string[];
   status: HousingStatus;
   createdAt: string;
   owner: HousingPerson;
@@ -185,6 +187,7 @@ export interface ListingForm {
   roomsAvailable: number;
   furnished: boolean;
   petsAllowed: boolean;
+  photoUrls: string[];
 }
 
 export interface HousingFilters {

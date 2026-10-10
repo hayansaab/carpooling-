@@ -5,8 +5,8 @@ import { prepareItemPhoto } from '../utils/image';
 import { Spinner } from './ui';
 
 /**
- * Photos for an item. Picked photos are shrunk and uploaded right away; the
- * returned URLs are saved with the item. The first photo is the cover.
+ * Photos for an item or listing. Picked photos are shrunk and uploaded right
+ * away; the returned URLs are saved with the post. The first photo is the cover.
  */
 export default function PhotoPicker({
   id,
@@ -14,12 +14,15 @@ export default function PhotoPicker({
   onChange,
   max = 6,
   describedBy,
+  upload = (photo) => api.uploadItemPhoto(photo),
 }: {
   id: string;
   photos: string[];
   onChange: (photos: string[]) => void;
   max?: number;
   describedBy?: string;
+  /** Where photos go; Marketplace's upload unless told otherwise. */
+  upload?: (photo: Blob) => Promise<{ url: string }>;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const errorId = useId();
@@ -38,7 +41,7 @@ export default function PhotoPicker({
     setUploading((n) => n + picked.length);
     for (const file of picked) {
       try {
-        const { url } = await api.uploadItemPhoto(await prepareItemPhoto(file));
+        const { url } = await upload(await prepareItemPhoto(file));
         latest.current = [...latest.current, url];
         onChange(latest.current);
       } catch (err) {

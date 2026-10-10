@@ -236,6 +236,14 @@ class ApiClient {
     return this.request(`/housing/${id}`, { method: 'DELETE' });
   }
 
+  async uploadListingPhoto(photo: Blob) {
+    return this.request<{ url: string }>('/housing/photos', {
+      method: 'PUT',
+      headers: { 'Content-Type': photo.type },
+      body: photo,
+    });
+  }
+
   async getMyHousing() {
     return this.request<{ listings: Listing[]; inquiries: Inquiry[] }>('/housing/mine');
   }
