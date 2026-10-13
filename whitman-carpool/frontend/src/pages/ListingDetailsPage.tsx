@@ -271,7 +271,7 @@ export default function ListingDetailsPage() {
               )}
             </>
           )}
-          <header className="bg-whitman-blue px-6 pb-7 pt-6 text-white sm:px-8">
+          <header className="bg-whitman-fill px-6 pb-7 pt-6 text-white sm:px-8">
             <p className="mb-4 text-primary-100">
               {TYPE_LABELS[listing.type]} ·{' '}
               <span className="font-semibold text-white">{formatDateRange(listing.availableFrom, listing.availableTo)}</span>
@@ -518,7 +518,7 @@ export default function ListingDetailsPage() {
 
       {/* On phones the message box sits below the listing, so keep a way to it in reach. */}
       {canInquire && (
-        <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-white px-4 py-3 md:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-surface px-4 py-3 md:hidden">
           <button
             type="button"
             onClick={() => {

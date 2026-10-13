@@ -70,7 +70,7 @@ export default function PhotoPicker({
               <button
                 type="button"
                 onClick={() => makeCover(url)}
-                className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-0.5 bg-white/90 py-0.5 text-[0.6875rem] font-bold text-whitman-blue hover:bg-white"
+                className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-0.5 bg-surface/90 py-0.5 text-[0.6875rem] font-bold text-whitman-blue hover:bg-surface"
                 aria-label={`Make photo ${i + 1} the cover`}
               >
                 <ChevronLeft size={12} aria-hidden="true" />
@@ -80,7 +80,7 @@ export default function PhotoPicker({
             <button
               type="button"
               onClick={() => remove(url)}
-              className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-ink shadow-sm hover:text-red-700"
+              className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-surface/95 text-ink shadow-sm hover:text-red-700"
               aria-label={`Remove photo ${i + 1}`}
             >
               <X size={15} aria-hidden="true" />
@@ -99,7 +99,7 @@ export default function PhotoPicker({
               id={id}
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="flex h-[88px] w-[88px] flex-col items-center justify-center gap-1 rounded-control border-2 border-dashed border-[#C7D0DB] text-xs font-semibold text-ink-soft transition-colors hover:border-whitman-blue hover:text-whitman-blue"
+              className="flex h-[88px] w-[88px] flex-col items-center justify-center gap-1 rounded-control border-2 border-dashed border-line-strong text-xs font-semibold text-ink-soft transition-colors hover:border-whitman-blue hover:text-whitman-blue"
               aria-describedby={[describedBy, error ? errorId : null].filter(Boolean).join(' ') || undefined}
             >
               <ImagePlus size={22} aria-hidden="true" />

@@ -28,7 +28,7 @@ import MyEventsPage from './pages/MyEventsPage';
 // Shown only while a saved session token is being checked with the server.
 function SessionCheck() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-whitman-blue">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-whitman-fill">
       <Wordmark tone="light" />
       <div className="mt-8 w-full max-w-md overflow-hidden">
         <RoadScene driving />

@@ -122,13 +122,13 @@ export default function EventsPage() {
 
   const segment = (active: boolean) =>
     `relative flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[9px] px-2 text-[0.9375rem] font-semibold transition-colors duration-fast sm:flex-none sm:px-4 ${
-      active ? 'bg-whitman-blue text-white shadow-sm' : 'text-ink-soft hover:text-whitman-blue'
+      active ? 'bg-whitman-fill text-white shadow-sm' : 'text-ink-soft hover:text-whitman-blue'
     }`;
   const chipClass = (active: boolean) =>
     `inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors duration-fast ${
       active
-        ? 'bg-whitman-blue text-white shadow-sm'
-        : 'border border-line bg-white text-ink-soft hover:border-whitman-blue hover:text-whitman-blue'
+        ? 'bg-whitman-fill text-white shadow-sm'
+        : 'border border-line bg-surface text-ink-soft hover:border-whitman-blue hover:text-whitman-blue'
     }`;
 
   const map = (className: string) => (
@@ -149,7 +149,7 @@ export default function EventsPage() {
       id="events-panel"
       ref={panelRef}
       aria-labelledby="events-panel-title"
-      className="mb-8 scroll-mt-24 lg:mb-0 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-panel lg:border lg:border-line lg:bg-white/60 lg:p-4"
+      className="mb-8 scroll-mt-24 lg:mb-0 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-panel lg:border lg:border-line lg:bg-surface/60 lg:p-4"
     >
       <div className="mb-4">
         <h2 id="events-panel-title" className="text-subhead">
@@ -232,7 +232,7 @@ export default function EventsPage() {
         <button
           type="button"
           onClick={() => setParams({ when: 'tonight' })}
-          className="flex w-full items-center justify-between rounded-panel border border-dashed border-[#C7D0DB] px-5 py-4 text-left transition-colors hover:border-whitman-blue hover:bg-white"
+          className="flex w-full items-center justify-between rounded-panel border border-dashed border-line-strong px-5 py-4 text-left transition-colors hover:border-whitman-blue hover:bg-surface"
         >
           <span>
             <span className="block font-semibold text-whitman-blue">Up next tonight</span>
@@ -264,7 +264,7 @@ export default function EventsPage() {
           actions={
             <div className="flex flex-wrap gap-2">
               {!wide && (
-                <div role="group" aria-label="View" className="inline-flex rounded-[12px] border border-line bg-white p-1">
+                <div role="group" aria-label="View" className="inline-flex rounded-[12px] border border-line bg-surface p-1">
                   <button type="button" onClick={() => setMobileView('list')} aria-pressed={mobileView === 'list'} className={segment(mobileView === 'list')}>
                     <List size={17} aria-hidden="true" />
                     List
@@ -299,7 +299,7 @@ export default function EventsPage() {
         />
 
         {/* Time slices: the main way through the page */}
-        <div role="group" aria-label="When" className="mb-4 flex w-full rounded-[12px] border border-line bg-white p-1 sm:inline-flex sm:w-auto">
+        <div role="group" aria-label="When" className="mb-4 flex w-full rounded-[12px] border border-line bg-surface p-1 sm:inline-flex sm:w-auto">
           {WHENS.map((w) => {
             const n = buckets[w.key].length;
             const active = when === w.key;

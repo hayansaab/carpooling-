@@ -147,8 +147,8 @@ export default function PostEventForm({ onPosted }: { onPosted: (event: CampusEv
   const chip = (active: boolean) =>
     `inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors duration-fast ${
       active
-        ? 'bg-whitman-blue text-white shadow-sm'
-        : 'border border-line bg-white text-ink-soft hover:border-whitman-blue hover:text-whitman-blue'
+        ? 'bg-whitman-fill text-white shadow-sm'
+        : 'border border-line bg-surface text-ink-soft hover:border-whitman-blue hover:text-whitman-blue'
     }`;
 
   const previewVenue: EventVenue | null =
@@ -221,7 +221,7 @@ export default function PostEventForm({ onPosted }: { onPosted: (event: CampusEv
 
       <fieldset className="space-y-3">
         <legend className="label">Where</legend>
-        <div role="group" aria-label="On or off campus" className="grid grid-cols-2 rounded-[12px] border border-line bg-white p-1">
+        <div role="group" aria-label="On or off campus" className="grid grid-cols-2 rounded-[12px] border border-line bg-surface p-1">
           {(
             [
               ['campus', 'On campus', Building2],
@@ -234,7 +234,7 @@ export default function PostEventForm({ onPosted }: { onPosted: (event: CampusEv
               onClick={() => setWhere(key)}
               aria-pressed={where === key}
               className={`flex min-h-[38px] items-center justify-center gap-2 rounded-[9px] text-sm font-semibold transition-colors duration-fast ${
-                where === key ? 'bg-whitman-blue text-white' : 'text-ink-soft hover:text-whitman-blue'
+                where === key ? 'bg-whitman-fill text-white' : 'text-ink-soft hover:text-whitman-blue'
               }`}
             >
               <Icon size={16} aria-hidden="true" />

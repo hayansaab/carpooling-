@@ -1,5 +1,32 @@
+import plugin from 'tailwindcss/plugin';
+import colors from 'tailwindcss/colors';
+
+// Colors are CSS variables (RGB channels) so one class works in both themes;
+// the values live in src/index.css under :root and .dark.
+const v = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
+
+// Tailwind's status palettes (badges, alerts, category tints) flip in dark
+// mode: pale tints become deep ones and deep text becomes pale.
+const FLIPPED = ['red', 'emerald', 'amber', 'slate', 'violet', 'rose', 'lime', 'orange'];
+const FLIP = { 50: 950, 100: 900, 200: 800, 300: 700, 600: 400, 700: 300, 800: 200, 900: 100 };
+const channels = (hex) =>
+  hex.replace('#', '').match(/../g).map((h) => parseInt(h, 16)).join(' ');
+const flippedColors = Object.fromEntries(
+  FLIPPED.map((name) => [name, Object.fromEntries(Object.keys(FLIP).map((shade) => [shade, v(`${name}-${shade}`)]))]),
+);
+const flippedVars = (dark) =>
+  Object.fromEntries(
+    FLIPPED.flatMap((name) =>
+      Object.entries(FLIP).map(([shade, opposite]) => [
+        `--c-${name}-${shade}`,
+        channels(colors[name][dark ? opposite : shade]),
+      ]),
+    ),
+  );
+
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -9,23 +36,30 @@ export default {
       colors: {
         // Whitman College colors
         whitman: {
-          blue: '#002855',      // Primary navy: brand, primary actions
+          blue: v('brand'),     // Navy brand ink: headings, links, active marks (pale blue in dark)
+          fill: v('brand-fill'), // Navy surfaces behind white text: primary buttons, heroes
           gold: '#B5A36A',      // Accent gold: destination markers, small highlights
-          cream: '#F4F6F8',     // Cool off-white page background (name kept for compatibility)
+          cream: v('page'),     // Page background (name kept for compatibility)
           navy: '#001a3a',      // Deep navy: pressed states, login panel
         },
         ink: {
-          DEFAULT: '#1A2333',   // Body text
-          soft: '#4F5B6B',      // Secondary text (≥ 6:1 on off-white)
-          faint: '#8892A0',     // Decorative only, never body text
+          DEFAULT: v('ink'),    // Body text
+          soft: v('ink-soft'),  // Secondary text (≥ 6:1 on the page)
+          faint: v('ink-faint'), // Decorative only, never body text
         },
-        line: '#DCE2E9',        // Hairlines and input borders
+        line: {
+          DEFAULT: v('line'),   // Hairlines and input borders
+          strong: v('line-strong'), // Hovered inputs, dashed drop zones
+        },
+        surface: v('surface'),  // Cards, inputs, header, menus
+        muted: v('muted'),      // Tracks, segmented-control wells, skeletons
         sky: {
-          DEFAULT: '#255FC4',   // Links, focus rings, origin markers
-          50: '#EEF3FC',
+          DEFAULT: v('sky'),    // Links, focus rings, origin markers
+          50: v('sky-50'),
         },
+        ...flippedColors,
         primary: {
-          50: '#e6eef7',
+          50: v('primary-50'),
           100: '#ccddef',
           200: '#99bbdf',
           300: '#6699cf',
@@ -38,14 +72,14 @@ export default {
         },
         accent: {
           50: '#faf9f5',
-          100: '#f5f3eb',
+          100: v('accent-100'),
           200: '#e6e1cc',
           300: '#d4c99e',
           400: '#c4b684',
           500: '#B5A36A',
           600: '#9a8a5a',
           700: '#7f724a',
-          800: '#645a3a',
+          800: v('accent-800'),
           900: '#4a422b',
         },
       },
@@ -65,9 +99,9 @@ export default {
         'panel': '14px',
       },
       boxShadow: {
-        'card': '0 1px 2px rgba(0, 40, 85, 0.06), 0 0 0 1px rgba(0, 40, 85, 0.06)',
-        'raised': '0 10px 28px -10px rgba(0, 40, 85, 0.22), 0 0 0 1px rgba(0, 40, 85, 0.06)',
-        'dialog': '0 24px 60px -16px rgba(0, 26, 58, 0.35)',
+        'card': 'var(--shadow-card)',
+        'raised': 'var(--shadow-raised)',
+        'dialog': 'var(--shadow-dialog)',
       },
       transitionTimingFunction: {
         'out-soft': 'cubic-bezier(0.2, 0.7, 0.2, 1)',
@@ -79,5 +113,9 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    plugin(({ addBase }) => {
+      addBase({ ':root': flippedVars(false), '.dark': flippedVars(true) });
+    }),
+  ],
 }

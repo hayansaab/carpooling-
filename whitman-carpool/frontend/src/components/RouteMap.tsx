@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import { LatLngBoundsExpression } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { LatLng, TILE_ATTRIBUTION, TILE_URL, WHITMAN } from '../utils/mapbox';
+import { LatLng, TILE_ATTRIBUTION, WHITMAN, tileUrl } from '../utils/mapbox';
+import { useTheme } from '../hooks/useTheme';
 
 interface MapStop extends LatLng {
   name: string;
@@ -63,6 +64,7 @@ function ClickToPick({ onPick }: { onPick: (point: LatLng) => void }) {
 }
 
 export default function RouteMap({ route, origin, destination, stops = [], pin, onPick, className = '' }: RouteMapProps) {
+  const { dark } = useTheme();
   const line = route?.map(([lng, lat]) => [lat, lng] as [number, number]) ?? [];
   const framed: LatLng[] = route?.length
     ? route.map(([lng, lat]) => ({ lat, lng }))
@@ -76,7 +78,7 @@ export default function RouteMap({ route, origin, destination, stops = [], pin, 
         scrollWheelZoom={false}
         className={`h-full w-full ${onPick ? 'cursor-crosshair' : ''}`}
       >
-        <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} tileSize={512} zoomOffset={-1} />
+        <TileLayer url={tileUrl(dark)} attribution={TILE_ATTRIBUTION} tileSize={512} zoomOffset={-1} />
         <TrackSize />
         <FitBounds points={framed} />
         {onPick && <ClickToPick onPick={onPick} />}

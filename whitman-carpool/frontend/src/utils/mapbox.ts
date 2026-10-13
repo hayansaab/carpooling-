@@ -225,7 +225,8 @@ export async function townsAlongRoute(route: Route): Promise<TownStop[]> {
   return stops;
 }
 
-/** Leaflet tile layer settings for Mapbox's street map. */
-export const TILE_URL = `${API}/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${TOKEN ?? ''}`;
+/** Leaflet tile URL for Mapbox's street map, or its dark style. */
+export const tileUrl = (dark = false) =>
+  `${API}/styles/v1/mapbox/${dark ? 'dark-v11' : 'streets-v12'}/tiles/512/{z}/{x}/{y}@2x?access_token=${TOKEN ?? ''}`;
 export const TILE_ATTRIBUTION =
   '© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';

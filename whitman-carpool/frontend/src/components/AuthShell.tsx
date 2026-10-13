@@ -22,7 +22,7 @@ export default function AuthShell({ driving, status, children }: AuthShellProps)
 
   return (
     <div className="min-h-screen bg-whitman-cream lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      <aside className="flex flex-col bg-whitman-blue px-4 pt-5 text-white sm:px-8 lg:min-h-screen lg:px-12 lg:pt-10">
+      <aside className="flex flex-col bg-whitman-fill px-4 pt-5 text-white sm:px-8 lg:min-h-screen lg:px-12 lg:pt-10">
         <Wordmark tone="light" />
 
         <div className="mt-auto hidden max-w-md pb-10 lg:block">
@@ -33,7 +33,7 @@ export default function AuthShell({ driving, status, children }: AuthShellProps)
         </div>
 
         <div className="-mx-4 mt-4 bg-[#001a3a] sm:-mx-8 lg:-mx-12 lg:mt-0">
-          <div className="overflow-hidden bg-whitman-blue">
+          <div className="overflow-hidden bg-whitman-fill">
             <RoadScene driving={driving} entrance={entrance} dayNight />
           </div>
           {/* The road continues under the car; status text sits on it. */}

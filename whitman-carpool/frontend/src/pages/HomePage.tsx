@@ -150,7 +150,7 @@ export default function HomePage() {
 
   const tabClass = (active: boolean) =>
     `flex min-h-[40px] items-center gap-2 rounded-control px-4 text-[0.9375rem] font-semibold transition-colors duration-fast ${
-      active ? 'bg-whitman-blue text-white shadow-sm' : 'text-ink-soft hover:text-whitman-blue'
+      active ? 'bg-whitman-fill text-white shadow-sm' : 'text-ink-soft hover:text-whitman-blue'
     }`;
 
   return (
@@ -163,7 +163,7 @@ export default function HomePage() {
           description={header.description}
           actions={
             <div className="flex flex-col gap-2 sm:items-end">
-              <div role="group" aria-label="Show" className="inline-flex w-fit rounded-[12px] border border-line bg-white p-1">
+              <div role="group" aria-label="Show" className="inline-flex w-fit rounded-[12px] border border-line bg-surface p-1">
                 <button type="button" onClick={() => setView('rides')} aria-pressed={view === 'rides'} className={tabClass(view === 'rides')}>
                   <Car size={18} aria-hidden="true" />
                   Rides
@@ -326,7 +326,7 @@ export default function HomePage() {
         id="home-panel"
         ref={panelRef}
         aria-labelledby="home-panel-title"
-        className={`${panelOpen ? 'block' : 'hidden'} mb-8 scroll-mt-24 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-panel lg:border lg:border-line lg:bg-white/60 lg:p-4`}
+        className={`${panelOpen ? 'block' : 'hidden'} mb-8 scroll-mt-24 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-panel lg:border lg:border-line lg:bg-surface/60 lg:p-4`}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>

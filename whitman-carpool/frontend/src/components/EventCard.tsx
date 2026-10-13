@@ -53,7 +53,7 @@ export function AttendeeStack({ event, max = 3 }: { event: CampusEvent; max?: nu
   return (
     <span className="flex -space-x-2" aria-hidden="true">
       {shown.map((p) => (
-        <span key={p.id} className="rounded-full ring-2 ring-white">
+        <span key={p.id} className="rounded-full ring-2 ring-surface">
           <Avatar name={p.name} src={p.avatarUrl} size="sm" />
         </span>
       ))}

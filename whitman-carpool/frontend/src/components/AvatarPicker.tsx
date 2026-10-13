@@ -39,7 +39,7 @@ export default function AvatarPicker({ describedBy }: { describedBy?: string }) 
       <div className="relative">
         <Avatar name={user?.name || '?'} src={user?.avatarUrl} size="xl" />
         {isUploading && (
-          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-white/70">
+          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-surface/70">
             <Spinner className="h-6 w-6" />
           </span>
         )}

@@ -4,7 +4,8 @@ import L, { LatLngBoundsExpression } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Maximize2 } from 'lucide-react';
 import { CampusEvent } from '../types';
-import { LatLng, TILE_ATTRIBUTION, TILE_URL, WHITMAN, mapsEnabled } from '../utils/mapbox';
+import { LatLng, TILE_ATTRIBUTION, WHITMAN, tileUrl, mapsEnabled } from '../utils/mapbox';
+import { useTheme } from '../hooks/useTheme';
 import { CAMPUS_VENUES, isLive, milesFromCampus } from '../utils/events';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { CATEGORY_META } from './EventCard';
@@ -81,7 +82,7 @@ export default function EventsMap(props: EventsMapProps) {
   const far = farAway(placed);
 
   return (
-    <div className={`relative isolate overflow-hidden rounded-panel border border-line bg-[#EAF0F5] ${props.className ?? ''}`}>
+    <div className={`relative isolate overflow-hidden rounded-panel border border-line bg-muted ${props.className ?? ''}`}>
       {mapsEnabled ? (
         <LeafletEvents {...props} placed={placed} scope={scope} />
       ) : (
@@ -92,7 +93,7 @@ export default function EventsMap(props: EventsMapProps) {
         <div
           role="group"
           aria-label="Map area"
-          className="pointer-events-auto inline-flex rounded-[12px] border border-line bg-white/95 p-1 shadow-card backdrop-blur"
+          className="pointer-events-auto inline-flex rounded-[12px] border border-line bg-surface/95 p-1 shadow-card backdrop-blur"
         >
           {SCOPES.map((s) => (
             <button
@@ -101,7 +102,7 @@ export default function EventsMap(props: EventsMapProps) {
               onClick={() => setScope(s.key)}
               aria-pressed={scope === s.key}
               className={`min-h-[34px] rounded-[9px] px-3 text-sm font-semibold transition-colors duration-fast ${
-                scope === s.key ? 'bg-whitman-blue text-white' : 'text-ink-soft hover:text-whitman-blue'
+                scope === s.key ? 'bg-whitman-fill text-white' : 'text-ink-soft hover:text-whitman-blue'
               }`}
             >
               {s.label}
@@ -112,7 +113,7 @@ export default function EventsMap(props: EventsMapProps) {
           <button
             type="button"
             onClick={() => setScope('all')}
-            className="pointer-events-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-line bg-white/95 px-3 text-sm font-semibold text-whitman-blue shadow-card backdrop-blur hover:bg-sky-50"
+            className="pointer-events-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-line bg-surface/95 px-3 text-sm font-semibold text-whitman-blue shadow-card backdrop-blur hover:bg-sky-50"
           >
             <Maximize2 size={14} aria-hidden="true" />
             {far.length} farther out
@@ -172,12 +173,13 @@ function LeafletEvents({
   hoveredId,
   onSelect,
 }: EventsMapProps & { placed: PlacedEvent[]; scope: MapScope }) {
+  const { dark } = useTheme();
   const selected = placed.find((p) => p.event.id === selectedId) ?? null;
   const active = hoveredId ?? selectedId;
   return (
     <MapContainer center={[WHITMAN.lat, WHITMAN.lng]} zoom={14} scrollWheelZoom={false} zoomControl={false} className="h-full w-full">
       <ZoomControl position="bottomright" />
-      <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} tileSize={512} zoomOffset={-1} />
+      <TileLayer url={tileUrl(dark)} attribution={TILE_ATTRIBUTION} tileSize={512} zoomOffset={-1} />
       <Frame scope={scope} placed={placed} />
       <FlyTo point={selected?.point ?? null} />
       {placed.map(({ event, point }) => {
@@ -248,13 +250,13 @@ function SchematicEvents({
       className="relative h-full w-full"
       style={{
         backgroundImage:
-          'linear-gradient(#DCE5EE 1px, transparent 1px), linear-gradient(90deg, #DCE5EE 1px, transparent 1px)',
+          'linear-gradient(rgb(var(--c-line)) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--c-line)) 1px, transparent 1px)',
         backgroundSize: '32px 32px',
       }}
     >
       <div
         aria-hidden="true"
-        className="absolute rounded-[18px] border border-[#C9D8C4] bg-[#E3EEDD]"
+        className="absolute rounded-[18px] border border-[#C9D8C4] bg-[#E3EEDD] dark:border-[#2E4A34] dark:bg-[#1A2C21]"
         style={{
           left: `${campusCorners[0].x}%`,
           top: `${campusCorners[0].y}%`,
@@ -262,7 +264,7 @@ function SchematicEvents({
           height: `${Math.max(campusCorners[1].y - campusCorners[0].y, 2)}%`,
         }}
       >
-        <span className="absolute bottom-1.5 left-2 text-xs font-bold uppercase tracking-[0.08em] text-[#5C7A52]">
+        <span className="absolute bottom-1.5 left-2 text-xs font-bold uppercase tracking-[0.08em] text-[#5C7A52] dark:text-[#8FB58A]">
           Whitman
         </span>
       </div>
@@ -285,7 +287,7 @@ function SchematicEvents({
           >
             <span className="evpin-body" style={{ '--c': CATEGORY_META[event.category].color } as React.CSSProperties} />
             <span
-              className={`pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-white px-2 py-1 text-xs font-bold text-whitman-blue shadow-raised ${
+              className={`pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-surface px-2 py-1 text-xs font-bold text-whitman-blue shadow-raised ${
                 isActive ? 'block' : 'hidden group-hover:block group-focus-visible:block'
               }`}
             >

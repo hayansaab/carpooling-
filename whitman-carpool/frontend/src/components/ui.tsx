@@ -133,8 +133,8 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="animate-fade-in rounded-panel border border-dashed border-[#C7D0DB] px-6 py-12 text-center">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-white text-whitman-blue shadow-card">
+    <div className="animate-fade-in rounded-panel border border-dashed border-line-strong px-6 py-12 text-center">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-surface text-whitman-blue shadow-card">
         {icon}
       </div>
       <h2 className="text-subhead text-whitman-blue">{title}</h2>
@@ -238,12 +238,12 @@ export function RouteLine({
   const lg = size === 'lg';
   const muted = tone === 'dark' ? 'text-ink-soft' : 'text-primary-100';
   const strong = tone === 'dark' ? 'text-whitman-blue' : 'text-white';
-  const road = tone === 'dark' ? 'border-[#B9C4D2]' : 'border-white/40';
+  const road = tone === 'dark' ? 'border-line-strong' : 'border-white/40';
 
   return (
     <div className="flex gap-3">
       <div className={`flex flex-col items-center ${lg ? 'pt-1.5' : 'pt-1'}`} aria-hidden="true">
-        <span className={`rounded-full border-2 border-sky bg-white ${lg ? 'h-3.5 w-3.5' : 'h-3 w-3'}`} />
+        <span className={`rounded-full border-2 border-sky bg-surface ${lg ? 'h-3.5 w-3.5' : 'h-3 w-3'}`} />
         <span className={`my-1 w-0 flex-1 border-l-2 border-dotted ${road}`} />
         <svg width={lg ? 16 : 14} height={lg ? 20 : 17} viewBox="0 0 14 17" className="shrink-0">
           <path d="M7 16.5S1 10.6 1 6.6a6 6 0 1 1 12 0c0 4-6 9.9-6 9.9Z" fill="#B5A36A" />
@@ -263,7 +263,7 @@ export function RouteLine({
           {dest.code && (
             <span
               className={`ml-2 inline-block translate-y-[-2px] rounded px-1.5 py-0.5 align-middle text-xs font-bold tracking-wide ${
-                tone === 'dark' ? 'bg-whitman-blue text-white' : 'bg-white text-whitman-blue'
+                tone === 'dark' ? 'bg-whitman-fill text-white' : 'bg-surface text-whitman-blue'
               }`}
             >
               {dest.code}
@@ -488,7 +488,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={`dialog-panel relative max-h-[92vh] w-full overflow-y-auto rounded-t-panel bg-white p-6 shadow-dialog outline-none sm:rounded-panel ${
+        className={`dialog-panel relative max-h-[92vh] w-full overflow-y-auto rounded-t-panel bg-surface p-6 shadow-dialog outline-none sm:rounded-panel ${
           size === 'sm' ? 'sm:max-w-sm' : 'sm:max-w-lg'
         }`}
       >
@@ -551,7 +551,7 @@ export function ConfirmDialog({
           type="button"
           onClick={onConfirm}
           disabled={busy}
-          className="btn bg-red-700 text-white hover:bg-red-800"
+          className="btn bg-[#B91C1C] text-white hover:bg-[#991B1B]"
         >
           {busy && <Spinner />}
           {confirmLabel}

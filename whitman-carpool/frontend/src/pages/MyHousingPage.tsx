@@ -252,7 +252,7 @@ export default function MyHousingPage() {
           <div
             role="tablist"
             aria-label="My housing"
-            className="mb-6 flex gap-1 overflow-x-auto rounded-control bg-[#E7EBF0] p-1 sm:inline-flex"
+            className="mb-6 flex gap-1 overflow-x-auto rounded-control bg-muted p-1 sm:inline-flex"
           >
             {tabs.map(({ id, label, icon: Icon, count }) => {
               const selected = activeTab === id;
@@ -268,14 +268,14 @@ export default function MyHousingPage() {
                   onClick={() => setActiveTab(id)}
                   onKeyDown={onTabKeyDown}
                   className={`flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2.5 sm:px-4 text-[0.9375rem] font-semibold transition-all duration-base ease-out-soft sm:flex-none ${
-                    selected ? 'bg-white text-whitman-blue shadow-card' : 'text-ink-soft hover:text-whitman-blue'
+                    selected ? 'bg-surface text-whitman-blue shadow-card' : 'text-ink-soft hover:text-whitman-blue'
                   }`}
                 >
                   <Icon size={17} className="hidden sm:block" aria-hidden="true" />
                   {label}
                   <span
                     className={`min-w-[1.5rem] rounded-full px-1.5 text-xs leading-5 ${
-                      selected ? 'bg-whitman-blue text-white' : 'bg-white/70 text-ink-soft'
+                      selected ? 'bg-whitman-fill text-white' : 'bg-surface/70 text-ink-soft'
                     }`}
                   >
                     {count}

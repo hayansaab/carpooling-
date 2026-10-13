@@ -1,8 +1,9 @@
 import { RefObject, useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, CalendarCheck, CalendarDays, Car, Check, ChevronDown, ChevronRight, Home, House, ListChecks, LogOut, Menu, Store, User } from 'lucide-react';
+import { BarChart3, CalendarCheck, CalendarDays, Car, Check, ChevronDown, ChevronRight, Home, House, ListChecks, LogOut, Menu, Moon, Store, Sun, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Wordmark } from './ui';
+import { useTheme } from '../hooks/useTheme';
 
 type Section = 'carpool' | 'housing' | 'marketplace' | 'events';
 
@@ -110,7 +111,7 @@ function ServicesMenu({ current }: { current: Section }) {
       {open && (
         <div
           id={menuId}
-          className="menu-enter absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-panel bg-white p-2 shadow-raised"
+          className="menu-enter absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-panel bg-surface p-2 shadow-raised"
         >
           <p className="px-3 pb-2 pt-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-soft">
             Quack
@@ -121,7 +122,7 @@ function ServicesMenu({ current }: { current: Section }) {
               <>
                 <span
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-                    isCurrent ? 'bg-whitman-blue text-white' : 'bg-whitman-cream text-whitman-blue'
+                    isCurrent ? 'bg-whitman-fill text-white' : 'bg-whitman-cream text-whitman-blue'
                   }`}
                 >
                   <Icon size={20} aria-hidden="true" />
@@ -202,7 +203,7 @@ function AccountMenu() {
       {open && (
         <div
           id={menuId}
-          className="menu-enter absolute right-0 top-full z-50 mt-2 w-64 rounded-panel bg-white p-2 shadow-raised"
+          className="menu-enter absolute right-0 top-full z-50 mt-2 w-64 rounded-panel bg-surface p-2 shadow-raised"
         >
           <div className="border-b border-line px-3 pb-3 pt-2">
             <p className="truncate font-semibold text-ink">{user?.name}</p>
@@ -237,6 +238,22 @@ function AccountMenu() {
   );
 }
 
+function ThemeToggle() {
+  const { dark, toggle } = useTheme();
+  const Icon = dark ? Sun : Moon;
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+      title={dark ? 'Light mode' : 'Dark mode'}
+      className="flex h-11 w-11 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-whitman-blue/5 hover:text-whitman-blue"
+    >
+      <Icon size={20} aria-hidden="true" />
+    </button>
+  );
+}
+
 export default function Layout() {
   const { pathname } = useLocation();
   const section = sectionFor(pathname) ?? rememberedSection();
@@ -262,12 +279,12 @@ export default function Layout() {
     <div className="flex min-h-screen flex-col bg-whitman-cream">
       <a
         href="#main"
-        className="sr-only z-[70] rounded-control bg-white px-4 py-2 font-semibold text-whitman-blue shadow-raised focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        className="sr-only z-[70] rounded-control bg-surface px-4 py-2 font-semibold text-whitman-blue shadow-raised focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-50 border-b border-line bg-white">
+      <header className="sticky top-0 z-50 border-b border-line bg-surface">
         <div className="flex h-16 items-center gap-6 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
             <ServicesMenu current={section} />
@@ -303,7 +320,8 @@ export default function Layout() {
             ))}
           </nav>
 
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeToggle />
             <AccountMenu />
           </div>
         </div>
@@ -321,7 +339,7 @@ export default function Layout() {
       {/* Thumb-reach navigation on phones */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="grid grid-cols-2">
           {nav.map(({ to, short, icon: Icon, alsoActiveOn, end }) => (

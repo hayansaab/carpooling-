@@ -155,7 +155,7 @@ export default function ItemCard({ item, style, preview = false }: { item: Item;
           </span>
         )}
         {item.status === 'RESERVED' && (
-          <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+          <span className="absolute right-3 top-3 rounded-full bg-surface/95 px-2.5 py-0.5 text-xs font-bold text-amber-900">
             On hold
           </span>
         )}

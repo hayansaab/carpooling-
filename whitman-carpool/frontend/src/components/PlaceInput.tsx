@@ -102,7 +102,7 @@ export default function PlaceInput({ id, label, value, place, onChange, placehol
             <ul
               id={listId}
               role="listbox"
-              className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden rounded-control border border-line bg-white py-1 shadow-raised"
+              className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden rounded-control border border-line bg-surface py-1 shadow-raised"
             >
               {suggestions.map((s, i) => (
                 <li

@@ -213,7 +213,7 @@ export default function PostListingPage({ embedded = false, kind, onPosted }: Po
   const pairGrid = embedded ? 'grid gap-5' : 'grid gap-5 sm:grid-cols-2';
   const segClass = (active: boolean) =>
     `flex min-h-[40px] flex-1 items-center justify-center rounded-control px-4 text-[0.9375rem] font-semibold transition-colors duration-fast ${
-      active ? 'bg-whitman-blue text-white shadow-sm' : 'text-ink-soft hover:text-whitman-blue'
+      active ? 'bg-whitman-fill text-white shadow-sm' : 'text-ink-soft hover:text-whitman-blue'
     }`;
 
   const preview: Listing = {
@@ -274,7 +274,7 @@ export default function PostListingPage({ embedded = false, kind, onPosted }: Po
               {wanted ? 'What you’re looking for' : 'The place'}
             </h2>
             {!kind && !editing && (
-              <div role="group" aria-label="Kind of listing" className="flex rounded-[12px] border border-line bg-white p-1">
+              <div role="group" aria-label="Kind of listing" className="flex rounded-[12px] border border-line bg-surface p-1">
                 <button type="button" onClick={() => setType('ROOM')} aria-pressed={type === 'ROOM'} className={segClass(type === 'ROOM')}>
                   Room
                 </button>

@@ -15,6 +15,60 @@
   --ease-in-out: cubic-bezier(0.6, 0, 0.3, 1);
 }
 
+/*
+ * Color tokens as RGB channels, consumed by tailwind.config.js. The .dark
+ * class on <html> is set before first paint by the script in index.html.
+ */
+:root {
+  color-scheme: light;
+  --c-page: 244 246 248;
+  --c-surface: 255 255 255;
+  --c-muted: 231 235 240;
+  --c-ink: 26 35 51;
+  --c-ink-soft: 79 91 107;
+  --c-ink-faint: 136 146 160;
+  --c-line: 220 226 233;
+  --c-line-strong: 195 204 215;
+  --c-brand: 0 40 85;
+  --c-brand-fill: 0 40 85;
+  --c-brand-fill-hover: 11 58 115;
+  --c-sky: 37 95 196;
+  --c-sky-50: 238 243 252;
+  --c-primary-50: 230 238 247;
+  --c-accent-100: 245 243 235;
+  --c-accent-800: 100 90 58;
+  --c-selection: 204 221 239;
+  --shimmer: rgba(255, 255, 255, 0.6);
+  --shadow-card: 0 1px 2px rgba(0, 40, 85, 0.06), 0 0 0 1px rgba(0, 40, 85, 0.06);
+  --shadow-raised: 0 10px 28px -10px rgba(0, 40, 85, 0.22), 0 0 0 1px rgba(0, 40, 85, 0.06);
+  --shadow-dialog: 0 24px 60px -16px rgba(0, 26, 58, 0.35);
+}
+
+.dark {
+  color-scheme: dark;
+  --c-page: 11 18 32;
+  --c-surface: 19 28 43;
+  --c-muted: 30 41 59;
+  --c-ink: 230 235 242;
+  --c-ink-soft: 160 172 189;
+  --c-ink-faint: 107 120 138;
+  --c-line: 42 54 72;
+  --c-line-strong: 61 76 97;
+  --c-brand: 157 189 235;
+  --c-brand-fill: 30 76 135;
+  --c-brand-fill-hover: 42 92 158;
+  --c-sky: 120 174 227;
+  --c-sky-50: 22 36 58;
+  --c-primary-50: 24 37 58;
+  --c-accent-100: 42 38 26;
+  --c-accent-800: 212 201 158;
+  --c-selection: 30 76 135;
+  --shimmer: rgba(255, 255, 255, 0.06);
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-raised: 0 12px 30px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-dialog: 0 24px 60px -16px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
 @layer base {
   html {
     font-family: 'Overpass', system-ui, sans-serif;
@@ -35,12 +89,12 @@
   }
 
   :focus-visible {
-    outline: 2px solid theme('colors.sky.DEFAULT');
+    outline: 2px solid rgb(var(--c-sky));
     outline-offset: 2px;
   }
 
   ::selection {
-    background: theme('colors.primary.100');
+    background: rgb(var(--c-selection));
   }
 }
 
@@ -67,11 +121,11 @@
   }
 
   .btn-primary {
-    @apply btn bg-whitman-blue text-white shadow-[0_1px_0_rgba(0,0,0,0.12)] hover:bg-[#0B3A73] disabled:hover:bg-whitman-blue;
+    @apply btn bg-whitman-fill text-white shadow-[0_1px_0_rgba(0,0,0,0.12)] hover:bg-[rgb(var(--c-brand-fill-hover))] disabled:hover:bg-whitman-fill;
   }
 
   .btn-secondary {
-    @apply btn border border-line bg-white text-whitman-blue hover:border-whitman-blue/40 hover:bg-sky-50;
+    @apply btn border border-line bg-surface text-whitman-blue hover:border-whitman-blue/40 hover:bg-sky-50;
   }
 
   .btn-accent {
@@ -83,7 +137,7 @@
   }
 
   .btn-danger {
-    @apply btn border border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50;
+    @apply btn border border-red-200 bg-surface text-red-700 hover:border-red-300 hover:bg-red-50;
   }
 
   .btn-icon {
@@ -92,7 +146,7 @@
 
   /* Surfaces */
   .card {
-    @apply rounded-panel bg-white shadow-card;
+    @apply rounded-panel bg-surface shadow-card;
   }
 
   .card-hover {
@@ -108,13 +162,13 @@
 
   /* Forms */
   .input {
-    @apply min-h-[44px] w-full rounded-control border border-line bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-faint;
+    @apply min-h-[44px] w-full rounded-control border border-line bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-ink-faint;
     transition:
       border-color var(--dur-fast) var(--ease-out),
       box-shadow var(--dur-fast) var(--ease-out);
   }
   .input:hover:not(:disabled):not(:focus) {
-    @apply border-[#C3CCD7];
+    @apply border-line-strong;
   }
   .input:focus {
     @apply border-sky outline-none;
@@ -162,8 +216,8 @@
 
   /* Skeleton shimmer for loading placeholders */
   .skeleton {
-    @apply rounded-md bg-[#E6EBF0];
-    background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+    @apply rounded-md bg-muted;
+    background-image: linear-gradient(90deg, transparent, var(--shimmer), transparent);
     background-size: 200% 100%;
     background-repeat: no-repeat;
     animation: shimmer 1.4s linear infinite;
@@ -377,6 +431,46 @@
   font-weight: 700;
   color: #002855;
   box-shadow: 0 4px 12px rgba(0, 26, 58, 0.2);
+}
+
+/* Leaflet ships light-only chrome; match it to the dark surfaces. */
+.dark .leaflet-container {
+  background: rgb(var(--c-muted));
+}
+.dark .leaflet-bar a {
+  background: rgb(var(--c-surface));
+  border-color: rgb(var(--c-line));
+  color: rgb(var(--c-ink));
+}
+.dark .leaflet-bar a:hover {
+  background: rgb(var(--c-muted));
+}
+.dark .leaflet-control-attribution {
+  background: rgb(var(--c-surface) / 0.8);
+  color: rgb(var(--c-ink-soft));
+}
+.dark .leaflet-control-attribution a {
+  color: rgb(var(--c-sky));
+}
+.dark .leaflet-tooltip {
+  background: rgb(var(--c-surface));
+  border-color: rgb(var(--c-line));
+  color: rgb(var(--c-ink));
+}
+.dark .leaflet-tooltip-top::before {
+  border-top-color: rgb(var(--c-surface));
+}
+.dark .leaflet-tooltip-bottom::before {
+  border-bottom-color: rgb(var(--c-surface));
+}
+.dark .leaflet-tooltip-left::before {
+  border-left-color: rgb(var(--c-surface));
+}
+.dark .leaflet-tooltip-right::before {
+  border-right-color: rgb(var(--c-surface));
+}
+.dark .leaflet-tooltip.evpin-label {
+  color: rgb(var(--c-brand));
 }
 
 @media (prefers-reduced-motion: reduce) {

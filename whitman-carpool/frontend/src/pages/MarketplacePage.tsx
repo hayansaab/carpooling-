@@ -104,8 +104,8 @@ export default function MarketplacePage() {
   const chipClass = (active: boolean) =>
     `inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.9375rem] font-semibold transition-colors duration-fast ${
       active
-        ? 'bg-whitman-blue text-white shadow-sm'
-        : 'border border-line bg-white text-ink-soft hover:border-whitman-blue hover:text-whitman-blue'
+        ? 'bg-whitman-fill text-white shadow-sm'
+        : 'border border-line bg-surface text-ink-soft hover:border-whitman-blue hover:text-whitman-blue'
     }`;
 
   const heading = category ? CATEGORY_LABELS[category] : 'Marketplace';
@@ -255,7 +255,7 @@ export default function MarketplacePage() {
         id="marketplace-panel"
         ref={panelRef}
         aria-labelledby="marketplace-panel-title"
-        className={`${panelOpen ? 'block' : 'hidden'} mb-8 scroll-mt-24 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-panel lg:border lg:border-line lg:bg-white/60 lg:p-4`}
+        className={`${panelOpen ? 'block' : 'hidden'} mb-8 scroll-mt-24 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-panel lg:border lg:border-line lg:bg-surface/60 lg:p-4`}
       >
         <div className="mb-4">
           <h2 id="marketplace-panel-title" className="text-subhead">

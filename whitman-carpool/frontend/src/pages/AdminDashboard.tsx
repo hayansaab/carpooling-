@@ -26,7 +26,7 @@ function BarList({
               {row.suffix}
             </span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-[#E7EBF0]">
+          <div className="h-2 overflow-hidden rounded-full bg-muted">
             <div
               className={`h-full origin-left rounded-full ${color} animate-[grow_600ms_var(--ease-out)_backwards]`}
               style={{ width: `${(row.count / max) * 100}%` }}
@@ -131,7 +131,7 @@ export default function AdminDashboard() {
 
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-panel bg-line shadow-card lg:grid-cols-3">
         {overview.map((item) => (
-          <div key={item.label} className="bg-white p-5 sm:p-6">
+          <div key={item.label} className="bg-surface p-5 sm:p-6">
             <dt className="text-sm text-ink-soft">{item.label}</dt>
             <dd className="mt-1 text-[1.75rem] font-bold leading-tight text-whitman-blue">{item.value}</dd>
             {item.note && <dd className="text-sm text-ink-soft">{item.note}</dd>}
@@ -145,7 +145,7 @@ export default function AdminDashboard() {
             Top destinations
           </h2>
           <BarList
-            color="bg-whitman-blue"
+            color="bg-whitman-fill"
             rows={stats.topDestinations.slice(0, 5).map((d) => ({ label: d.destination, count: d.count }))}
           />
         </section>
@@ -187,7 +187,7 @@ export default function AdminDashboard() {
                   <div className="flex w-full flex-1 flex-col items-center justify-end gap-1 border-b border-line">
                     <span className="text-xs font-semibold text-ink-soft">{month.count}</span>
                     <div
-                      className="w-full max-w-[48px] origin-bottom rounded-t-md bg-whitman-blue animate-[rise_600ms_var(--ease-out)_backwards]"
+                      className="w-full max-w-[48px] origin-bottom rounded-t-md bg-whitman-fill animate-[rise_600ms_var(--ease-out)_backwards]"
                       style={{ height: `${Math.max((month.count / maxMonth) * 85, 2)}%` }}
                     />
                   </div>

@@ -197,8 +197,8 @@ export default function PostItemPage({ embedded = false, onPosted, defaultCatego
   const tileClass = (active: boolean) =>
     `flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-control border px-1 py-2 text-xs font-semibold transition-colors duration-fast ${
       active
-        ? 'border-whitman-blue bg-whitman-blue text-white shadow-sm'
-        : 'border-line bg-white text-ink-soft hover:border-whitman-blue hover:text-whitman-blue'
+        ? 'border-whitman-fill bg-whitman-fill text-white shadow-sm'
+        : 'border-line bg-surface text-ink-soft hover:border-whitman-blue hover:text-whitman-blue'
     }`;
 
   const preview: Item = {

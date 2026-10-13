@@ -225,7 +225,7 @@ export default function RideDetailsPage() {
       <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* Trip */}
         <article className="card overflow-hidden">
-          <header className="bg-whitman-blue px-6 pb-7 pt-6 text-white sm:px-8">
+          <header className="bg-whitman-fill px-6 pb-7 pt-6 text-white sm:px-8">
             <p className="mb-5 text-primary-100">
               {formatLongDate(ride.departureDate)} at{' '}
               <span className="font-semibold text-white">{formatTime(ride.departureTime)}</span>
@@ -547,7 +547,7 @@ export default function RideDetailsPage() {
 
       {/* On phones the seat panel sits below the trip, so keep the main action in reach. */}
       {canClaim && (
-        <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-white px-4 py-3 md:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-surface px-4 py-3 md:hidden">
           <button
             type="button"
             onClick={handleClaimSeat}

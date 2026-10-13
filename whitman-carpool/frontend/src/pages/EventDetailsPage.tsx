@@ -86,7 +86,7 @@ export default function EventDetailsPage() {
         {back}
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="card overflow-hidden">
-            <div className="h-48 bg-whitman-blue/90" />
+            <div className="h-48 bg-whitman-fill/90" />
             <div className="space-y-3 p-8">
               <div className="skeleton h-5 w-1/3" />
               <div className="skeleton h-4 w-full" />
@@ -176,7 +176,7 @@ export default function EventDetailsPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <article className="card overflow-hidden">
-          <header className="relative bg-whitman-blue px-6 pb-7 pt-6 text-white sm:px-8">
+          <header className="relative bg-whitman-fill px-6 pb-7 pt-6 text-white sm:px-8">
             <div className="mb-4 flex flex-wrap items-center gap-2 text-primary-100">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-sm font-semibold text-white">
                 <Icon size={14} aria-hidden="true" />
@@ -314,7 +314,7 @@ export default function EventDetailsPage() {
 
       {/* Thumb-reach RSVP on phones, above the bottom nav */}
       {!over && (
-        <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-white px-4 py-3 md:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-surface px-4 py-3 md:hidden">
           {rsvpButtons(true)}
         </div>
       )}
