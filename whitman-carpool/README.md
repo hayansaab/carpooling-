@@ -64,9 +64,8 @@ psql -c "CREATE DATABASE whitman_carpool;"
 cd backend
 cp .env.example .env
 
-# Edit .env with your database URL and secrets
-# DATABASE_URL="postgresql://username:password@localhost:5432/whitman_carpool"
-# JWT_SECRET="your-secure-secret-key"
+# Edit .env with your database URL, and generate a JWT secret with:
+#   openssl rand -base64 48
 ```
 
 ### 4. Run Database Migrations
@@ -83,7 +82,7 @@ cd backend
 npm run db:seed
 ```
 
-This creates an admin (`sustainability@whitman.edu`) and two test users, and prints their password when it finishes (set `SEED_PASSWORD` to choose one). It deletes every table first, so it refuses to run against a non-local database.
+This creates an admin and two test users, and prints their logins when it finishes. It deletes every table first, so it refuses to run against a non-local database.
 
 ### 6. Start Development Servers
 
@@ -107,7 +106,8 @@ root `vercel.json` builds `whitman-carpool/backend` as an Express service and
 backend, and all other paths go to the frontend. The frontend's own rewrite
 serves `index.html` for client-side routes such as `/rides/123`.
 
-Set `DATABASE_URL` and `JWT_SECRET` in the Vercel project environment. Set
+Set `DATABASE_URL` and `JWT_SECRET` (a random value of 32+ characters, e.g. from
+`openssl rand -base64 48`) in the Vercel project environment as sensitive variables. Set
 `RESEND_API_KEY` and `RESEND_FROM` if email verification is enabled. Before the
 first deployment against a new database, apply the checked-in migrations with
 `npx prisma migrate deploy` from `whitman-carpool/backend` using that database's
