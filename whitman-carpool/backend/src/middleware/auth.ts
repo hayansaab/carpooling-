@@ -9,6 +9,7 @@ export interface AuthenticatedRequest extends Request {
     name: string;
     isAdmin: boolean;
     isVerified: boolean;
+    avatarUrl: string | null;
   };
 }
 
@@ -25,7 +26,7 @@ export const authMiddleware = async (
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { userId: string };
+    const decoded = jwt.verify(token, process.env.JWT_SECRET!, { algorithms: ['HS256'] }) as { userId: string; tv?: number };
     
     const prisma: PrismaClient = req.app.locals.prisma;
     const user = await prisma.user.findUnique({
@@ -36,6 +37,8 @@ export const authMiddleware = async (
         name: true,
         isAdmin: true,
         isVerified: true,
+        avatarUrl: true,
+        tokenVersion: true,
       },
     });
 
@@ -43,7 +46,13 @@ export const authMiddleware = async (
       return res.status(401).json({ error: 'User not found' });
     }
 
-    req.user = user;
+    // Tokens from before tokenVersion existed carry no tv and count as version 0
+    if (!user.isVerified || (decoded.tv ?? 0) !== user.tokenVersion) {
+      return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
+    }
+
+    const { tokenVersion, ...rest } = user;
+    req.user = rest;
     next();
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError) {

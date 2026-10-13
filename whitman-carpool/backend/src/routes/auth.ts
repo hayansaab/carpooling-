@@ -1,63 +1,108 @@
 import { Router, Request, Response } from 'express';
+import { randomInt, timingSafeEqual } from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, User } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { sendVerificationEmail, sendPasswordResetEmail, EmailSendError } from '../services/email.js';
+import { consume, clearLimit, clientIp, tooMany, LIMITS } from '../services/rateLimit.js';
 
 const router = Router();
 
 // Validation schemas
 const registerSchema = z.object({
-  email: z.string().email().refine(
+  email: z.string().email().max(254).refine(
     (email) => email.endsWith('@whitman.edu'),
     { message: 'Must use a Whitman College email address' }
   ),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  name: z.string().min(2, 'Name must be at least 2 characters'),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  name: z.string().min(2, 'Name must be at least 2 characters').max(100),
   classYear: z.number().int().min(2020).max(2030).optional(),
-  major: z.string().optional(),
-  pronouns: z.string().optional(),
+  major: z.string().max(100).optional(),
+  pronouns: z.string().max(50).optional(),
 });
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string(),
+  email: z.string().email().max(254),
+  password: z.string().max(128),
 });
 
-// Generate JWT token
-const generateToken = (userId: string): string => {
+// Bcrypt hash of a throwaway password, compared against when the account doesn't exist
+// so a failed login takes the same time either way.
+const DUMMY_HASH = '$2a$12$ll8hcV3.TAendJPtzFNwJOp7aDuPhLZ11T41KQ8Zy9l3XEJj2Ogny';
+
+const MAX_CODE_ATTEMPTS = 5;
+
+// The token carries tokenVersion so bumping it (e.g. on password reset) signs out old sessions
+const generateToken = (user: { id: string; tokenVersion: number }): string => {
   return jwt.sign(
-    { userId },
+    { userId: user.id, tv: user.tokenVersion },
     process.env.JWT_SECRET!,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' } as jwt.SignOptions
+    { expiresIn: process.env.JWT_EXPIRES_IN || '7d', algorithm: 'HS256' } as jwt.SignOptions
   );
 };
 
-// Reuse the user's current code while it still has a couple of minutes left, so that
+// Reuse the user's current code while it still has a couple of minutes and guesses left, so that
 // requesting another email (e.g. signing in twice) doesn't invalidate the code already sent.
 const issueCode = async (
   prisma: PrismaClient,
-  user: { id: string; verificationCode: string | null; verificationCodeExpiresAt: Date | null }
+  user: Pick<User, 'id' | 'verificationCode' | 'verificationCodeExpiresAt' | 'verificationAttempts'>
 ): Promise<string> => {
   if (
     user.verificationCode &&
+    user.verificationAttempts < MAX_CODE_ATTEMPTS &&
     user.verificationCodeExpiresAt &&
     user.verificationCodeExpiresAt.getTime() - Date.now() > 2 * 60 * 1000
   ) {
     return user.verificationCode;
   }
-  const code = Math.floor(100000 + Math.random() * 900000).toString();
+  const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
   await prisma.user.update({
     where: { id: user.id },
     data: {
       verificationCode: code,
+      verificationAttempts: 0,
       verificationCodeExpiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 mins
     }
   });
   return code;
 };
+
+// Each code email counts against a per-user budget, checked before a code is issued so
+// asking for new codes can't be used to refill the guess allowance.
+const mayEmailCode = async (prisma: PrismaClient, userId: string, purpose: 'verify' | 'reset') =>
+  (await consume(prisma, `send-code:${purpose}:${userId}`, LIMITS.sendCode)).allowed;
+
+const codesMatch = (stored: string, given: string) =>
+  stored.length === given.length && timingSafeEqual(Buffer.from(stored), Buffer.from(given));
+
+// Uses up one guess before comparing; the conditional update keeps parallel guesses within the cap.
+const checkCode = async (
+  prisma: PrismaClient,
+  user: User | null,
+  code: string
+): Promise<'ok' | 'invalid' | 'expired' | 'locked'> => {
+  if (!user?.verificationCode) return 'invalid';
+  if (!user.verificationCodeExpiresAt || user.verificationCodeExpiresAt <= new Date()) return 'expired';
+  const { count } = await prisma.user.updateMany({
+    where: { id: user.id, verificationCode: user.verificationCode, verificationAttempts: { lt: MAX_CODE_ATTEMPTS } },
+    data: { verificationAttempts: { increment: 1 } },
+  });
+  if (count === 0) return 'locked';
+  return codesMatch(user.verificationCode, code) ? 'ok' : 'invalid';
+};
+
+// /verify and /reset-password share these counters, across every code a user is sent.
+// Returns seconds to wait, or 0 if the check may go ahead.
+const codeCheckWait = async (prisma: PrismaClient, req: Request, email: string): Promise<number> => {
+  const ip = await consume(prisma, `code-check:ip:${clientIp(req)}`, LIMITS.codeCheckIp);
+  if (!ip.allowed) return ip.retryAfterSec;
+  const byEmail = await consume(prisma, `code-check:email:${email.toLowerCase()}`, LIMITS.codeCheckEmail);
+  return byEmail.allowed ? 0 : byEmail.retryAfterSec;
+};
+
+const loginKey = (email: string) => `login:email:${email.toLowerCase()}`;
 
 // POST /auth/register
 router.post('/register', async (req: Request, res: Response) => {
@@ -73,6 +118,9 @@ router.post('/register', async (req: Request, res: Response) => {
     }
 
     const { email, password, name, classYear, major, pronouns } = validation.data;
+
+    const ipHit = await consume(prisma, `register:ip:${clientIp(req)}`, LIMITS.registerIp);
+    if (!ipHit.allowed) return tooMany(res, ipHit.retryAfterSec);
 
     // Check if user exists
     const existingUser = await prisma.user.findUnique({
@@ -110,7 +158,7 @@ router.post('/register', async (req: Request, res: Response) => {
       },
     });
 
-    const code = await issueCode(prisma, { id: user.id, verificationCode: null, verificationCodeExpiresAt: null });
+    const code = await issueCode(prisma, { id: user.id, verificationCode: null, verificationCodeExpiresAt: null, verificationAttempts: 0 });
     try {
       await sendVerificationEmail(user.email, code);
     } catch (error) {
@@ -148,12 +196,21 @@ router.post('/login', async (req: Request, res: Response) => {
 
     const { email, password } = validation.data;
 
+    const ipHit = await consume(prisma, `login:ip:${clientIp(req)}`, LIMITS.loginIp);
+    if (!ipHit.allowed) return tooMany(res, ipHit.retryAfterSec);
+    // Counted up front so a parallel burst can't slip past; cleared on a correct password
+    const emailHit = await consume(prisma, loginKey(email), LIMITS.loginEmail);
+    if (!emailHit.allowed) {
+      return tooMany(res, emailHit.retryAfterSec, 'Too many sign-in attempts. Try again in a few minutes or reset your password.');
+    }
+
     // Find user
     const user = await prisma.user.findUnique({
       where: { email },
     });
 
     if (!user) {
+      await bcrypt.compare(password, DUMMY_HASH);
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
@@ -163,18 +220,23 @@ router.post('/login', async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
+    await clearLimit(prisma, loginKey(email));
+
     // Check if verified
     if (!user.isVerified) {
-      const code = await issueCode(prisma, user);
-      try {
-        await sendVerificationEmail(user.email, code);
-      } catch (error) {
-        if (error instanceof EmailSendError) {
-          return res.status(502).json({
-            error: "We couldn't send your verification email. Please try again in a few minutes.",
-          });
+      // Past the email budget, the code already sent is still the one to use
+      if (await mayEmailCode(prisma, user.id, 'verify')) {
+        const code = await issueCode(prisma, user);
+        try {
+          await sendVerificationEmail(user.email, code);
+        } catch (error) {
+          if (error instanceof EmailSendError) {
+            return res.status(502).json({
+              error: "We couldn't send your verification email. Please try again in a few minutes.",
+            });
+          }
+          throw error;
         }
-        throw error;
       }
 
 
@@ -185,7 +247,7 @@ router.post('/login', async (req: Request, res: Response) => {
       });
     }
 
-    const token = generateToken(user.id);
+    const token = generateToken(user);
 
     res.json({
       message: 'Login successful',
@@ -209,7 +271,7 @@ router.post('/login', async (req: Request, res: Response) => {
 });
 
 const verifySchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().max(254),
   code: z.string().length(6),
 });
 
@@ -228,37 +290,41 @@ router.post('/verify', async (req: Request, res: Response) => {
 
     const { email, code } = validation.data;
 
+    const wait = await codeCheckWait(prisma, req, email);
+    if (wait) return tooMany(res, wait);
+
     const user = await prisma.user.findUnique({
       where: { email },
     });
 
-    if (!user) {
-      return res.status(400).json({ error: 'Invalid user' });
+    // Unknown and already-verified accounts get the same answer as a wrong code
+    const result = await checkCode(prisma, user && !user.isVerified ? user : null, code);
+    if (result === 'locked') {
+      return res.status(400).json({ error: 'Too many incorrect codes. Sign in again to get a new code.' });
     }
-
-    if (user.isVerified) {
-      return res.status(400).json({ error: 'User already verified' });
+    if (result === 'expired') {
+      return res.status(400).json({ error: 'Verification code expired' });
     }
-
-    if (user.verificationCode !== code) {
+    if (result === 'invalid') {
       return res.status(400).json({ error: 'Invalid verification code' });
     }
 
-    if (!user.verificationCodeExpiresAt || user.verificationCodeExpiresAt < new Date()) {
-      return res.status(400).json({ error: 'Verification code expired' });
-    }
-
-    // Verify user
-    const updatedUser = await prisma.user.update({
-      where: { id: user.id },
+    // Verify user; conditional on the code so it can only be used once
+    const { count } = await prisma.user.updateMany({
+      where: { id: user!.id, verificationCode: user!.verificationCode },
       data: {
         isVerified: true,
         verificationCode: null,
         verificationCodeExpiresAt: null,
+        verificationAttempts: 0,
       },
     });
+    if (count === 0) {
+      return res.status(400).json({ error: 'Invalid verification code' });
+    }
+    const updatedUser = await prisma.user.findUniqueOrThrow({ where: { id: user!.id } });
 
-    const token = generateToken(updatedUser.id);
+    const token = generateToken(updatedUser);
 
     res.json({
       message: 'Verification successful',
@@ -282,13 +348,13 @@ router.post('/verify', async (req: Request, res: Response) => {
 });
 
 const forgotPasswordSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().max(254),
 });
 
 const resetPasswordSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().max(254),
   code: z.string().length(6),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
 
 // POST /auth/forgot-password
@@ -306,12 +372,16 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
 
     const { email } = validation.data;
 
+    const ipHit = await consume(prisma, `forgot:ip:${clientIp(req)}`, LIMITS.forgotIp);
+    if (!ipHit.allowed) return tooMany(res, ipHit.retryAfterSec);
+
     const user = await prisma.user.findUnique({
       where: { email },
     });
 
-    // Respond the same way whether or not the account exists, so this can't be used to look up emails
-    if (user) {
+    // Respond the same way whether or not the account exists, so this can't be used to look up emails.
+    // Past the email budget, the code already sent is still the one to use.
+    if (user && (await mayEmailCode(prisma, user.id, 'reset'))) {
       const code = await issueCode(prisma, user);
       await sendPasswordResetEmail(user.email, code);
     }
@@ -338,32 +408,46 @@ router.post('/reset-password', async (req: Request, res: Response) => {
 
     const { email, code, password } = validation.data;
 
+    const wait = await codeCheckWait(prisma, req, email);
+    if (wait) return tooMany(res, wait);
+
     const user = await prisma.user.findUnique({
       where: { email },
     });
 
-    if (!user || !user.verificationCode || user.verificationCode !== code) {
-      return res.status(400).json({ error: 'Invalid reset code' });
+    const result = await checkCode(prisma, user, code);
+    if (result === 'locked') {
+      return res.status(400).json({ error: 'Too many incorrect codes. Request a new reset code.' });
     }
-
-    if (!user.verificationCodeExpiresAt || user.verificationCodeExpiresAt < new Date()) {
+    if (result === 'expired') {
       return res.status(400).json({ error: 'Reset code expired' });
+    }
+    if (result === 'invalid') {
+      return res.status(400).json({ error: 'Invalid reset code' });
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // Receiving the code proves the user owns the email, so this also verifies the account
-    const updatedUser = await prisma.user.update({
-      where: { id: user.id },
+    // Receiving the code proves the user owns the email, so this also verifies the account.
+    // Bumping tokenVersion signs out every existing session.
+    const { count } = await prisma.user.updateMany({
+      where: { id: user!.id, verificationCode: user!.verificationCode },
       data: {
         passwordHash,
         isVerified: true,
         verificationCode: null,
         verificationCodeExpiresAt: null,
+        verificationAttempts: 0,
+        tokenVersion: { increment: 1 },
       },
     });
+    if (count === 0) {
+      return res.status(400).json({ error: 'Invalid reset code' });
+    }
+    await clearLimit(prisma, loginKey(email));
+    const updatedUser = await prisma.user.findUniqueOrThrow({ where: { id: user!.id } });
 
-    const token = generateToken(updatedUser.id);
+    const token = generateToken(updatedUser);
 
     res.json({
       message: 'Password reset successful',

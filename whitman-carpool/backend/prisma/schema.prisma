@@ -23,6 +23,8 @@ model User {
   isVerified                Boolean   @default(false) // Requires email verification
   verificationCode          String?
   verificationCodeExpiresAt DateTime?
+  verificationAttempts      Int       @default(0) // Wrong guesses against the current code
+  tokenVersion              Int       @default(0) // Bumped to sign out every session (e.g. on password reset)
   isAdmin                   Boolean   @default(false)
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
@@ -334,4 +336,13 @@ model MarketOffer {
   @@unique([itemId, buyerId])
   @@index([buyerId])
   @@index([status])
+}
+
+// Fixed-window counters shared by every serverless instance
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
 }
