@@ -43,6 +43,20 @@ function FitBounds({ points }: { points: LatLng[] }) {
   return null;
 }
 
+/**
+ * Leaflet only measures its container on window resize, so a map mounted inside
+ * a panel that is still opening or laying out stays clipped to its first size.
+ */
+function TrackSize() {
+  const map = useMap();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
 function ClickToPick({ onPick }: { onPick: (point: LatLng) => void }) {
   useMapEvents({ click: (e) => onPick({ lat: e.latlng.lat, lng: e.latlng.lng }) });
   return null;
@@ -63,6 +77,7 @@ export default function RouteMap({ route, origin, destination, stops = [], pin, 
         className={`h-full w-full ${onPick ? 'cursor-crosshair' : ''}`}
       >
         <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} tileSize={512} zoomOffset={-1} />
+        <TrackSize />
         <FitBounds points={framed} />
         {onPick && <ClickToPick onPick={onPick} />}
         {line.length > 1 && (
