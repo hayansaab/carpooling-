@@ -16,6 +16,21 @@ import marketplaceRoutes from './routes/marketplace.js';
 
 dotenv.config();
 
+// Anyone who knows the JWT secret can sign in as any user, so refuse to run
+// deployed with a missing, short, or published placeholder secret.
+const WEAK_SECRETS = [
+  'change-me-to-a-strong-random-secret',
+  'your-super-secret-jwt-key-change-in-production',
+  'your-secure-secret-key',
+];
+const jwtSecret = process.env.JWT_SECRET;
+if (!jwtSecret || jwtSecret.length < 32 || WEAK_SECRETS.includes(jwtSecret)) {
+  if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET is missing or weak; set a random secret of 32+ characters');
+  }
+  console.warn('⚠️  JWT_SECRET is weak; fine for local development only');
+}
+
 const app = express();
 app.disable('x-powered-by');
 const prisma = new PrismaClient();
