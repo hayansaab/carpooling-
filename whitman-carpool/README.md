@@ -83,10 +83,7 @@ cd backend
 npm run db:seed
 ```
 
-This creates test accounts:
-- **Admin**: `sustainability@whitman.edu` / `password123`
-- **User**: `johnson_alex@whitman.edu` / `password123`
-- **User**: `chen_maya@whitman.edu` / `password123`
+This creates an admin (`sustainability@whitman.edu`) and two test users, and prints their password when it finishes (set `SEED_PASSWORD` to choose one). It deletes every table first, so it refuses to run against a non-local database.
 
 ### 6. Start Development Servers
 

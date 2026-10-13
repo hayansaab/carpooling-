@@ -1,9 +1,24 @@
 import { PrismaClient, RideStatus, ParticipantStatus, RequestStatus } from '@prisma/client';
+import { randomBytes } from 'crypto';
 import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
+// The seed wipes every table, so only let it near a local database
+function assertSafeToSeed() {
+  let host = '';
+  try {
+    host = new URL(process.env.DATABASE_URL ?? '').hostname;
+  } catch {}
+  const local = ['localhost', '127.0.0.1', '::1', 'postgres', 'db'].includes(host);
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL || (!local && process.env.ALLOW_REMOTE_SEED !== 'true')) {
+    console.error(`Refusing to seed: it deletes every table, and database host "${host}" isn't local. Set ALLOW_REMOTE_SEED=true for a throwaway remote database.`);
+    process.exit(1);
+  }
+}
+
 async function main() {
+  assertSafeToSeed();
   console.log('🌱 Seeding database...');
 
   // Clear existing data
@@ -14,7 +29,8 @@ async function main() {
   await prisma.user.deleteMany();
 
   // Create users
-  const passwordHash = await bcrypt.hash('password123', 12);
+  const password = process.env.SEED_PASSWORD || randomBytes(12).toString('base64url');
+  const passwordHash = await bcrypt.hash(password, 12);
 
   const admin = await prisma.user.create({
     data: {
@@ -260,9 +276,9 @@ async function main() {
   console.log('🎉 Seeding complete!');
   console.log('');
   console.log('Test accounts:');
-  console.log('  Admin: sustainability@whitman.edu / password123');
-  console.log('  User:  johnson_alex@whitman.edu / password123');
-  console.log('  User:  chen_maya@whitman.edu / password123');
+  console.log(`  Admin: sustainability@whitman.edu / ${password}`);
+  console.log(`  User:  johnson_alex@whitman.edu / ${password}`);
+  console.log(`  User:  chen_maya@whitman.edu / ${password}`);
 }
 
 main()
