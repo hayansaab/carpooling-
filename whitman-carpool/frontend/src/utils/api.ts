@@ -179,6 +179,10 @@ class ApiClient {
     });
   }
 
+  async reopenRideRequest(requestId: string) {
+    return this.request(`/ride-requests/${requestId}/reopen`, { method: 'POST' });
+  }
+
   async cancelRideRequest(id: string) {
     return this.request(`/ride-requests/${id}`, { method: 'DELETE' });
   }

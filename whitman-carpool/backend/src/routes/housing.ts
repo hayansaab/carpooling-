@@ -5,6 +5,8 @@ import { Prisma, PrismaClient, HousingStatus, HousingType, InquiryStatus } from 
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { sendHousingInquiryEmail, sendInquiryAcceptedEmail } from '../services/email.js';
 import { IMAGE_TYPES, imageTypeOf } from '../services/images.js';
+import { consume, tooMany, LIMITS } from '../services/rateLimit.js';
+import { checkUploadedUrl } from '../services/blob.js';
 import {
   MAX_PHOTOS,
   MAX_PHOTO_BYTES,
@@ -219,6 +221,11 @@ router.put(
         return res.status(400).json({ error: 'Upload a JPEG, PNG, or WebP photo.' });
       }
 
+      const hit = await consume(req.app.locals.prisma, `upload:${req.user!.id}`, LIMITS.photoUpload);
+      if (!hit.allowed) {
+        return tooMany(res, hit.retryAfterSec, 'You’ve uploaded a lot of photos. Try again later.');
+      }
+
       // The random suffix makes each upload a new URL, so the CDN can cache it forever.
       const blob = await put(`housing/${req.user!.id}.${type.ext}`, req.body, {
         access: 'public',
@@ -227,6 +234,7 @@ router.put(
         cacheControlMaxAge: 60 * 60 * 24 * 365,
       });
 
+      checkUploadedUrl(blob.url, '/housing/');
       res.status(201).json({ url: blob.url });
     } catch (error) {
       console.error('Upload listing photo error:', error);
@@ -439,6 +447,9 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
 router.post('/:id/inquiries', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
+
+    const hit = await consume(prisma, `contact:${req.user!.id}`, LIMITS.contact);
+    if (!hit.allowed) return tooMany(res, hit.retryAfterSec, 'You’ve sent a lot of messages. Try again later.');
 
     const validation = inquirySchema.safeParse(req.body);
     if (!validation.success) return validationError(res, validation.error);

@@ -146,6 +146,20 @@ export default function MyRidesPage() {
     }
   };
 
+  // A driver matched this request; the requester can put it back on the board.
+  const handleReopenRequest = async (id: string) => {
+    setBusy(true);
+    setActionError('');
+    try {
+      await api.reopenRideRequest(id);
+      setData(await api.getMyRides());
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to reopen request');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div>
       <PageHeader title="My rides" description="Trips you’re driving, seats you’ve requested, and your ride requests." />
@@ -327,6 +341,16 @@ export default function MyRidesPage() {
                             <Link to={`/rides/${request.fulfilledByRide.id}`} className="btn-secondary min-h-[40px] text-sm">
                               View matched ride
                             </Link>
+                          )}
+                          {request.status === 'FULFILLED' && (
+                            <button
+                              type="button"
+                              onClick={() => handleReopenRequest(request.id)}
+                              disabled={busy}
+                              className="btn-ghost min-h-[40px] text-sm"
+                            >
+                              Reopen request
+                            </button>
                           )}
                           {request.status !== 'CANCELLED' && (
                             <button

@@ -1,7 +1,8 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import { PrismaClient, RequestStatus } from '@prisma/client';
+import { PrismaClient, RequestStatus, RideStatus } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
+import { dateQuery, dateString } from '../services/validation.js';
 
 const router = Router();
 
@@ -10,11 +11,15 @@ router.use(authMiddleware);
 
 // Validation schemas
 const createRequestSchema = z.object({
-  origin: z.string().min(2),
-  destination: z.string().min(2),
-  preferredDate: z.string().transform((str) => new Date(str)),
-  flexibleDates: z.string().optional(),
+  origin: z.string().min(2).max(200),
+  destination: z.string().min(2).max(200),
+  preferredDate: dateString,
+  flexibleDates: z.string().max(200).optional(),
   notes: z.string().max(500).optional(),
+});
+
+const offerSchema = z.object({
+  rideId: z.string().uuid(),
 });
 
 // GET /ride-requests - List all open ride requests
@@ -22,20 +27,25 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
     
-    const { destination, dateFrom, dateTo } = req.query;
+    const { destination } = req.query;
+    const dateFrom = dateQuery(req.query.dateFrom);
+    const dateTo = dateQuery(req.query.dateTo);
+    if (dateFrom === null || dateTo === null) {
+      return res.status(400).json({ error: 'Invalid date' });
+    }
 
     const where: any = {
       status: RequestStatus.OPEN,
     };
 
-    if (destination) {
-      where.destination = { contains: destination as string, mode: 'insensitive' };
+    if (typeof destination === 'string' && destination) {
+      where.destination = { contains: destination, mode: 'insensitive' };
     }
     if (dateFrom) {
-      where.preferredDate = { ...where.preferredDate, gte: new Date(dateFrom as string) };
+      where.preferredDate = { ...where.preferredDate, gte: dateFrom };
     }
     if (dateTo) {
-      where.preferredDate = { ...where.preferredDate, lte: new Date(dateTo as string) };
+      where.preferredDate = { ...where.preferredDate, lte: dateTo };
     }
 
     const requests = await prisma.rideRequest.findMany({
@@ -67,7 +77,11 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
-    
+
+    if (!req.user!.avatarUrl) {
+      return res.status(403).json({ error: 'Add a profile photo before requesting a ride' });
+    }
+
     const validation = createRequestSchema.safeParse(req.body);
     if (!validation.success) {
       return res.status(400).json({ 
@@ -152,8 +166,20 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
 router.post('/:id/offer', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
-    
-    const { rideId } = req.body;
+
+    const validation = offerSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({
+        error: 'Validation failed',
+        details: validation.error.errors
+      });
+    }
+
+    const { rideId } = validation.data;
+
+    if (!req.user!.avatarUrl) {
+      return res.status(403).json({ error: 'Add a profile photo before offering rides' });
+    }
 
     // Get the request
     const request = await prisma.rideRequest.findUnique({
@@ -166,6 +192,10 @@ router.post('/:id/offer', async (req: AuthenticatedRequest, res: Response) => {
 
     if (request.status !== RequestStatus.OPEN) {
       return res.status(400).json({ error: 'Request is no longer open' });
+    }
+
+    if (request.requesterId === req.user!.id) {
+      return res.status(400).json({ error: 'Cannot offer a ride on your own request' });
     }
 
     // Get the ride and verify ownership
@@ -181,19 +211,68 @@ router.post('/:id/offer', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(403).json({ error: 'Only the driver can offer their ride' });
     }
 
+    const cutoff = new Date();
+    cutoff.setUTCHours(0, 0, 0, 0);
+    cutoff.setUTCDate(cutoff.getUTCDate() - 1);
+    if (ride.status !== RideStatus.ACTIVE || ride.departureDate < cutoff) {
+      return res.status(400).json({ error: 'That ride is no longer active' });
+    }
+
+    // One ride can't sweep up more requests than it has seats
+    const linked = await prisma.rideRequest.count({ where: { fulfilledByRideId: ride.id } });
+    if (linked >= ride.totalSeats) {
+      return res.status(400).json({ error: 'This ride already fills as many requests as it has seats' });
+    }
+
     // Link the request to the ride
-    await prisma.rideRequest.update({
-      where: { id: req.params.id },
+    const updated = await prisma.rideRequest.updateMany({
+      where: { id: request.id, status: RequestStatus.OPEN },
       data: {
         status: RequestStatus.FULFILLED,
-        fulfilledByRideId: rideId,
+        fulfilledByRideId: ride.id,
       },
     });
+    if (updated.count === 0) {
+      return res.status(400).json({ error: 'Request is no longer open' });
+    }
 
     res.json({ message: 'Ride offered successfully' });
   } catch (error) {
     console.error('Offer ride error:', error);
     res.status(500).json({ error: 'Failed to offer ride' });
+  }
+});
+
+// POST /ride-requests/:id/reopen - Requester puts a matched request back on the board
+router.post('/:id/reopen', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const prisma: PrismaClient = req.app.locals.prisma;
+
+    const request = await prisma.rideRequest.findUnique({
+      where: { id: req.params.id },
+    });
+
+    if (!request) {
+      return res.status(404).json({ error: 'Ride request not found' });
+    }
+
+    if (request.requesterId !== req.user!.id) {
+      return res.status(403).json({ error: 'Only the requester can reopen this request' });
+    }
+
+    if (request.status !== RequestStatus.FULFILLED) {
+      return res.status(400).json({ error: 'Only matched requests can be reopened' });
+    }
+
+    await prisma.rideRequest.update({
+      where: { id: request.id },
+      data: { status: RequestStatus.OPEN, fulfilledByRideId: null },
+    });
+
+    res.json({ message: 'Request reopened' });
+  } catch (error) {
+    console.error('Reopen request error:', error);
+    res.status(500).json({ error: 'Failed to reopen request' });
   }
 });
 

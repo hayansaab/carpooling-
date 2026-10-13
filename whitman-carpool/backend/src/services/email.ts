@@ -186,5 +186,5 @@ async function sendEmail(
     throw new EmailSendError(`Resend responded with ${response.status}`);
   }
 
-  console.log(`[RESEND] "${subject}" sent to ${to}`);
+  console.log(`[RESEND] "${subject}" sent`);
 }

@@ -1,6 +1,8 @@
 // Shared helpers for the housing routes. Kept apart from carpool so Housing
 // can move into its own service later.
 
+import { isOwnBlobUrl } from './blob.js';
+
 export const MAX_PHOTOS = 8;
 
 // Photos arrive shrunk by the browser (1600px, a few hundred KB). Vercel caps
@@ -19,9 +21,9 @@ export function isHousingPhotoUrl(url: string): boolean {
 }
 
 // Uploads are named after the uploader, so a listing can't borrow someone
-// else's photos.
+// else's photos. Also pins our own Blob store, which the check above can't.
 export function isUploadedBy(url: string, userId: string): boolean {
-  return new URL(url).pathname.startsWith(`/housing/${userId}`);
+  return isOwnBlobUrl(url, `/housing/${userId}`);
 }
 
 // Memorial Building, the same point the frontend uses for campus.

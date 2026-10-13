@@ -17,6 +17,7 @@ import marketplaceRoutes from './routes/marketplace.js';
 dotenv.config();
 
 const app = express();
+app.disable('x-powered-by');
 const prisma = new PrismaClient();
 const PORT = process.env.PORT || 3001;
 

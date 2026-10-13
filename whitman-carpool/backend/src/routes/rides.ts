@@ -1,8 +1,10 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import { PrismaClient, RideStatus, ParticipantStatus } from '@prisma/client';
+import { PrismaClient, RideStatus, ParticipantStatus, RequestStatus } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { participantRange, placeMatches, routePoints, seatsFree, segmentPrice } from '../services/segments.js';
+import { consume } from '../services/rateLimit.js';
+import { dateQuery, dateString } from '../services/validation.js';
 
 const router = Router();
 
@@ -25,9 +27,9 @@ const stopSchema = z.object({
 
 const createRideSchema = z
   .object({
-    origin: z.string().min(2),
-    destination: z.string().min(2),
-    departureDate: z.string().transform((str) => new Date(str)),
+    origin: z.string().min(2).max(200),
+    destination: z.string().min(2).max(200),
+    departureDate: dateString,
     departureTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
     totalSeats: z.number().int().min(1).max(MAX_SEATS),
     contributionAmount: z.number().min(0).optional(),
@@ -87,27 +89,29 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Cleanup past rides: remove from the database
+    // Cleanup rides that left before yesterday (UTC, so no timezone deletes today's rides early),
+    // at most once an hour across all instances. Reported rides are kept for moderators.
     try {
-      const pastRides = await prisma.ride.findMany({
-        where: { departureDate: { lt: today } },
-        select: { id: true }
-      });
-      
+      const { allowed } = await consume(prisma, 'cleanup:past-rides', { limit: 1, windowSec: 60 * 60 });
+      const cutoff = new Date();
+      cutoff.setUTCHours(0, 0, 0, 0);
+      cutoff.setUTCDate(cutoff.getUTCDate() - 1);
+      const pastRides = allowed
+        ? await prisma.ride.findMany({
+            where: { departureDate: { lt: cutoff }, reports: { none: {} } },
+            select: { id: true }
+          })
+        : [];
+
       if (pastRides.length > 0) {
         const pastRideIds = pastRides.map((r: { id: string }) => r.id);
-        
+
         // Nullify relations that restrict deletion
         await prisma.rideRequest.updateMany({
           where: { fulfilledByRideId: { in: pastRideIds } },
           data: { fulfilledByRideId: null, status: 'OPEN' }
         });
-        
-        await prisma.report.updateMany({
-          where: { reportedRideId: { in: pastRideIds } },
-          data: { reportedRideId: null }
-        });
-        
+
         // Delete the past rides (RideParticipant has cascade delete)
         await prisma.ride.deleteMany({
           where: { id: { in: pastRideIds } }
@@ -117,7 +121,12 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
       console.error('Failed to cleanup past rides:', cleanupError);
     }
 
-    const { origin, destination, dateFrom, dateTo, status } = req.query;
+    const { origin, destination, status } = req.query;
+    const dateFrom = dateQuery(req.query.dateFrom);
+    const dateTo = dateQuery(req.query.dateTo);
+    if (dateFrom === null || dateTo === null) {
+      return res.status(400).json({ error: 'Invalid date' });
+    }
 
     const where: any = {
       status: status === 'all' ? undefined : RideStatus.ACTIVE,
@@ -127,10 +136,10 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     // Origin and destination are matched in code below, since a ride can
     // match through any stop along its route.
     if (dateFrom) {
-      where.departureDate = { ...where.departureDate, gte: new Date(dateFrom as string) };
+      where.departureDate = { ...where.departureDate, gte: dateFrom };
     }
     if (dateTo) {
-      where.departureDate = { ...where.departureDate, lte: new Date(dateTo as string) };
+      where.departureDate = { ...where.departureDate, lte: dateTo };
     }
 
     const rides = await prisma.ride.findMany({
@@ -209,6 +218,10 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
+
+    if (!req.user!.avatarUrl) {
+      return res.status(403).json({ error: 'Add a profile photo before posting a ride' });
+    }
 
     const validation = createRideSchema.safeParse(req.body);
     if (!validation.success) {
@@ -381,6 +394,10 @@ router.post('/:id/claim', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
 
+    if (!req.user!.avatarUrl) {
+      return res.status(403).json({ error: 'Add a profile photo before requesting a seat' });
+    }
+
     const validation = claimSeatSchema.safeParse(req.body);
     if (!validation.success) {
       return res.status(400).json({
@@ -520,22 +537,36 @@ router.patch('/:id/claims/:claimId', async (req: AuthenticatedRequest, res: Resp
     // If confirming, check seats on the passenger's stretch and update the
     // seats open for the whole trip
     if (status === 'CONFIRMED') {
-      const points = routePoints(ride, ride.stops);
-      const [from, to] = participantRange(points, claim);
-      if (seatsFree(ride.totalSeats, points, ride.participants, from, to) < claim.seatsRequested) {
-        return res.status(400).json({ error: 'Not enough seats available' });
-      }
-
-      await prisma.$transaction([
-        prisma.rideParticipant.update({
-          where: { id: claimId },
-          data: { status: ParticipantStatus.CONFIRMED },
-        }),
-        prisma.ride.update({
+      const problem = await prisma.$transaction(async (tx) => {
+        // Lock the ride so two confirmations can't both take the last seat
+        await tx.$queryRaw`SELECT "id" FROM "Ride" WHERE "id" = ${rideId} FOR UPDATE`;
+        const fresh = await tx.ride.findUniqueOrThrow({
           where: { id: rideId },
-          data: { availableSeats: seatsFree(ride.totalSeats, points, [...ride.participants, claim]) },
-        }),
-      ]);
+          include: {
+            participants: { where: { status: ParticipantStatus.CONFIRMED }, select: segmentFields },
+            stops: { select: stopSelect },
+          },
+        });
+        if (fresh.status !== RideStatus.ACTIVE) return 'Ride is no longer active';
+        const points = routePoints(fresh, fresh.stops);
+        const [from, to] = participantRange(points, claim);
+        if (seatsFree(fresh.totalSeats, points, fresh.participants, from, to) < claim.seatsRequested) {
+          return 'Not enough seats available';
+        }
+        const confirmed = await tx.rideParticipant.updateMany({
+          where: { id: claimId, status: ParticipantStatus.PENDING },
+          data: { status: ParticipantStatus.CONFIRMED },
+        });
+        if (confirmed.count === 0) return 'Claim has already been processed';
+        await tx.ride.update({
+          where: { id: rideId },
+          data: { availableSeats: seatsFree(fresh.totalSeats, points, [...fresh.participants, claim]) },
+        });
+        return null;
+      });
+      if (problem) {
+        return res.status(400).json({ error: problem });
+      }
     } else {
       await prisma.rideParticipant.update({
         where: { id: claimId },
@@ -625,10 +656,17 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(403).json({ error: 'Only the driver can cancel this ride' });
     }
 
-    await prisma.ride.update({
-      where: { id: req.params.id },
-      data: { status: RideStatus.CANCELLED },
-    });
+    // Requests this ride was offered to go back on the board
+    await prisma.$transaction([
+      prisma.ride.update({
+        where: { id: req.params.id },
+        data: { status: RideStatus.CANCELLED },
+      }),
+      prisma.rideRequest.updateMany({
+        where: { fulfilledByRideId: req.params.id, status: RequestStatus.FULFILLED },
+        data: { status: RequestStatus.OPEN, fulfilledByRideId: null },
+      }),
+    ]);
 
     res.json({ message: 'Ride cancelled' });
   } catch (error) {

@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { z } from 'zod';
 import { PrismaClient, ParticipantStatus, RideStatus, ReportStatus, HousingStatus, MarketItemStatus } from '@prisma/client';
 import { authMiddleware, adminMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 
@@ -190,7 +191,11 @@ router.get('/reports', async (req: AuthenticatedRequest, res: Response) => {
 
     const where: any = {};
     if (status && status !== 'all') {
-      where.status = status as ReportStatus;
+      const parsed = z.nativeEnum(ReportStatus).safeParse(status);
+      if (!parsed.success) {
+        return res.status(400).json({ error: 'Invalid status' });
+      }
+      where.status = parsed.data;
     }
 
     const reports = await prisma.report.findMany({

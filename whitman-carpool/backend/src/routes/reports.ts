@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import { PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
+import { consume, tooMany, LIMITS } from '../services/rateLimit.js';
 
 const router = Router();
 
@@ -25,7 +26,10 @@ const createReportSchema = z.object({
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
-    
+
+    const hit = await consume(prisma, `contact:${req.user!.id}`, LIMITS.contact);
+    if (!hit.allowed) return tooMany(res, hit.retryAfterSec, 'You’ve sent a lot of reports. Try again later.');
+
     const validation = createReportSchema.safeParse(req.body);
     if (!validation.success) {
       return res.status(400).json({ 

@@ -4,6 +4,7 @@ import { put, del } from '@vercel/blob';
 import { PrismaClient, ParticipantStatus, RideStatus, RequestStatus } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { IMAGE_TYPES, imageTypeOf } from '../services/images.js';
+import { consume, tooMany, LIMITS } from '../services/rateLimit.js';
 
 const router = Router();
 
@@ -12,7 +13,7 @@ router.use(authMiddleware);
 
 // Validation schema for profile updates
 const updateProfileSchema = z.object({
-  name: z.string().min(2).optional(),
+  name: z.string().min(2).max(100).optional(),
   phone: z.string().max(20).optional().nullable(),
   classYear: z.number().int().min(2020).max(2030).optional().nullable(),
   major: z.string().max(100).optional().nullable(),
@@ -67,6 +68,11 @@ router.put(
       }
 
       const userId = req.user!.id;
+      const hit = await consume(prisma, `avatar:${userId}`, LIMITS.avatarUpload);
+      if (!hit.allowed) {
+        return tooMany(res, hit.retryAfterSec, 'You’ve changed your photo a lot recently. Try again later.');
+      }
+
       const { avatarUrl: previousUrl } = await prisma.user.findUniqueOrThrow({
         where: { id: userId },
         select: { avatarUrl: true },

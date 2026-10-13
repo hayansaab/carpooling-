@@ -1,6 +1,8 @@
 // Shared helpers for the marketplace routes. Kept apart from housing and
 // carpool so Marketplace can move into its own service later.
 
+import { isOwnBlobUrl } from './blob.js';
+
 export { ownerSelect as sellerSelect, contactSelect } from './housing.js';
 
 export const MAX_PHOTOS = 6;
@@ -32,7 +34,7 @@ export function isMarketPhotoUrl(url: string): boolean {
 }
 
 // Uploads are named after the uploader, so a listing can't borrow someone
-// else's photos.
+// else's photos. Also pins our own Blob store, which the check above can't.
 export function isUploadedBy(url: string, userId: string): boolean {
-  return new URL(url).pathname.startsWith(`/market/${userId}`);
+  return isOwnBlobUrl(url, `/market/${userId}`);
 }
