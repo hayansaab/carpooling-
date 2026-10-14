@@ -362,7 +362,7 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
           : [],
       });
 
-      // Link the ride to the request it serves; the ride is posted either way.
+      // Offer the ride to the requester, who accepts or declines; the ride is posted either way.
       if (request && servesRequest) await api.offerRide(request.id, ride.id).catch(() => {});
 
       navigate(`/rides/${ride.id}`);
@@ -413,7 +413,8 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
           <strong className="font-semibold">{request.origin}</strong> to{' '}
           <strong className="font-semibold">{request.destination}</strong>
           {requestDate ? ` on ${formatShortDate(`${requestDate}T00:00`)}` : ''}. If you’re starting somewhere else or
-          driving further, those places need to be stops on your way.
+          driving further, those places need to be stops on your way. Once you post, they’ll be notified and can
+          accept or decline.
         </Alert>
       )}
 

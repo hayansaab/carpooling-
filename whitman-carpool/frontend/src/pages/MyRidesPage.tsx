@@ -1,18 +1,24 @@
 import { CSSProperties, KeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Car, ChevronRight, Hand, Users } from 'lucide-react';
 import { api } from '../utils/api';
-import { formatTime, splitPlace } from '../utils/format';
+import { formatShortDate, formatTime, plural, splitPlace } from '../utils/format';
 import { formatMoney } from '../utils/pricing';
-import { Alert, ConfirmDialog, EmptyState, PageHeader, StatusBadge } from '../components/ui';
+import { Alert, Avatar, ConfirmDialog, EmptyState, PageHeader, StatusBadge } from '../components/ui';
+import type { RideOffer } from '../types';
 
 interface MyRidesData {
   driving: any[];
   riding: any[];
   requests: any[];
+  offersMade: RideOffer[];
 }
 
 type TabId = 'driving' | 'riding' | 'requests';
+const TAB_IDS: TabId[] = ['driving', 'riding', 'requests'];
+
+// Pending offer actions that need a confirmation first
+type OfferAction = { kind: 'decline' | 'withdraw'; offer: RideOffer };
 
 /** Calendar-page date block used at the start of each trip row. */
 export function DateStub({ date }: { date: string }) {
@@ -88,8 +94,12 @@ export default function MyRidesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
-  const [activeTab, setActiveTab] = useState<TabId>('driving');
+  // Notifications link straight to a tab, e.g. /my-rides?tab=requests
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab') as TabId | null;
+  const [activeTab, setActiveTab] = useState<TabId>(tabParam && TAB_IDS.includes(tabParam) ? tabParam : 'driving');
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [offerAction, setOfferAction] = useState<OfferAction | null>(null);
   const [busy, setBusy] = useState(false);
   const tabRefs = useRef<Record<TabId, HTMLButtonElement | null>>({ driving: null, riding: null, requests: null });
 
@@ -108,6 +118,10 @@ export default function MyRidesPage() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  useEffect(() => {
+    if (tabParam && TAB_IDS.includes(tabParam)) setActiveTab(tabParam);
+  }, [tabParam]);
 
   const tabs = [
     { id: 'driving' as const, label: 'Driving', icon: Car, count: data?.driving.length || 0 },
@@ -158,6 +172,31 @@ export default function MyRidesPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const runOfferAction = async (action: () => Promise<unknown>, fallback: string) => {
+    setBusy(true);
+    setActionError('');
+    try {
+      await action();
+      setData(await api.getMyRides());
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : fallback);
+    } finally {
+      setBusy(false);
+      setOfferAction(null);
+    }
+  };
+
+  const handleAcceptOffer = (offer: RideOffer) =>
+    runOfferAction(() => api.acceptRideOffer(offer.requestId, offer.id), 'Failed to accept offer');
+
+  const handleOfferAction = () => {
+    if (!offerAction) return;
+    const { kind, offer } = offerAction;
+    return kind === 'decline'
+      ? runOfferAction(() => api.declineRideOffer(offer.requestId, offer.id), 'Failed to decline offer')
+      : runOfferAction(() => api.withdrawRideOffer(offer.requestId, offer.id), 'Failed to withdraw offer');
   };
 
   return (
@@ -236,6 +275,33 @@ export default function MyRidesPage() {
             aria-labelledby={`tab-${activeTab}`}
             className="animate-fade-in"
           >
+            {activeTab === 'driving' && !!data?.offersMade.length && (
+              <section aria-labelledby="offers-made-heading" className="mb-6">
+                <h2 id="offers-made-heading" className="mb-3 text-sm font-semibold uppercase tracking-[0.08em] text-ink-soft">
+                  Offers waiting on an answer
+                </h2>
+                <ul className="space-y-2">
+                  {data.offersMade.map((offer) => (
+                    <li key={offer.id} className="card flex flex-wrap items-center gap-3 p-4">
+                      <Avatar name={offer.request!.requester.name} src={offer.request!.requester.avatarUrl} size="sm" />
+                      <p className="min-w-0 flex-1 text-sm text-ink">
+                        You offered <span className="font-semibold">{offer.request!.requester.name}</span> your ride to{' '}
+                        {splitPlace(offer.ride.destination).name} on {formatShortDate(offer.ride.departureDate)}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setOfferAction({ kind: 'withdraw', offer })}
+                        disabled={busy}
+                        className="btn-ghost min-h-[40px] text-sm"
+                      >
+                        Withdraw
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             {activeTab === 'driving' &&
               (data?.driving.length === 0 ? (
                 <EmptyState
@@ -332,9 +398,55 @@ export default function MyRidesPage() {
                       origin={request.origin}
                       destination={request.destination}
                       status={request.status}
-                      meta={request.flexibleDates ? `Flexible: ${request.flexibleDates}` : undefined}
+                      meta={
+                        [
+                          request.flexibleDates && `Flexible: ${request.flexibleDates}`,
+                          request.offers?.length > 0 && `${plural(request.offers.length, 'offer')} to review`,
+                        ]
+                          .filter(Boolean)
+                          .join(', ') || undefined
+                      }
                     >
                       {request.notes && <p className="mt-3 text-sm text-ink-soft sm:pl-[4.5rem]">{request.notes}</p>}
+                      {request.status === 'OPEN' && request.offers?.length > 0 && (
+                        <ul className="mt-3 space-y-2 border-t border-line pt-3" aria-label="Offers from drivers">
+                          {request.offers.map((offer: RideOffer) => (
+                            <li key={offer.id} className="flex flex-wrap items-center gap-3 rounded-control bg-whitman-cream p-3">
+                              <Avatar name={offer.driver!.name} src={offer.driver!.avatarUrl} size="sm" />
+                              <div className="min-w-0 flex-1 text-sm">
+                                <p className="text-ink">
+                                  <span className="font-semibold">{offer.driver!.name}</span> offered a ride
+                                </p>
+                                <p className="text-ink-soft">
+                                  {offer.ride.origin} → {offer.ride.destination}, {formatShortDate(offer.ride.departureDate)} at{' '}
+                                  {formatTime(offer.ride.departureTime)}{' '}
+                                  <Link to={`/rides/${offer.ride.id}`} className="font-semibold text-whitman-blue hover:underline">
+                                    View ride
+                                  </Link>
+                                </p>
+                              </div>
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setOfferAction({ kind: 'decline', offer })}
+                                  disabled={busy}
+                                  className="btn-ghost min-h-[40px] text-sm"
+                                >
+                                  Decline
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAcceptOffer(offer)}
+                                  disabled={busy}
+                                  className="btn-primary min-h-[40px] text-sm"
+                                >
+                                  Accept
+                                </button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       {(request.fulfilledByRide || request.status !== 'CANCELLED') && (
                         <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
                           {request.fulfilledByRide && (
@@ -379,6 +491,20 @@ export default function MyRidesPage() {
         busy={busy}
         onConfirm={handleCancelRequest}
         onCancel={() => setDeleting(null)}
+      />
+
+      <ConfirmDialog
+        open={offerAction !== null}
+        title={offerAction?.kind === 'decline' ? 'Decline this offer?' : 'Withdraw your offer?'}
+        description={
+          offerAction?.kind === 'decline'
+            ? `${offerAction.offer.driver?.name ?? 'The driver'} will be told you passed. Your request stays open.`
+            : 'The rider will be told your offer is off the table.'
+        }
+        confirmLabel={offerAction?.kind === 'decline' ? 'Decline offer' : 'Withdraw offer'}
+        busy={busy}
+        onConfirm={handleOfferAction}
+        onCancel={() => setOfferAction(null)}
       />
     </div>
   );

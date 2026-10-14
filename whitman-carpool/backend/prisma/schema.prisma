@@ -26,6 +26,7 @@ model User {
   verificationAttempts      Int       @default(0) // Wrong guesses against the current code
   tokenVersion              Int       @default(0) // Bumped to sign out every session (e.g. on password reset)
   isAdmin                   Boolean   @default(false)
+  emailNotifications        Boolean   @default(true) // Email ride activity alongside in-app notifications
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
@@ -39,6 +40,8 @@ model User {
   housingInquiries   HousingInquiry[]
   marketItems        MarketItem[]      @relation("MarketItems")
   marketOffers       MarketOffer[]
+  rideOffers         RideOffer[]
+  notifications      Notification[]
 
   @@index([email])
 }
@@ -70,6 +73,7 @@ model Ride {
   participants RideParticipant[]
   stops        RideStop[]
   requests     RideRequest[]     @relation("FulfilledRequests")
+  offers       RideOffer[]
   reports      Report[]
 
   @@index([departureDate])
@@ -144,8 +148,9 @@ model RideRequest {
   updatedAt         DateTime      @updatedAt
 
   // Relations
-  requester       User  @relation(fields: [requesterId], references: [id])
-  fulfilledByRide Ride? @relation("FulfilledRequests", fields: [fulfilledByRideId], references: [id])
+  requester       User        @relation(fields: [requesterId], references: [id])
+  fulfilledByRide Ride?       @relation("FulfilledRequests", fields: [fulfilledByRideId], references: [id])
+  offers          RideOffer[]
 
   @@index([preferredDate])
   @@index([status])
@@ -155,6 +160,63 @@ enum RequestStatus {
   OPEN
   FULFILLED
   CANCELLED
+}
+
+// A driver offering one of their rides to a request; the requester accepts or declines
+model RideOffer {
+  id        String      @id @default(uuid())
+  requestId String
+  rideId    String
+  driverId  String
+  status    OfferStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  // Relations
+  request RideRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  ride    Ride        @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  driver  User        @relation(fields: [driverId], references: [id])
+
+  @@unique([requestId, rideId])
+  @@index([requestId, status])
+  @@index([rideId])
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+// In-app notification; message and link are snapshotted so deleted rides don't break them
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  message   String
+  link      String
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+enum NotificationType {
+  RIDE_OFFERED
+  OFFER_ACCEPTED
+  OFFER_DECLINED
+  OFFER_WITHDRAWN
+  REQUEST_REOPENED
+  REQUEST_CANCELLED
+  SEAT_REQUESTED
+  SEAT_APPROVED
+  SEAT_DECLINED
+  SEAT_CANCELLED
+  RIDE_CANCELLED
 }
 
 model Report {

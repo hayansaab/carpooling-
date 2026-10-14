@@ -1,4 +1,4 @@
-import type { CreateRideForm, HousingFilters, Inquiry, Item, ItemForm, Listing, ListingForm, MarketplaceFilters, Offer } from '../types';
+import type { CreateRideForm, HousingFilters, Inquiry, Item, ItemForm, Listing, ListingForm, MarketplaceFilters, Notification, Offer, RideOffer } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -179,6 +179,18 @@ class ApiClient {
     });
   }
 
+  async acceptRideOffer(requestId: string, offerId: string) {
+    return this.request(`/ride-requests/${requestId}/offers/${offerId}/accept`, { method: 'POST' });
+  }
+
+  async declineRideOffer(requestId: string, offerId: string) {
+    return this.request(`/ride-requests/${requestId}/offers/${offerId}/decline`, { method: 'POST' });
+  }
+
+  async withdrawRideOffer(requestId: string, offerId: string) {
+    return this.request(`/ride-requests/${requestId}/offers/${offerId}`, { method: 'DELETE' });
+  }
+
   async reopenRideRequest(requestId: string) {
     return this.request(`/ride-requests/${requestId}/reopen`, { method: 'POST' });
   }
@@ -189,7 +201,24 @@ class ApiClient {
 
   // Users
   async getMyRides() {
-    return this.request<{ driving: any[]; riding: any[]; requests: any[] }>('/users/me/rides');
+    return this.request<{ driving: any[]; riding: any[]; requests: any[]; offersMade: RideOffer[] }>('/users/me/rides');
+  }
+
+  // Notifications
+  async getNotifications() {
+    return this.request<{ notifications: Notification[]; unreadCount: number }>('/notifications');
+  }
+
+  async getUnreadCount() {
+    return this.request<{ unreadCount: number }>('/notifications/unread-count');
+  }
+
+  async markNotificationRead(id: string) {
+    return this.request(`/notifications/${id}/read`, { method: 'POST' });
+  }
+
+  async markAllNotificationsRead() {
+    return this.request('/notifications/read-all', { method: 'POST' });
   }
 
   async updateProfile(data: any) {

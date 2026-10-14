@@ -488,6 +488,7 @@ router.get('/me', authMiddleware, async (req: AuthenticatedRequest, res: Respons
         isVerified: true,
         avatarUrl: true,
         isAdmin: true,
+        emailNotifications: true,
         createdAt: true,
       },
     });

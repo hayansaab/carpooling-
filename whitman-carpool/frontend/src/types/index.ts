@@ -10,6 +10,7 @@ export interface User {
   avatarUrl?: string | null;
   isVerified: boolean;
   isAdmin: boolean;
+  emailNotifications?: boolean;
   createdAt?: string;
 }
 
@@ -112,6 +113,33 @@ export interface RideRequest {
   createdAt: string;
   requester: Pick<User, 'id' | 'name' | 'classYear' | 'isVerified' | 'avatarUrl'>;
   fulfilledByRide?: Pick<Ride, 'id' | 'origin' | 'destination' | 'departureDate' | 'departureTime'> | null;
+  offers?: RideOffer[];
+}
+
+export type OfferStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN';
+
+// A driver offering one of their rides to a request
+export interface RideOffer {
+  id: string;
+  requestId: string;
+  rideId: string;
+  driverId: string;
+  status: OfferStatus;
+  createdAt: string;
+  ride: Pick<Ride, 'id' | 'origin' | 'destination' | 'departureDate' | 'departureTime'> & { availableSeats?: number };
+  driver?: Pick<User, 'id' | 'name' | 'isVerified' | 'avatarUrl'>;
+  request?: Pick<RideRequest, 'id' | 'origin' | 'destination' | 'preferredDate'> & {
+    requester: Pick<User, 'id' | 'name' | 'isVerified' | 'avatarUrl'>;
+  };
+}
+
+export interface Notification {
+  id: string;
+  type: string;
+  message: string;
+  link: string;
+  readAt: string | null;
+  createdAt: string;
 }
 
 // Housing types

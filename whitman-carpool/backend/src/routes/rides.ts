@@ -1,9 +1,10 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import { PrismaClient, RideStatus, ParticipantStatus, RequestStatus } from '@prisma/client';
+import { PrismaClient, RideStatus, ParticipantStatus, RequestStatus, OfferStatus } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { participantRange, placeMatches, routePoints, seatsFree, segmentPrice } from '../services/segments.js';
 import { consume } from '../services/rateLimit.js';
+import { notify, rideLabel } from '../services/notifications.js';
 import { dateQuery, dateString } from '../services/validation.js';
 
 const router = Router();
@@ -478,6 +479,14 @@ router.post('/:id/claim', async (req: AuthenticatedRequest, res: Response) => {
       },
     });
 
+    const seats = seatsRequested === 1 ? 'a seat' : `${seatsRequested} seats`;
+    await notify(prisma, passengerId, [{
+      userId: ride.driverId,
+      type: 'SEAT_REQUESTED',
+      message: `${req.user!.name} requested ${seats} on your ride ${rideLabel(ride)}`,
+      link: `/rides/${ride.id}`,
+    }]);
+
     res.status(201).json({
       message: 'Seat request submitted',
       participant
@@ -574,6 +583,15 @@ router.patch('/:id/claims/:claimId', async (req: AuthenticatedRequest, res: Resp
       });
     }
 
+    await notify(prisma, req.user!.id, [{
+      userId: claim.passengerId,
+      type: status === 'CONFIRMED' ? 'SEAT_APPROVED' : 'SEAT_DECLINED',
+      message: status === 'CONFIRMED'
+        ? `${req.user!.name} approved your seat on ${rideLabel(ride)}`
+        : `${req.user!.name} declined your seat request on ${rideLabel(ride)}`,
+      link: `/rides/${ride.id}`,
+    }]);
+
     res.json({ message: `Claim ${status.toLowerCase()}` });
   } catch (error) {
     console.error('Update claim error:', error);
@@ -632,6 +650,21 @@ router.delete('/:id/claims', async (req: AuthenticatedRequest, res: Response) =>
       });
     }
 
+    // A rejected claim is already off the driver's plate
+    if (claim.status !== ParticipantStatus.REJECTED) {
+      const ride = await prisma.ride.findUnique({ where: { id: rideId } });
+      if (ride) {
+        await notify(prisma, passengerId, [{
+          userId: ride.driverId,
+          type: 'SEAT_CANCELLED',
+          message: claim.status === ParticipantStatus.CONFIRMED
+            ? `${req.user!.name} cancelled their seat on ${rideLabel(ride)}`
+            : `${req.user!.name} withdrew their seat request on ${rideLabel(ride)}`,
+          link: `/rides/${ride.id}`,
+        }]);
+      }
+    }
+
     res.json({ message: 'Claim cancelled successfully' });
   } catch (error) {
     console.error('Cancel claim error:', error);
@@ -656,6 +689,26 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(403).json({ error: 'Only the driver can cancel this ride' });
     }
 
+    if (ride.status === RideStatus.CANCELLED) {
+      return res.status(400).json({ error: 'Ride is already cancelled' });
+    }
+
+    // Everyone with a stake in the ride hears about it
+    const [participants, linkedRequests, openOffers] = await Promise.all([
+      prisma.rideParticipant.findMany({
+        where: { rideId: ride.id, status: { in: [ParticipantStatus.PENDING, ParticipantStatus.CONFIRMED] } },
+        select: { passengerId: true },
+      }),
+      prisma.rideRequest.findMany({
+        where: { fulfilledByRideId: ride.id, status: RequestStatus.FULFILLED },
+        select: { requesterId: true },
+      }),
+      prisma.rideOffer.findMany({
+        where: { rideId: ride.id, status: OfferStatus.PENDING },
+        select: { request: { select: { requesterId: true } } },
+      }),
+    ]);
+
     // Requests this ride was offered to go back on the board
     await prisma.$transaction([
       prisma.ride.update({
@@ -666,6 +719,35 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
         where: { fulfilledByRideId: req.params.id, status: RequestStatus.FULFILLED },
         data: { status: RequestStatus.OPEN, fulfilledByRideId: null },
       }),
+      prisma.rideOffer.updateMany({
+        where: { rideId: req.params.id, status: { in: [OfferStatus.PENDING, OfferStatus.ACCEPTED] } },
+        data: { status: OfferStatus.WITHDRAWN },
+      }),
+    ]);
+
+    // notify() keeps one per person, so the most specific message comes first
+    const label = rideLabel(ride);
+    await notify(prisma, req.user!.id, [
+      ...linkedRequests.map((r) => ({
+        userId: r.requesterId,
+        type: 'RIDE_CANCELLED' as const,
+        message: `The ride ${label} was cancelled. Your request is back on the board.`,
+        link: '/my-rides?tab=requests',
+      })),
+      ...participants.map((p) => ({
+        userId: p.passengerId,
+        type: 'RIDE_CANCELLED' as const,
+        message: `The ride ${label} was cancelled`,
+        link: '/my-rides?tab=riding',
+      })),
+      ...openOffers.map((o) => ({
+        userId: o.request.requesterId,
+        type: 'RIDE_CANCELLED' as const,
+        message: `The ride ${label} was cancelled, so its offer to you is off the table`,
+        link: '/my-rides?tab=requests',
+      })),
+      // An admin cancelling tells the driver too
+      { userId: ride.driverId, type: 'RIDE_CANCELLED', message: `A moderator cancelled your ride ${label}`, link: '/my-rides?tab=driving' },
     ]);
 
     res.json({ message: 'Ride cancelled' });

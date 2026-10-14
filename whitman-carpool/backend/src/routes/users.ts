@@ -1,7 +1,7 @@
 import express, { Router, Response } from 'express';
 import { z } from 'zod';
 import { put, del } from '@vercel/blob';
-import { PrismaClient, ParticipantStatus, RideStatus, RequestStatus } from '@prisma/client';
+import { PrismaClient, OfferStatus, ParticipantStatus, RideStatus, RequestStatus } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { IMAGE_TYPES, imageTypeOf } from '../services/images.js';
 import { consume, tooMany, LIMITS } from '../services/rateLimit.js';
@@ -18,6 +18,7 @@ const updateProfileSchema = z.object({
   classYear: z.number().int().min(2020).max(2030).optional().nullable(),
   major: z.string().max(100).optional().nullable(),
   pronouns: z.string().max(50).optional().nullable(),
+  emailNotifications: z.boolean().optional(),
 });
 
 // GET /users/me - Get current user profile (full details)
@@ -38,6 +39,7 @@ router.get('/me', async (req: AuthenticatedRequest, res: Response) => {
         isVerified: true,
         avatarUrl: true,
         isAdmin: true,
+        emailNotifications: true,
         createdAt: true,
       },
     });
@@ -130,6 +132,7 @@ router.patch('/me', async (req: AuthenticatedRequest, res: Response) => {
         isVerified: true,
         avatarUrl: true,
         isAdmin: true,
+        emailNotifications: true,
       },
     });
 
@@ -215,7 +218,7 @@ router.get('/me/rides', async (req: AuthenticatedRequest, res: Response) => {
       },
     }));
 
-    // User's ride requests
+    // User's ride requests, with the offers still waiting on an answer
     const rideRequests = await prisma.rideRequest.findMany({
       where: {
         requesterId: userId,
@@ -231,16 +234,74 @@ router.get('/me/rides', async (req: AuthenticatedRequest, res: Response) => {
             departureTime: true,
           },
         },
+        offers: {
+          where: { status: OfferStatus.PENDING },
+          include: {
+            ride: {
+              select: {
+                id: true,
+                origin: true,
+                destination: true,
+                departureDate: true,
+                departureTime: true,
+                availableSeats: true,
+              },
+            },
+            driver: {
+              select: {
+                id: true,
+                name: true,
+                isVerified: true,
+                avatarUrl: true,
+              },
+            },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
       },
       orderBy: {
         preferredDate: 'desc',
       },
     });
 
+    // Offers the user made as a driver that the requester hasn't answered yet
+    const offersMade = await prisma.rideOffer.findMany({
+      where: { driverId: userId, status: OfferStatus.PENDING },
+      include: {
+        ride: {
+          select: {
+            id: true,
+            origin: true,
+            destination: true,
+            departureDate: true,
+            departureTime: true,
+          },
+        },
+        request: {
+          select: {
+            id: true,
+            origin: true,
+            destination: true,
+            preferredDate: true,
+            requester: {
+              select: {
+                id: true,
+                name: true,
+                isVerified: true,
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
     res.json({
       driving: ridesAsDriver,
       riding: ridesAsPassenger,
       requests: rideRequests,
+      offersMade,
     });
   } catch (error) {
     console.error('Get my rides error:', error);

@@ -1,9 +1,12 @@
-import { RefObject, useEffect, useId, useRef, useState } from 'react';
+import { RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, CalendarCheck, CalendarDays, Car, Check, ChevronDown, ChevronRight, Home, House, ListChecks, LogOut, Menu, Moon, Store, Sun, User } from 'lucide-react';
+import { BarChart3, Bell, CalendarCheck, CalendarDays, Car, Check, ChevronDown, ChevronRight, Home, House, ListChecks, LogOut, Menu, Moon, Store, Sun, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Wordmark } from './ui';
 import { useTheme } from '../hooks/useTheme';
+import { api } from '../utils/api';
+import { formatRelative } from '../utils/format';
+import type { Notification } from '../types';
 
 type Section = 'carpool' | 'housing' | 'marketplace' | 'events';
 
@@ -238,6 +241,140 @@ function AccountMenu() {
   );
 }
 
+const POLL_MS = 30_000;
+
+function NotificationBell() {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [items, setItems] = useState<Notification[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  useDismiss(open, setOpen, wrapRef, buttonRef);
+
+  const refreshCount = useCallback(() => {
+    if (document.hidden) return;
+    api.getUnreadCount().then(({ unreadCount }) => setUnread(unreadCount)).catch(() => {});
+  }, []);
+
+  // Poll while the tab is visible, and catch up as soon as it comes back
+  useEffect(() => {
+    refreshCount();
+    const id = setInterval(refreshCount, POLL_MS);
+    document.addEventListener('visibilitychange', refreshCount);
+    window.addEventListener('focus', refreshCount);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', refreshCount);
+      window.removeEventListener('focus', refreshCount);
+    };
+  }, [refreshCount]);
+
+  useEffect(() => {
+    if (!open) return;
+    setFailed(false);
+    api
+      .getNotifications()
+      .then(({ notifications, unreadCount }) => {
+        setItems(notifications);
+        setUnread(unreadCount);
+      })
+      .catch(() => setFailed(true));
+  }, [open]);
+
+  const openItem = (n: Notification) => {
+    setOpen(false);
+    if (!n.readAt) {
+      const readAt = new Date().toISOString();
+      setItems((list) => list?.map((x) => (x.id === n.id ? { ...x, readAt } : x)) ?? null);
+      setUnread((c) => Math.max(0, c - 1));
+      api.markNotificationRead(n.id).catch(() => {});
+    }
+    navigate(n.link);
+  };
+
+  const markAll = () => {
+    const readAt = new Date().toISOString();
+    setItems((list) => list?.map((x) => ({ ...x, readAt: x.readAt ?? readAt })) ?? null);
+    setUnread(0);
+    api.markAllNotificationsRead().catch(() => {});
+  };
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={menuId}
+        className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-whitman-blue/5 hover:text-whitman-blue"
+      >
+        <Bell size={20} aria-hidden="true" />
+        {unread > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute right-1.5 top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[0.6875rem] font-bold leading-none text-white"
+          >
+            {unread > 9 ? '9+' : unread}
+          </span>
+        )}
+        <span className="sr-only">{unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}</span>
+      </button>
+
+      {open && (
+        <div
+          id={menuId}
+          className="menu-enter absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-panel bg-surface p-2 shadow-raised"
+        >
+          <div className="flex items-center justify-between border-b border-line px-3 pb-2 pt-1.5">
+            <p className="font-semibold text-ink">Notifications</p>
+            {unread > 0 && (
+              <button type="button" onClick={markAll} className="text-sm font-semibold text-whitman-blue hover:underline">
+                Mark all read
+              </button>
+            )}
+          </div>
+          <div className="max-h-[60vh] overflow-y-auto pt-1">
+            {failed ? (
+              <p className="px-3 py-6 text-center text-sm text-ink-soft">Couldn’t load notifications.</p>
+            ) : items === null ? (
+              <p className="px-3 py-6 text-center text-sm text-ink-soft">Loading…</p>
+            ) : items.length === 0 ? (
+              <p className="px-3 py-6 text-center text-sm text-ink-soft">
+                Nothing yet. You’ll hear here when someone offers you a ride or answers a request.
+              </p>
+            ) : (
+              items.map((n) => (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => openItem(n)}
+                  className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-whitman-cream"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.readAt ? 'bg-transparent' : 'bg-whitman-blue'}`}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-sm ${n.readAt ? 'text-ink-soft' : 'font-medium text-ink'}`}>
+                      {n.message}
+                      {!n.readAt && <span className="sr-only"> (unread)</span>}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-ink-faint">{formatRelative(n.createdAt)}</span>
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ThemeToggle() {
   const { dark, toggle } = useTheme();
   const Icon = dark ? Sun : Moon;
@@ -321,6 +458,7 @@ export default function Layout() {
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
+            <NotificationBell />
             <ThemeToggle />
             <AccountMenu />
           </div>

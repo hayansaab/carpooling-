@@ -8,7 +8,8 @@ A secure, mobile-first carpooling platform for Whitman College students. Share r
 
 - **🔐 Secure Authentication** - Whitman-only access with @whitman.edu email verification
 - **🚗 Ride Offers** - Post rides with seats, dates, and contribution suggestions
-- **🙋 Ride Requests** - Request rides when no suitable offers exist
+- **🙋 Ride Requests** - Request rides when no suitable offers exist; drivers offer a ride and you accept or decline
+- **🔔 Notifications** - In-app bell for offers, seat requests, approvals and cancellations, with optional email
 - **📊 Admin Dashboard** - Track platform metrics and sustainability impact
 - **🌱 Sustainability Metrics** - CO₂ saved, miles reduced, equivalent trees planted
 - **📱 Mobile-First Design** - Responsive UI that works on all devices
@@ -221,8 +222,8 @@ The platform tracks environmental impact:
    - Replace email/password with SAML/OAuth
    - The `AuthProvider` interface is ready for swap
 
-2. **Notifications**
-   - Email/SMS for ride confirmations
+2. **More notification channels**
+   - SMS for ride confirmations
    - Push notifications for mobile
 
 3. **Rating System**

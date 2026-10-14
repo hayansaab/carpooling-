@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BadgeCheck, Pencil, Shield } from 'lucide-react';
+import { BadgeCheck, Mail, Pencil, Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import { Alert, Avatar, PageHeader, Spinner } from '../components/ui';
@@ -55,6 +55,22 @@ export default function ProfilePage() {
       setError(err instanceof Error ? err.message : 'Failed to update profile');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Saves on its own, separate from the profile form
+  const [savingEmailPref, setSavingEmailPref] = useState(false);
+  const emailNotifications = user?.emailNotifications ?? true;
+  const toggleEmailNotifications = async () => {
+    setSavingEmailPref(true);
+    setError('');
+    try {
+      const { user: updatedUser } = await api.updateProfile({ emailNotifications: !emailNotifications });
+      updateUser(updatedUser);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update email setting');
+    } finally {
+      setSavingEmailPref(false);
     }
   };
 
@@ -232,6 +248,37 @@ export default function ProfilePage() {
             ))}
           </dl>
         )}
+      </div>
+
+      <div className="card mt-6 flex items-center gap-4 p-6 sm:p-8">
+        <Mail size={20} className="shrink-0 text-ink-soft" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <p id="email-pref-label" className="font-semibold text-ink">
+            Email me about ride activity
+          </p>
+          <p id="email-pref-hint" className="text-sm text-ink-soft">
+            Offers, seat requests, and answers to yours. You’ll always see them under the bell.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={emailNotifications}
+          aria-labelledby="email-pref-label"
+          aria-describedby="email-pref-hint"
+          onClick={toggleEmailNotifications}
+          disabled={savingEmailPref}
+          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-base disabled:opacity-60 ${
+            emailNotifications ? 'bg-whitman-fill' : 'bg-line'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform duration-base ease-out-soft ${
+              emailNotifications ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
       </div>
     </div>
   );

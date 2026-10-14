@@ -1,5 +1,5 @@
 /**
- * Resend Email Service for verification codes and housing and marketplace notifications.
+ * Resend Email Service for verification codes and ride, housing and marketplace notifications.
  * Uses the Resend REST API directly via fetch (no extra npm packages).
  *
  * Required env vars:
@@ -146,6 +146,21 @@ export async function sendMarketOfferAcceptedEmail(
       ],
       url,
       'View item'
+    ),
+  });
+}
+
+// Mirrors an in-app ride notification; `link` is an app path like /rides/:id
+export async function sendNotificationEmail(to: string, message: string, link: string): Promise<void> {
+  const url = `${FRONTEND_URL}${link}`;
+  await sendEmail(to, message, {
+    simulated: url,
+    text: `${message}\n\nOpen Quack: ${url}\n\nYou can turn these emails off on your profile.`,
+    html: noticeHtml(
+      'Quack Rides',
+      [escapeHtml(message), '<span style="font-size: 13px; color: #777;">You can turn these emails off on your profile.</span>'],
+      url,
+      'Open Quack'
     ),
   });
 }
