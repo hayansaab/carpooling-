@@ -1,12 +1,16 @@
-import { CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { CSSProperties, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Filter, House, PanelRightClose, Plus, Search, UserSearch, X } from 'lucide-react';
+import { Filter, House, List, Map as MapIcon, PanelRightClose, Plus, Search, UserSearch, X } from 'lucide-react';
 import { api } from '../utils/api';
 import { Listing } from '../types';
 import { formatMoveInHeading, localDate, plural } from '../utils/format';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import ListingCard from '../components/ListingCard';
 import { Alert, EmptyState, MoneyInput, PageHeader } from '../components/ui';
 import PostListingPage from './PostListingPage';
+
+const HousingMap = lazy(() => import('../components/HousingMap'));
 
 type View = 'places' | 'wanted';
 
@@ -28,6 +32,8 @@ const HEADERS = {
 
 export default function HousingPage() {
   const navigate = useNavigate();
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const reduced = useReducedMotion();
   // The view lives in the URL so links like /housing?view=wanted open it directly.
   const [searchParams, setSearchParams] = useSearchParams();
   const view: View = searchParams.get('view') === 'wanted' ? 'wanted' : 'places';
@@ -39,14 +45,27 @@ export default function HousingPage() {
   // Reloads the list after a post from the side panel
   const [version, setVersion] = useState(0);
 
-  // The post panel stays hidden until asked for. On wide screens it sits beside
-  // the list; on phones it opens inline, so scroll it into view.
+  // Places get a map beside the list on wide screens, and a List/Map switch on phones.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
+  const hasMap = view === 'places';
+
+  // The post panel stays hidden until asked for. On wide screens it takes the
+  // map's place beside the list; on phones it opens inline, so scroll it into view.
   const [panelOpen, setPanelOpen] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   const openPanel = () => {
     setPanelOpen(true);
-    if (!window.matchMedia('(min-width: 1024px)').matches) {
-      requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if (!wide) {
+      requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }));
+    }
+  };
+
+  const selectFromMap = (id: string | null) => {
+    setSelectedId(id);
+    if (id && wide) {
+      document.getElementById(`listing-${id}`)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
     }
   };
 
@@ -114,6 +133,45 @@ export default function HousingPage() {
       : { title: 'Post what you’re looking for', description: 'People with a room to fill will see your post and can reach out.' };
   const noun = view === 'places' ? 'place' : 'post';
 
+  // List a place / Post what you're looking for, depending on the view
+  const panelEl = (
+    <aside
+      id="housing-panel"
+      ref={panelRef}
+      aria-labelledby="housing-panel-title"
+      className="mb-8 scroll-mt-24 lg:mb-0 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-panel lg:border lg:border-line lg:bg-surface/60 lg:p-4"
+    >
+      <div className="mb-4">
+        <h2 id="housing-panel-title" className="text-subhead">
+          {panel.title}
+        </h2>
+        <p className="mt-1 text-sm text-ink-soft">{panel.description}</p>
+      </div>
+      {view === 'places' ? (
+        <PostListingPage key="places" embedded />
+      ) : (
+        <PostListingPage key="wanted" embedded kind="ROOMMATE_WANTED" onPosted={() => setVersion((v) => v + 1)} />
+      )}
+    </aside>
+  );
+
+  const map = (className: string) => (
+    <Suspense fallback={<div className={`skeleton rounded-panel ${className}`} aria-hidden="true" />}>
+      <HousingMap
+        listings={listings}
+        selectedId={selectedId}
+        hoveredId={hoveredId}
+        onSelect={selectFromMap}
+        className={className}
+      />
+    </Suspense>
+  );
+
+  const segment = (active: boolean) =>
+    `flex min-h-[40px] items-center gap-2 rounded-[9px] px-3 text-[0.9375rem] font-semibold transition-colors duration-fast ${
+      active ? 'bg-whitman-fill text-white shadow-sm' : 'text-ink-soft hover:text-whitman-blue'
+    }`;
+
   const tabClass = (active: boolean) =>
     `flex min-h-[40px] items-center gap-2 rounded-control px-4 text-[0.9375rem] font-semibold transition-colors duration-fast ${
       active ? 'bg-whitman-fill text-white shadow-sm' : 'text-ink-soft hover:text-whitman-blue'
@@ -121,9 +179,11 @@ export default function HousingPage() {
 
   return (
     <div
-      className={`grid items-start gap-x-8 lg:grid-rows-[auto_1fr] ${panelOpen ? 'lg:grid-cols-[minmax(0,1fr)_400px]' : ''}`}
+      className={`grid items-start gap-x-8 ${
+        wide && hasMap ? 'grid-cols-[minmax(0,1fr)_minmax(380px,42%)]' : wide && panelOpen ? 'grid-cols-[minmax(0,1fr)_400px]' : ''
+      }`}
     >
-      <div className="lg:col-start-1 lg:row-start-1">
+      <div className="min-w-0">
         <PageHeader
           title={header.title}
           description={header.description}
@@ -140,6 +200,18 @@ export default function HousingPage() {
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
+                {!wide && hasMap && (
+                  <div role="group" aria-label="View" className="inline-flex rounded-[12px] border border-line bg-surface p-1">
+                    <button type="button" onClick={() => setMobileView('list')} aria-pressed={mobileView === 'list'} className={segment(mobileView === 'list')}>
+                      <List size={17} aria-hidden="true" />
+                      List
+                    </button>
+                    <button type="button" onClick={() => setMobileView('map')} aria-pressed={mobileView === 'map'} className={segment(mobileView === 'map')}>
+                      <MapIcon size={17} aria-hidden="true" />
+                      Map
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowFilters((s) => !s)}
@@ -163,7 +235,7 @@ export default function HousingPage() {
                   {panelOpen ? (
                     <>
                       <PanelRightClose size={18} aria-hidden="true" />
-                      Hide side panel
+                      {wide && hasMap ? 'Back to map' : 'Hide side panel'}
                     </>
                   ) : (
                     <>
@@ -271,29 +343,9 @@ export default function HousingPage() {
             </div>
           </form>
         )}
-      </div>
 
-      {/* List a place / Post what you're looking for, depending on the view */}
-      <aside
-        id="housing-panel"
-        ref={panelRef}
-        aria-labelledby="housing-panel-title"
-        className={`${panelOpen ? 'block' : 'hidden'} mb-8 scroll-mt-24 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-panel lg:border lg:border-line lg:bg-surface/60 lg:p-4`}
-      >
-        <div className="mb-4">
-          <h2 id="housing-panel-title" className="text-subhead">
-            {panel.title}
-          </h2>
-          <p className="mt-1 text-sm text-ink-soft">{panel.description}</p>
-        </div>
-        {view === 'places' ? (
-          <PostListingPage key="places" embedded />
-        ) : (
-          <PostListingPage key="wanted" embedded kind="ROOMMATE_WANTED" onPosted={() => setVersion((v) => v + 1)} />
-        )}
-      </aside>
+        {!wide && panelOpen && panelEl}
 
-      <div className="lg:col-start-1 lg:row-start-2">
         {error && (
           <Alert className="mb-6" onRetry={fetchListings}>
             {error}
@@ -304,7 +356,12 @@ export default function HousingPage() {
           {isLoading ? 'Loading housing' : error ? '' : `${plural(listings.length, noun)} found`}
         </p>
 
-        {isLoading ? (
+        {!wide && hasMap && mobileView === 'map' && !isLoading && !error ? (
+          <div className="space-y-3">
+            {map('h-[60vh] min-h-[360px]')}
+            {!selectedId && <p className="text-center text-sm text-ink-soft">Tap a dot to see the photos.</p>}
+          </div>
+        ) : isLoading ? (
           <div aria-hidden="true" className="grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="card p-5">
@@ -384,7 +441,13 @@ export default function HousingPage() {
                 )}
                 <div className="stagger grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
                   {group.listings.map((listing, i) => (
-                    <ListingCard key={listing.id} listing={listing} style={{ '--i': i } as CSSProperties} />
+                    <ListingCard
+                      key={listing.id}
+                      listing={listing}
+                      selected={hasMap && listing.id === selectedId}
+                      onHover={wide && hasMap ? setHoveredId : undefined}
+                      style={{ '--i': i } as CSSProperties}
+                    />
                   ))}
                 </div>
               </section>
@@ -392,6 +455,10 @@ export default function HousingPage() {
           </div>
         )}
       </div>
+
+      {wide && (panelOpen || hasMap) && (
+        <div className="sticky top-24">{panelOpen ? panelEl : map('h-[calc(100vh-7rem)]')}</div>
+      )}
     </div>
   );
 }

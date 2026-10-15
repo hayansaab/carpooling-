@@ -65,12 +65,27 @@ export function isExpired(listing: { availableTo: Date | null }): boolean {
   return listing.availableTo != null && listing.availableTo < startOfToday();
 }
 
+// About 330 m by 310 m at Walla Walla's latitude: enough to place a listing
+// on the map by neighborhood without pointing at the house.
+const AREA_LAT_STEP = 0.003;
+const AREA_LNG_STEP = 0.004;
+
+// The center of the grid cell the listing falls in. Snapping, not random
+// jitter, so repeated requests can't be averaged back to the real spot.
+export function approximateArea(lat: number | null, lng: number | null): { lat: number; lng: number } | null {
+  if (lat == null || lng == null) return null;
+  const snap = (v: number, step: number) => Number(((Math.floor(v / step) + 0.5) * step).toFixed(6));
+  return { lat: snap(lat, AREA_LAT_STEP), lng: snap(lng, AREA_LNG_STEP) };
+}
+
 // The exact address and coordinates go only to the owner and to people the
-// owner has accepted. Everyone else sees the neighborhood and distance.
+// owner has accepted. Everyone else sees the neighborhood, the distance, and
+// the approximate area for the map.
 export function hidePrivate<T extends { address: string | null; lat: number | null; lng: number | null }>(
   listing: T,
   canSeePrivate: boolean
-): T {
-  if (canSeePrivate) return listing;
-  return { ...listing, address: null, lat: null, lng: null };
+): T & { area: { lat: number; lng: number } | null } {
+  const area = approximateArea(listing.lat, listing.lng);
+  if (canSeePrivate) return { ...listing, area };
+  return { ...listing, address: null, lat: null, lng: null, area };
 }

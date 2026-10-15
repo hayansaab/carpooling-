@@ -166,6 +166,8 @@ export interface Listing {
   neighborhood?: string | null;
   lat?: number | null;
   lng?: number | null;
+  /** Center of a ~300 m grid cell around the place; public, for the map. */
+  area?: { lat: number; lng: number } | null;
   distanceMiles?: number | null;
   availableFrom: string;
   availableTo?: string | null;

@@ -60,10 +60,16 @@ export default function ListingCard({
   listing,
   style,
   preview = false,
+  selected = false,
+  onHover,
 }: {
   listing: Listing;
   style?: CSSProperties;
   preview?: boolean;
+  /** Its dot is open on the map. */
+  selected?: boolean;
+  /** Lifts its dot on the map. */
+  onHover?: (id: string | null) => void;
 }) {
   const wanted = listing.type === 'ROOMMATE_WANTED';
   const place = locationLine(listing);
@@ -143,7 +149,16 @@ export default function ListingCard({
   }
 
   return (
-    <Link to={`/housing/${listing.id}`} style={style} className="card-hover group flex flex-col overflow-hidden p-5 focus-visible:shadow-raised">
+    <Link
+      to={`/housing/${listing.id}`}
+      id={`listing-${listing.id}`}
+      style={style}
+      onMouseEnter={() => onHover?.(listing.id)}
+      onMouseLeave={() => onHover?.(null)}
+      onFocus={() => onHover?.(listing.id)}
+      onBlur={() => onHover?.(null)}
+      className={`card-hover group flex scroll-mt-24 flex-col overflow-hidden p-5 focus-visible:shadow-raised ${selected ? 'ring-2 ring-whitman-gold' : ''}`}
+    >
       {body}
     </Link>
   );
