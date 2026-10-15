@@ -21,7 +21,7 @@ export default function AuthShell({ driving, status, children }: AuthShellProps)
   }, []);
 
   return (
-    <div className="min-h-screen bg-whitman-cream lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+    <div className="min-h-screen bg-whitman-cream pt-[env(safe-area-inset-top)] lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <aside className="flex flex-col bg-whitman-fill px-4 pt-5 text-white sm:px-8 lg:min-h-screen lg:px-12 lg:pt-10">
         <Wordmark tone="light" />
 

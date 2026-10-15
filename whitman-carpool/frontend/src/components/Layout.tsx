@@ -421,7 +421,7 @@ export default function Layout() {
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-50 border-b border-line bg-surface">
+      <header className="sticky top-0 z-50 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center gap-6 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
             <ServicesMenu current={section} />

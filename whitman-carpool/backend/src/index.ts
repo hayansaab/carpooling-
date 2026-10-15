@@ -38,8 +38,10 @@ const prisma = new PrismaClient();
 const PORT = process.env.PORT || 3001;
 
 // Middleware
+// The iOS app (Capacitor) serves the frontend from capacitor://localhost and
+// calls the API cross-origin. Auth is a bearer token, not a cookie.
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  origin: [process.env.FRONTEND_URL || 'http://localhost:5173', 'capacitor://localhost'],
   credentials: true,
 }));
 app.use(express.json());
