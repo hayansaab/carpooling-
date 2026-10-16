@@ -31,17 +31,20 @@ model User {
   updatedAt                 DateTime  @updatedAt
 
   // Relations
-  ridesAsDriver      Ride[]            @relation("DriverRides")
-  rideParticipations RideParticipant[]
-  rideRequests       RideRequest[]
-  reportsFiled       Report[]          @relation("ReporterReports")
-  reportsAgainst     Report[]          @relation("ReportedUserReports")
-  housingListings    HousingListing[]  @relation("HousingListings")
-  housingInquiries   HousingInquiry[]
-  marketItems        MarketItem[]      @relation("MarketItems")
-  marketOffers       MarketOffer[]
-  rideOffers         RideOffer[]
-  notifications      Notification[]
+  ridesAsDriver        Ride[]            @relation("DriverRides")
+  rideParticipations   RideParticipant[]
+  rideRequests         RideRequest[]
+  reportsFiled         Report[]          @relation("ReporterReports")
+  reportsAgainst       Report[]          @relation("ReportedUserReports")
+  housingListings      HousingListing[]  @relation("HousingListings")
+  housingInquiries     HousingInquiry[]
+  marketItems          MarketItem[]      @relation("MarketItems")
+  marketOffers         MarketOffer[]
+  rideOffers           RideOffer[]
+  notifications        Notification[]
+  conversationsOwned   Conversation[]    @relation("ConversationOwner")
+  conversationsStarted Conversation[]    @relation("ConversationMember")
+  messagesSent         Message[]
 
   @@index([email])
 }
@@ -398,6 +401,52 @@ model MarketOffer {
   @@unique([itemId, buyerId])
   @@index([buyerId])
   @@index([status])
+}
+
+// ---------- Messaging ----------
+
+enum ConversationSubject {
+  RIDE
+  HOUSING
+  MARKET
+}
+
+// A private thread between a ride's driver, a listing's owner or an item's seller
+// (owner) and one person who reached out about it (member). The subject is a loose
+// reference with a snapshotted title, so the thread outlives the post.
+model Conversation {
+  id            String              @id @default(uuid())
+  subjectType   ConversationSubject
+  subjectId     String
+  subjectTitle  String
+  ownerId       String
+  memberId      String
+  lastMessageAt DateTime?
+  lastSenderId  String?
+  ownerReadAt   DateTime?
+  memberReadAt  DateTime?
+  createdAt     DateTime            @default(now())
+
+  owner    User      @relation("ConversationOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  member   User      @relation("ConversationMember", fields: [memberId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([subjectType, subjectId, memberId])
+  @@index([ownerId, lastMessageAt])
+  @@index([memberId, lastMessageAt])
+}
+
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String
+  senderId       String
+  body           String
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
 }
 
 // Fixed-window counters shared by every serverless instance

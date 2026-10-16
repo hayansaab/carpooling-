@@ -1,6 +1,6 @@
 import { RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, Bell, CalendarCheck, CalendarDays, Car, Check, ChevronDown, ChevronRight, Home, House, ListChecks, LogOut, Menu, Moon, Store, Sun, User } from 'lucide-react';
+import { BarChart3, Bell, MessageCircle, CalendarCheck, CalendarDays, Car, Check, ChevronDown, ChevronRight, Home, House, ListChecks, LogOut, Menu, Moon, Store, Sun, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Wordmark } from './ui';
 import { useTheme } from '../hooks/useTheme';
@@ -243,6 +243,55 @@ function AccountMenu() {
 
 const POLL_MS = 30_000;
 
+// Fired by the inbox page after it marks a thread read, so the badge updates right away
+export const INBOX_CHANGED = 'quack:inbox-changed';
+
+function InboxButton() {
+  const { pathname } = useLocation();
+  const [unread, setUnread] = useState(0);
+
+  const refresh = useCallback(() => {
+    if (document.hidden) return;
+    api.getUnreadMessageCount().then(({ unreadCount }) => setUnread(unreadCount)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const id = setInterval(refresh, POLL_MS);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener(INBOX_CHANGED, refresh);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener(INBOX_CHANGED, refresh);
+    };
+  }, [refresh]);
+
+  const current = pathname.startsWith('/inbox');
+  return (
+    <Link
+      to="/inbox"
+      aria-current={current ? 'page' : undefined}
+      className={`relative flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-whitman-blue/5 hover:text-whitman-blue ${
+        current ? 'text-whitman-blue' : 'text-ink-soft'
+      }`}
+    >
+      <MessageCircle size={20} aria-hidden="true" />
+      {unread > 0 && (
+        <span
+          aria-hidden="true"
+          className="absolute right-1.5 top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[0.6875rem] font-bold leading-none text-white"
+        >
+          {unread > 9 ? '9+' : unread}
+        </span>
+      )}
+      <span className="sr-only">{unread > 0 ? `Inbox, ${unread} unread` : 'Inbox'}</span>
+    </Link>
+  );
+}
+
 function NotificationBell() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -458,6 +507,7 @@ export default function Layout() {
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
+            <InboxButton />
             <NotificationBell />
             <ThemeToggle />
             <AccountMenu />

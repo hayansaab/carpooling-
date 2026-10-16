@@ -23,6 +23,7 @@ import { mapsEnabled } from '../utils/mapbox';
 import InquiryList from '../components/InquiryList';
 import { factsLine, locationLine, Rent, TYPE_LABELS } from '../components/ListingCard';
 import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, Spinner } from '../components/ui';
+import MessageButton from '../components/MessageButton';
 
 const RouteMap = lazy(() => import('../components/RouteMap'));
 
@@ -355,8 +356,9 @@ export default function ListingDetailsPage() {
                   </p>
                 </div>
               </div>
-              {!isOwner && (owner.phone || owner.email) && (
+              {!isOwner && (
                 <div className="flex flex-wrap gap-2">
+                  <MessageButton subjectType="HOUSING" subjectId={listing.id} name={owner.name} />
                   {owner.phone && (
                     <a href={`tel:${owner.phone}`} className="btn-secondary">
                       <Phone size={16} aria-hidden="true" />

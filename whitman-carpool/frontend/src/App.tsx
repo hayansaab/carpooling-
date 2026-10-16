@@ -24,6 +24,7 @@ import MyMarketplacePage from './pages/MyMarketplacePage';
 import EventsPage from './pages/EventsPage';
 import EventDetailsPage from './pages/EventDetailsPage';
 import MyEventsPage from './pages/MyEventsPage';
+import InboxPage from './pages/InboxPage';
 
 // Shown only while a saved session token is being checked with the server.
 function SessionCheck() {
@@ -153,6 +154,8 @@ export default function App() {
         <Route path="events" element={<EventsPage />} />
         <Route path="events/going" element={<MyEventsPage />} />
         <Route path="events/:id" element={<EventDetailsPage />} />
+        <Route path="inbox" element={<InboxPage />} />
+        <Route path="inbox/:id" element={<InboxPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route
           path="admin"

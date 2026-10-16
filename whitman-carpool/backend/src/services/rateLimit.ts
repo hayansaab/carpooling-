@@ -19,6 +19,7 @@ export const LIMITS = {
   photoUpload: { limit: 60, windowSec: 60 * 60 }, // per user, housing + marketplace
   avatarUpload: { limit: 20, windowSec: 60 * 60 },
   contact: { limit: 30, windowSec: 60 * 60 }, // per user: inquiries, offers and reports
+  message: { limit: 200, windowSec: 60 * 60 }, // per user: inbox messages
 } satisfies Record<string, Limit>;
 
 // Vercel's edge overwrites these headers with the real client address, so they can be

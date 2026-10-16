@@ -18,6 +18,7 @@ import { formatLongDate, formatTime, plural } from '../utils/format';
 import { formatMoney, segmentPrice, segmentSeats } from '../utils/pricing';
 import { mapsEnabled } from '../utils/mapbox';
 import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, RouteLine, Spinner } from '../components/ui';
+import MessageButton from '../components/MessageButton';
 
 const RouteMap = lazy(() => import('../components/RouteMap'));
 
@@ -328,11 +329,16 @@ export default function RideDetailsPage() {
                   </p>
                 </div>
               </div>
-              {ride.driver.phone && !isDriver && (
-                <a href={`tel:${ride.driver.phone}`} className="btn-secondary">
-                  <Phone size={16} aria-hidden="true" />
-                  Call {ride.driver.name.split(' ')[0]}
-                </a>
+              {!isDriver && (
+                <div className="flex flex-wrap gap-2">
+                  <MessageButton subjectType="RIDE" subjectId={ride.id} name={ride.driver.name} />
+                  {ride.driver.phone && (
+                    <a href={`tel:${ride.driver.phone}`} className="btn-secondary">
+                      <Phone size={16} aria-hidden="true" />
+                      Call {ride.driver.name.split(' ')[0]}
+                    </a>
+                  )}
+                </div>
               )}
             </div>
           </section>

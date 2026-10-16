@@ -14,6 +14,7 @@ import reportRoutes from './routes/reports.js';
 import housingRoutes from './routes/housing.js';
 import marketplaceRoutes from './routes/marketplace.js';
 import notificationRoutes from './routes/notifications.js';
+import conversationRoutes from './routes/conversations.js';
 
 dotenv.config();
 
@@ -66,6 +67,7 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/housing', housingRoutes);
 app.use('/api/marketplace', marketplaceRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/conversations', conversationRoutes);
 
 // Error handling middleware
 app.use((err: Error & { type?: string }, req: express.Request, res: express.Response, next: express.NextFunction) => {

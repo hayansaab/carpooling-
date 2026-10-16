@@ -133,6 +133,32 @@ export interface RideOffer {
   };
 }
 
+// Inbox threads
+export type ConversationSubject = 'RIDE' | 'HOUSING' | 'MARKET';
+export type ChatPerson = Pick<User, 'id' | 'name' | 'avatarUrl' | 'isVerified'>;
+
+export interface ChatMessage {
+  id: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface ConversationSummary {
+  id: string;
+  subjectType: ConversationSubject;
+  subjectId: string;
+  subjectTitle: string;
+  link: string;
+  isOwner: boolean;
+  other: ChatPerson;
+  lastMessage: Omit<ChatMessage, 'id'> | null;
+  lastMessageAt: string | null;
+  unread: boolean;
+}
+
+export type ConversationDetail = Omit<ConversationSummary, 'lastMessage' | 'lastMessageAt' | 'unread'>;
+
 export interface Notification {
   id: string;
   type: string;

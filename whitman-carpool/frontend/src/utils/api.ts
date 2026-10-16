@@ -1,4 +1,4 @@
-import type { CreateRideForm, HousingFilters, Inquiry, Item, ItemForm, Listing, ListingForm, MarketplaceFilters, Notification, Offer, RideOffer } from '../types';
+import type { ChatMessage, ConversationDetail, ConversationSubject, ConversationSummary, CreateRideForm, HousingFilters, Inquiry, Item, ItemForm, Listing, ListingForm, MarketplaceFilters, Notification, Offer, RideOffer } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -202,6 +202,33 @@ class ApiClient {
   // Users
   async getMyRides() {
     return this.request<{ driving: any[]; riding: any[]; requests: any[]; offersMade: RideOffer[] }>('/users/me/rides');
+  }
+
+  // Inbox
+  async getConversations() {
+    return this.request<{ conversations: ConversationSummary[] }>('/conversations');
+  }
+
+  async getUnreadMessageCount() {
+    return this.request<{ unreadCount: number }>('/conversations/unread-count');
+  }
+
+  async startConversation(subjectType: ConversationSubject, subjectId: string) {
+    return this.request<{ conversation: { id: string } }>('/conversations', {
+      method: 'POST',
+      body: JSON.stringify({ subjectType, subjectId }),
+    });
+  }
+
+  async getConversation(id: string) {
+    return this.request<{ conversation: ConversationDetail; messages: ChatMessage[] }>(`/conversations/${id}`);
+  }
+
+  async sendMessage(id: string, body: string) {
+    return this.request<{ message: ChatMessage }>(`/conversations/${id}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    });
   }
 
   // Notifications

@@ -24,6 +24,7 @@ import { parseMoney } from '../utils/pricing';
 import InquiryList from '../components/InquiryList';
 import { CATEGORY_LABELS, CONDITION_LABELS, ItemPhoto, Price } from '../components/ItemCard';
 import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, MoneyInput, Spinner } from '../components/ui';
+import MessageButton from '../components/MessageButton';
 
 type Confirming = 'remove' | 'withdraw' | 'sold' | null;
 
@@ -350,8 +351,9 @@ export default function ItemDetailsPage() {
                   </p>
                 </div>
               </div>
-              {!isOwner && (seller.phone || seller.email) && (
+              {!isOwner && (
                 <div className="flex flex-wrap gap-2">
+                  <MessageButton subjectType="MARKET" subjectId={item.id} name={seller.name} />
                   {seller.phone && (
                     <a href={`tel:${seller.phone}`} className="btn-secondary">
                       <Phone size={16} aria-hidden="true" />

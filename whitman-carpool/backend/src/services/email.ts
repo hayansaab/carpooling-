@@ -150,6 +150,28 @@ export async function sendMarketOfferAcceptedEmail(
   });
 }
 
+export async function sendMessageEmail(
+  to: string,
+  p: { senderName: string; subjectTitle: string; body: string; conversationId: string }
+): Promise<void> {
+  const url = `${FRONTEND_URL}/inbox/${p.conversationId}`;
+  const preview = p.body.length > 500 ? `${p.body.slice(0, 500)}…` : p.body;
+  await sendEmail(to, `New message from ${p.senderName}`, {
+    simulated: url,
+    text: `${p.senderName} sent you a message about "${p.subjectTitle}":\n\n${preview}\n\nReply: ${url}\n\nYou can turn these emails off on your profile.`,
+    html: noticeHtml(
+      'Quack Messages',
+      [
+        `<strong>${escapeHtml(p.senderName)}</strong> sent you a message about <strong>${escapeHtml(p.subjectTitle)}</strong>:`,
+        `“${escapeHtml(preview)}”`,
+        '<span style="font-size: 13px; color: #777;">You can turn these emails off on your profile.</span>',
+      ],
+      url,
+      'Reply'
+    ),
+  });
+}
+
 // Mirrors an in-app ride notification; `link` is an app path like /rides/:id
 export async function sendNotificationEmail(to: string, message: string, link: string): Promise<void> {
   const url = `${FRONTEND_URL}${link}`;
