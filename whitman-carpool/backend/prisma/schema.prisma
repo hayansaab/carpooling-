@@ -40,6 +40,7 @@ model User {
   housingInquiries     HousingInquiry[]
   marketItems          MarketItem[]      @relation("MarketItems")
   marketOffers         MarketOffer[]
+  lostFoundPosts       LostFoundPost[]   @relation("LostFoundPosts")
   rideOffers           RideOffer[]
   notifications        Notification[]
   conversationsOwned   Conversation[]    @relation("ConversationOwner")
@@ -229,6 +230,7 @@ model Report {
   reportedRideId    String?
   reportedListingId String?
   reportedItemId    String?
+  reportedPostId    String? // A lost & found post
   reason            String
   description       String?
   status            ReportStatus @default(PENDING)
@@ -241,6 +243,7 @@ model Report {
   reportedRide    Ride?           @relation(fields: [reportedRideId], references: [id])
   reportedListing HousingListing? @relation(fields: [reportedListingId], references: [id], onDelete: SetNull)
   reportedItem    MarketItem?     @relation(fields: [reportedItemId], references: [id], onDelete: SetNull)
+  reportedPost    LostFoundPost?  @relation(fields: [reportedPostId], references: [id], onDelete: SetNull)
 
   @@index([status])
 }
@@ -403,12 +406,66 @@ model MarketOffer {
   @@index([status])
 }
 
+// ---------- Lost & Found ----------
+
+// Something a student lost and is looking for, or found and wants to return.
+// People reach the poster through a message thread; there are no offers.
+model LostFoundPost {
+  id          String            @id @default(uuid())
+  posterId    String
+  kind        LostFoundKind
+  title       String
+  description String
+  category    LostFoundCategory
+  location    String? // Where it was lost or found, e.g. "Reid, second floor"
+  happenedOn  DateTime // The day it was lost or found
+  photoUrls   String[]          @default([]) // Vercel Blob URLs; the first is the cover
+  status      LostFoundStatus   @default(ACTIVE)
+  resolvedAt  DateTime?
+  renewedAt   DateTime          @default(now()) // Posts drop out of browse 60 days after this
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  poster  User     @relation("LostFoundPosts", fields: [posterId], references: [id])
+  reports Report[]
+
+  @@index([posterId])
+  @@index([status, renewedAt])
+  @@index([kind, category])
+}
+
+enum LostFoundKind {
+  LOST
+  FOUND
+}
+
+enum LostFoundCategory {
+  KEYS
+  WALLET_ID
+  PHONE
+  ELECTRONICS
+  BAGS
+  CLOTHING
+  BOTTLES
+  JEWELRY
+  BOOKS
+  OTHER
+}
+
+enum LostFoundStatus {
+  ACTIVE
+  RESOLVED // Returned to its owner, or the owner got it back
+  CANCELLED // Taken down by the poster
+  REMOVED // Taken down by an admin
+}
+
 // ---------- Messaging ----------
 
 enum ConversationSubject {
   RIDE
   HOUSING
   MARKET
+  LOST_FOUND
 }
 
 // A private thread between a ride's driver, a listing's owner or an item's seller

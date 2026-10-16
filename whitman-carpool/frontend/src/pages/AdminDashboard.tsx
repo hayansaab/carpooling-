@@ -118,6 +118,11 @@ export default function AdminDashboard() {
       value: stats.overview.totalItems,
       note: `${stats.overview.activeItems} listed, ${stats.overview.soldItems} sold, ${stats.overview.totalOffers} offers`,
     },
+    {
+      label: 'Lost & found posts',
+      value: stats.overview.totalLostFound,
+      note: `${stats.overview.activeLostFound} open, ${stats.overview.resolvedLostFound} resolved`,
+    },
     { label: 'Open reports', value: stats.overview.pendingReports },
   ];
 

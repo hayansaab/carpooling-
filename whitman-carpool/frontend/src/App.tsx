@@ -21,6 +21,10 @@ import MarketplacePage from './pages/MarketplacePage';
 import PostItemPage from './pages/PostItemPage';
 import ItemDetailsPage from './pages/ItemDetailsPage';
 import MyMarketplacePage from './pages/MyMarketplacePage';
+import LostFoundPage from './pages/LostFoundPage';
+import PostLostFoundPage from './pages/PostLostFoundPage';
+import LostFoundDetailsPage from './pages/LostFoundDetailsPage';
+import MyLostFoundPage from './pages/MyLostFoundPage';
 import EventsPage from './pages/EventsPage';
 import EventDetailsPage from './pages/EventDetailsPage';
 import MyEventsPage from './pages/MyEventsPage';
@@ -152,6 +156,11 @@ export default function App() {
         <Route path="marketplace/mine" element={<MyMarketplacePage />} />
         <Route path="marketplace/:id" element={<ItemDetailsPage />} />
         <Route path="marketplace/:id/edit" element={<PostItemPage />} />
+        <Route path="lost-found" element={<LostFoundPage />} />
+        <Route path="lost-found/new" element={<PostLostFoundPage />} />
+        <Route path="lost-found/mine" element={<MyLostFoundPage />} />
+        <Route path="lost-found/:id" element={<LostFoundDetailsPage />} />
+        <Route path="lost-found/:id/edit" element={<PostLostFoundPage />} />
         <Route path="events" element={<EventsPage />} />
         <Route path="events/going" element={<MyEventsPage />} />
         <Route path="events/:id" element={<EventDetailsPage />} />

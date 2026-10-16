@@ -208,6 +208,9 @@ const STATUS: Record<string, { label: string; className: string }> = {
   REMOVED: { label: 'Removed', className: 'bg-red-50 text-red-800' },
   SOLD: { label: 'Sold', className: 'bg-emerald-50 text-emerald-800' },
   RESERVED: { label: 'On hold', className: 'bg-amber-50 text-amber-900' },
+  RESOLVED: { label: 'Resolved', className: 'bg-emerald-50 text-emerald-800' },
+  FOUND: { label: 'Found', className: 'bg-emerald-50 text-emerald-800' },
+  RETURNED: { label: 'Returned', className: 'bg-emerald-50 text-emerald-800' },
 };
 
 export function StatusBadge({ status }: { status: string }) {

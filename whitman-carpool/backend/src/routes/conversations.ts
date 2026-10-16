@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import { Conversation, ConversationSubject, HousingStatus, MarketItemStatus, PrismaClient } from '@prisma/client';
+import { Conversation, ConversationSubject, HousingStatus, LostFoundStatus, MarketItemStatus, PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { consume, tooMany, LIMITS } from '../services/rateLimit.js';
 import { sendMessageEmail } from '../services/email.js';
@@ -28,6 +28,7 @@ const SUBJECT_PATHS: Record<ConversationSubject, string> = {
   RIDE: '/rides',
   HOUSING: '/housing',
   MARKET: '/marketplace',
+  LOST_FOUND: '/lost-found',
 };
 
 export function subjectLink(c: Pick<Conversation, 'subjectType' | 'subjectId'>): string {
@@ -47,6 +48,10 @@ async function findSubject(
   if (type === ConversationSubject.HOUSING) {
     const listing = await prisma.housingListing.findUnique({ where: { id } });
     return listing && listing.status !== HousingStatus.REMOVED ? { ownerId: listing.ownerId, title: listing.title } : null;
+  }
+  if (type === ConversationSubject.LOST_FOUND) {
+    const post = await prisma.lostFoundPost.findUnique({ where: { id } });
+    return post && post.status !== LostFoundStatus.REMOVED ? { ownerId: post.posterId, title: post.title } : null;
   }
   const item = await prisma.marketItem.findUnique({ where: { id } });
   return item && item.status !== MarketItemStatus.REMOVED ? { ownerId: item.sellerId, title: item.title } : null;
@@ -120,7 +125,7 @@ router.get('/unread-count', async (req: AuthenticatedRequest, res: Response) => 
   }
 });
 
-// POST /conversations - Open (or reopen) a thread with the person behind a ride, listing or item
+// POST /conversations - Open (or reopen) a thread with the person behind a ride, listing, item or lost & found post
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;

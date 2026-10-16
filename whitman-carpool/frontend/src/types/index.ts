@@ -134,7 +134,7 @@ export interface RideOffer {
 }
 
 // Inbox threads
-export type ConversationSubject = 'RIDE' | 'HOUSING' | 'MARKET';
+export type ConversationSubject = 'RIDE' | 'HOUSING' | 'MARKET' | 'LOST_FOUND';
 export type ChatPerson = Pick<User, 'id' | 'name' | 'avatarUrl' | 'isVerified'>;
 
 export interface ChatMessage {
@@ -334,6 +334,59 @@ export interface MarketplaceFilters {
   sort?: string;
 }
 
+// Lost & found types
+export type LostFoundKind = 'LOST' | 'FOUND';
+export type LostFoundCategory =
+  | 'KEYS'
+  | 'WALLET_ID'
+  | 'PHONE'
+  | 'ELECTRONICS'
+  | 'BAGS'
+  | 'CLOTHING'
+  | 'BOTTLES'
+  | 'JEWELRY'
+  | 'BOOKS'
+  | 'OTHER';
+export type LostFoundStatus = 'ACTIVE' | 'RESOLVED' | 'CANCELLED' | 'REMOVED';
+
+export interface LostFoundPost {
+  id: string;
+  posterId: string;
+  kind: LostFoundKind;
+  title: string;
+  description: string;
+  category: LostFoundCategory;
+  location?: string | null;
+  /** The day it was lost or found. */
+  happenedOn: string;
+  /** The first is the cover. */
+  photoUrls: string[];
+  status: LostFoundStatus;
+  resolvedAt?: string | null;
+  createdAt: string;
+  poster: Person;
+  /** Unrenewed for 60 days; on details and My lost & found. */
+  expired?: boolean;
+  isOwner?: boolean;
+}
+
+export interface LostFoundForm {
+  kind: LostFoundKind;
+  title: string;
+  description: string;
+  category: LostFoundCategory;
+  location?: string | null;
+  /** "YYYY-MM-DD" */
+  happenedOn: string;
+  photoUrls: string[];
+}
+
+export interface LostFoundFilters {
+  kind?: string;
+  category?: string;
+  q?: string;
+}
+
 // Events types
 // Shaped like a future /api/events response; served from data/events.ts for now.
 export type EventCategory = 'MUSIC' | 'TALK' | 'SPORTS' | 'SOCIAL' | 'ARTS' | 'OUTDOORS' | 'FOOD' | 'CAREER';
@@ -435,6 +488,9 @@ export interface AdminStats {
     activeItems: number;
     soldItems: number;
     totalOffers: number;
+    totalLostFound: number;
+    activeLostFound: number;
+    resolvedLostFound: number;
     pendingReports: number;
   };
   seats: {

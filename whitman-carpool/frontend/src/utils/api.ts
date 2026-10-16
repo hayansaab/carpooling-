@@ -1,4 +1,4 @@
-import type { ChatMessage, ConversationDetail, ConversationSubject, ConversationSummary, CreateRideForm, HousingFilters, Inquiry, Item, ItemForm, Listing, ListingForm, MarketplaceFilters, Notification, Offer, RideOffer } from '../types';
+import type { ChatMessage, ConversationDetail, ConversationSubject, ConversationSummary, CreateRideForm, HousingFilters, Inquiry, Item, ItemForm, Listing, ListingForm, LostFoundFilters, LostFoundForm, LostFoundPost, MarketplaceFilters, Notification, Offer, RideOffer } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -388,12 +388,54 @@ class ApiClient {
     return this.request(`/marketplace/${itemId}/offers`, { method: 'DELETE' });
   }
 
+  // Lost & found
+  async getLostFoundPosts(filters?: LostFoundFilters) {
+    return this.request<{ posts: LostFoundPost[] }>('/lost-found', {
+      params: filters as Record<string, string | undefined>,
+    });
+  }
+
+  async getLostFoundPost(id: string) {
+    return this.request<{ post: LostFoundPost }>(`/lost-found/${id}`);
+  }
+
+  async createLostFoundPost(data: LostFoundForm) {
+    return this.request<{ post: LostFoundPost }>('/lost-found', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateLostFoundPost(id: string, data: Partial<LostFoundForm> & { status?: 'ACTIVE' | 'RESOLVED'; renew?: true }) {
+    return this.request<{ post: LostFoundPost }>(`/lost-found/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async removeLostFoundPost(id: string) {
+    return this.request(`/lost-found/${id}`, { method: 'DELETE' });
+  }
+
+  async uploadLostFoundPhoto(photo: Blob) {
+    return this.request<{ url: string }>('/lost-found/photos', {
+      method: 'PUT',
+      headers: { 'Content-Type': photo.type },
+      body: photo,
+    });
+  }
+
+  async getMyLostFound() {
+    return this.request<{ posts: LostFoundPost[] }>('/lost-found/mine');
+  }
+
   // Reports
   async submitReport(data: {
     reportedUserId?: string;
     reportedRideId?: string;
     reportedListingId?: string;
     reportedItemId?: string;
+    reportedPostId?: string;
     reason: string;
     description?: string;
   }) {

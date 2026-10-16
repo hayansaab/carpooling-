@@ -1,6 +1,6 @@
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, Car, ChevronRight, House, MessageCircle, Send, Store } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Car, ChevronRight, House, MessageCircle, PackageSearch, Send, Store } from 'lucide-react';
 import { api } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { formatRelative } from '../utils/format';
@@ -15,6 +15,7 @@ const SUBJECTS: Record<ConversationSubject, { label: string; icon: typeof Car }>
   RIDE: { label: 'Ride', icon: Car },
   HOUSING: { label: 'Housing', icon: House },
   MARKET: { label: 'Marketplace', icon: Store },
+  LOST_FOUND: { label: 'Lost & found', icon: PackageSearch },
 };
 
 /** Runs `fn` now and on an interval while the tab is visible. */
@@ -308,7 +309,7 @@ export default function InboxPage() {
             ) : conversations.length === 0 ? (
               <div className="p-4">
                 <EmptyState icon={<MessageCircle size={22} aria-hidden="true" />} title="No messages yet">
-                  Use “Message” on a ride, listing, or item to ask the person behind it a question.
+                  Use “Message” on a ride, listing, item, or lost & found post to ask the person behind it a question.
                 </EmptyState>
               </div>
             ) : (

@@ -16,7 +16,7 @@ export const LIMITS = {
   sendCode: { limit: 5, windowSec: 60 * 60 }, // per user and purpose: emails carrying a code
   forgotIp: { limit: 30, windowSec: 60 * 60 },
   registerIp: { limit: 30, windowSec: 60 * 60 },
-  photoUpload: { limit: 60, windowSec: 60 * 60 }, // per user, housing + marketplace
+  photoUpload: { limit: 60, windowSec: 60 * 60 }, // per user, housing + marketplace + lost & found
   avatarUpload: { limit: 20, windowSec: 60 * 60 },
   contact: { limit: 30, windowSec: 60 * 60 }, // per user: inquiries, offers and reports
   message: { limit: 200, windowSec: 60 * 60 }, // per user: inbox messages

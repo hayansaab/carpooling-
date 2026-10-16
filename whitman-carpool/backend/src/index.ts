@@ -13,6 +13,7 @@ import adminRoutes from './routes/admin.js';
 import reportRoutes from './routes/reports.js';
 import housingRoutes from './routes/housing.js';
 import marketplaceRoutes from './routes/marketplace.js';
+import lostFoundRoutes from './routes/lostFound.js';
 import notificationRoutes from './routes/notifications.js';
 import conversationRoutes from './routes/conversations.js';
 
@@ -66,6 +67,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/housing', housingRoutes);
 app.use('/api/marketplace', marketplaceRoutes);
+app.use('/api/lost-found', lostFoundRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/conversations', conversationRoutes);
 

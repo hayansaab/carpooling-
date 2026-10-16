@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarDays, Car, House, Store } from 'lucide-react';
+import { ArrowRight, CalendarDays, Car, House, PackageSearch, Store } from 'lucide-react';
 import RoadScene from '../components/RoadScene';
 import { useAuth } from '../context/AuthContext';
 
@@ -9,6 +9,7 @@ const TILES: { to: string; label: string; description: string; icon: typeof Car 
   { to: '/marketplace', label: 'Marketplace', description: 'Buy, sell, and give away', icon: Store },
   { to: '/events', label: 'Events', description: "What's happening on campus", icon: CalendarDays },
   { to: '/housing', label: 'Housing', description: 'Rooms, sublets, and roommates', icon: House },
+  { to: '/lost-found', label: 'Lost & found', description: 'Lost it? Found it? Post it', icon: PackageSearch },
 ];
 
 // The car rolls in once per page load, not every time someone comes back here.
@@ -37,9 +38,9 @@ export default function HubPage() {
       </section>
 
       <nav aria-label="Quack services" className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
-        <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-5">
           {TILES.map(({ to, label, description, icon: Icon }) => (
-            <li key={to}>
+            <li key={to} className="last:odd:col-span-2 sm:last:odd:col-span-1">
               <Link
                 to={to}
                 className="group flex h-full min-h-[148px] flex-col rounded-panel bg-surface p-4 shadow-card transition-[box-shadow,transform] duration-base ease-out-soft hover:-translate-y-0.5 hover:shadow-raised sm:min-h-[188px] sm:p-6"

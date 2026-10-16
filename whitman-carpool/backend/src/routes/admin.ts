@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import { PrismaClient, ParticipantStatus, RideStatus, ReportStatus, HousingStatus, MarketItemStatus } from '@prisma/client';
+import { PrismaClient, ParticipantStatus, RideStatus, ReportStatus, HousingStatus, MarketItemStatus, LostFoundStatus } from '@prisma/client';
 import { authMiddleware, adminMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 
 const router = Router();
@@ -30,6 +30,9 @@ router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
       activeItems,
       soldItems,
       totalOffers,
+      totalLostFound,
+      activeLostFound,
+      resolvedLostFound,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.ride.count(),
@@ -42,6 +45,9 @@ router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
       prisma.marketItem.count({ where: { status: { in: [MarketItemStatus.ACTIVE, MarketItemStatus.RESERVED] } } }),
       prisma.marketItem.count({ where: { status: MarketItemStatus.SOLD } }),
       prisma.marketOffer.count(),
+      prisma.lostFoundPost.count(),
+      prisma.lostFoundPost.count({ where: { status: LostFoundStatus.ACTIVE } }),
+      prisma.lostFoundPost.count({ where: { status: LostFoundStatus.RESOLVED } }),
     ]);
 
     // Seat statistics
@@ -149,6 +155,9 @@ router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
         activeItems,
         soldItems,
         totalOffers,
+        totalLostFound,
+        activeLostFound,
+        resolvedLostFound,
         pendingReports,
       },
       seats: {
@@ -239,6 +248,14 @@ router.get('/reports', async (req: AuthenticatedRequest, res: Response) => {
             status: true,
           },
         },
+        reportedPost: {
+          select: {
+            id: true,
+            title: true,
+            kind: true,
+            status: true,
+          },
+        },
       },
       orderBy: {
         createdAt: 'desc',
@@ -297,6 +314,7 @@ router.get('/users', async (req: AuthenticatedRequest, res: Response) => {
             reportsAgainst: true,
             housingListings: true,
             marketItems: true,
+            lostFoundPosts: true,
           },
         },
       },

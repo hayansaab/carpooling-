@@ -15,11 +15,12 @@ const createReportSchema = z.object({
   reportedRideId: z.string().uuid().optional(),
   reportedListingId: z.string().uuid().optional(),
   reportedItemId: z.string().uuid().optional(),
+  reportedPostId: z.string().uuid().optional(),
   reason: z.string().min(5).max(100),
   description: z.string().max(1000).optional(),
 }).refine(
-  (data) => data.reportedUserId || data.reportedRideId || data.reportedListingId || data.reportedItemId,
-  { message: 'Must report a user, ride, listing, or item' }
+  (data) => data.reportedUserId || data.reportedRideId || data.reportedListingId || data.reportedItemId || data.reportedPostId,
+  { message: 'Must report a user, ride, listing, item, or post' }
 );
 
 // POST /reports - Submit a report
@@ -38,7 +39,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       });
     }
 
-    const { reportedUserId, reportedRideId, reportedListingId, reportedItemId, reason, description } = validation.data;
+    const { reportedUserId, reportedRideId, reportedListingId, reportedItemId, reportedPostId, reason, description } = validation.data;
 
     // Verify reported entities exist
     if (reportedUserId) {
@@ -72,6 +73,13 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       }
     }
 
+    if (reportedPostId) {
+      const post = await prisma.lostFoundPost.findUnique({ where: { id: reportedPostId } });
+      if (!post) {
+        return res.status(404).json({ error: 'Reported post not found' });
+      }
+    }
+
     const report = await prisma.report.create({
       data: {
         reporterId: req.user!.id,
@@ -79,6 +87,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
         reportedRideId,
         reportedListingId,
         reportedItemId,
+        reportedPostId,
         reason,
         description,
       },
