@@ -341,6 +341,47 @@
   opacity: 1;
 }
 
+/* Road scene: walking legs and arms, things popping up, notes drifting, lights twinkling.
+   With no animation (reduced motion) everything just sits still and visible. */
+.walk-swing {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: walk-swing 420ms ease-in-out infinite alternate;
+}
+.walk-swing-b {
+  animation-direction: alternate-reverse;
+}
+@keyframes walk-swing {
+  from { transform: rotate(26deg); }
+  to { transform: rotate(-26deg); }
+}
+.scene-pop {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: scene-pop 5.1s var(--ease-out) infinite backwards;
+}
+@keyframes scene-pop {
+  0%, 6% { opacity: 0; transform: translateY(4px) scale(0.2); }
+  12% { opacity: 1; transform: scale(1.12); }
+  16%, 76% { opacity: 1; transform: scale(1); }
+  84%, 100% { opacity: 0; transform: translateY(2px) scale(0.6); }
+}
+.scene-float {
+  animation: scene-float 2.7s ease-out infinite backwards;
+}
+@keyframes scene-float {
+  0% { opacity: 0; transform: translate(0, 4px); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(5px, -14px); }
+}
+.scene-twinkle {
+  animation: scene-twinkle 1.5s ease-in-out infinite alternate;
+}
+@keyframes scene-twinkle {
+  from { opacity: 1; }
+  to { opacity: 0.35; }
+}
+
 /* Events: live mark, a red dot with a soft ring that breathes */
 @layer components {
   .live-dot {
