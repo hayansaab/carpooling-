@@ -31,7 +31,7 @@ export default function LoginPage() {
       if (response && response.status === 'pending_verification') {
         setRequiresVerification(true);
       } else {
-        navigate('/rides');
+        navigate('/');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign in failed. Check your connection and try again.');
@@ -50,7 +50,7 @@ export default function LoginPage() {
 
     try {
       await verify(email, verificationCode);
-      navigate('/rides');
+      navigate('/');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed');
     } finally {

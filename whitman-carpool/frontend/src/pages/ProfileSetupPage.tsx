@@ -23,7 +23,7 @@ export default function ProfileSetupPage() {
 
   const hasPhoto = !!user?.avatarUrl;
   // Back to wherever they were headed before being sent here.
-  const next = (location.state as { from?: string } | null)?.from ?? '/rides';
+  const next = (location.state as { from?: string } | null)?.from ?? '/';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

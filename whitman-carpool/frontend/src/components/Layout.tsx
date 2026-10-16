@@ -32,7 +32,6 @@ const NAVS: Record<Section, { to: string; label: string; short: string; icon: ty
   ],
 };
 
-const HOME: Record<Section, string> = { carpool: '/rides', housing: '/housing', marketplace: '/marketplace', events: '/events' };
 const PRODUCT: Record<Section, string> = { carpool: 'Rides', housing: 'Housing', marketplace: 'Marketplace', events: 'Events' };
 
 // Profile and admin pages belong to no service, so they keep the nav of the
@@ -442,8 +441,10 @@ function ThemeToggle() {
 
 export default function Layout() {
   const { pathname } = useLocation();
+  const isHub = pathname === '/';
   const section = sectionFor(pathname) ?? rememberedSection();
-  const nav = NAVS[section];
+  // The hub belongs to no service, so it shows no service nav.
+  const nav = isHub ? [] : NAVS[section];
   // Browse pages span the whole window so their side panel sits at the right edge.
   const fullWidth = pathname === '/rides' || pathname === '/housing' || pathname === '/marketplace' || pathname === '/events';
   const active = (isActive: boolean, alsoActiveOn: string[]) => isActive || alsoActiveOn.includes(pathname);
@@ -474,8 +475,8 @@ export default function Layout() {
         <div className="flex h-16 items-center gap-6 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
             <ServicesMenu current={section} />
-            <Link to={HOME[section]} className="rounded-control" aria-label={`Quack ${PRODUCT[section]}, home`}>
-              <Wordmark product={PRODUCT[section]} />
+            <Link to="/" className="rounded-control" aria-label="Quack, home">
+              <Wordmark product={isHub ? undefined : PRODUCT[section]} />
             </Link>
           </div>
 
@@ -517,7 +518,11 @@ export default function Layout() {
 
       <main
         id="main"
-        className={`mx-auto w-full flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-10 md:pb-16 ${fullWidth ? 'lg:pl-8 lg:pr-4' : 'max-w-6xl lg:px-8'}`}
+        className={
+          isHub
+            ? 'w-full flex-1'
+            : `mx-auto w-full flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-10 md:pb-16 ${fullWidth ? 'lg:pl-8 lg:pr-4' : 'max-w-6xl lg:px-8'}`
+        }
       >
         <div key={pathname} className="route-enter">
           <Outlet />
@@ -525,38 +530,40 @@ export default function Layout() {
       </main>
 
       {/* Thumb-reach navigation on phones */}
-      <nav
-        aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
-      >
-        <div className="grid grid-cols-2">
-          {nav.map(({ to, short, icon: Icon, alsoActiveOn, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                `relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors duration-fast ${
-                  active(isActive, alsoActiveOn) ? 'text-whitman-blue' : 'text-ink-soft'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className={`absolute inset-x-6 top-0 h-[3px] rounded-b-full bg-whitman-blue transition-transform duration-base ease-out-soft ${
-                      active(isActive, alsoActiveOn) ? 'scale-x-100' : 'scale-x-0'
-                    }`}
-                  />
-                  <Icon size={22} strokeWidth={active(isActive, alsoActiveOn) ? 2.4 : 2} aria-hidden="true" />
-                  {short}
-                </>
-              )}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
+      {!isHub && (
+        <nav
+          aria-label="Main"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          <div className="grid grid-cols-2">
+            {nav.map(({ to, short, icon: Icon, alsoActiveOn, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  `relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors duration-fast ${
+                    active(isActive, alsoActiveOn) ? 'text-whitman-blue' : 'text-ink-soft'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-x-6 top-0 h-[3px] rounded-b-full bg-whitman-blue transition-transform duration-base ease-out-soft ${
+                        active(isActive, alsoActiveOn) ? 'scale-x-100' : 'scale-x-0'
+                      }`}
+                    />
+                    <Icon size={22} strokeWidth={active(isActive, alsoActiveOn) ? 2.4 : 2} aria-hidden="true" />
+                    {short}
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }

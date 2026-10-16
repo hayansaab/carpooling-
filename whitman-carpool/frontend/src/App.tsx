@@ -25,6 +25,7 @@ import EventsPage from './pages/EventsPage';
 import EventDetailsPage from './pages/EventDetailsPage';
 import MyEventsPage from './pages/MyEventsPage';
 import InboxPage from './pages/InboxPage';
+import HubPage from './pages/HubPage';
 
 // Shown only while a saved session token is being checked with the server.
 function SessionCheck() {
@@ -82,7 +83,7 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/rides" replace />;
+    return <Navigate to="/" replace />;
   }
 
   return <>{children}</>;
@@ -135,7 +136,7 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Navigate to="/rides" replace />} />
+        <Route index element={<HubPage />} />
         <Route path="rides" element={<HomePage />} />
         <Route path="rides/:id" element={<RideDetailsPage />} />
         <Route path="post-ride" element={<PostRidePage />} />

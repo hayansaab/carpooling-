@@ -39,7 +39,7 @@ export default function RegisterPage() {
       if (response && response.status === 'pending_verification') {
         setRequiresVerification(true);
       } else {
-        navigate('/rides');
+        navigate('/');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed');
