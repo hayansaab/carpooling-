@@ -46,6 +46,7 @@ model User {
   conversationsOwned   Conversation[]    @relation("ConversationOwner")
   conversationsStarted Conversation[]    @relation("ConversationMember")
   messagesSent         Message[]
+  feedback             Feedback[]
 
   @@index([email])
 }
@@ -246,6 +247,35 @@ model Report {
   reportedPost    LostFoundPost?  @relation(fields: [reportedPostId], references: [id], onDelete: SetNull)
 
   @@index([status])
+}
+
+// Site feedback sent through the duck assistant, read by admins.
+model Feedback {
+  id        String         @id @default(uuid())
+  userId    String
+  kind      FeedbackKind   @default(OTHER)
+  message   String
+  page      String? // Path the user was on when they sent it
+  status    FeedbackStatus @default(NEW)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+enum FeedbackKind {
+  BUG
+  IDEA
+  QUESTION
+  OTHER
+}
+
+enum FeedbackStatus {
+  NEW
+  READ
+  DONE
 }
 
 enum ReportStatus {

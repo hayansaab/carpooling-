@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { BarChart3, Bell, MessageCircle, CalendarCheck, CalendarDays, Car, Check, ChevronDown, ChevronRight, Home, House, ListChecks, LogOut, Menu, Moon, PackageSearch, Store, Sun, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Wordmark } from './ui';
+import DuckAssistant from './DuckAssistant';
 import { useTheme } from '../hooks/useTheme';
 import { api } from '../utils/api';
 import { formatRelative } from '../utils/format';
@@ -570,6 +571,8 @@ export default function Layout() {
           </div>
         </nav>
       )}
+
+      <DuckAssistant raised={!isHub} />
     </div>
   );
 }

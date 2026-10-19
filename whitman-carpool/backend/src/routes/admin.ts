@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import { PrismaClient, ParticipantStatus, RideStatus, ReportStatus, HousingStatus, MarketItemStatus, LostFoundStatus } from '@prisma/client';
+import { PrismaClient, ParticipantStatus, RideStatus, ReportStatus, FeedbackStatus, HousingStatus, MarketItemStatus, LostFoundStatus } from '@prisma/client';
 import { authMiddleware, adminMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 
 const router = Router();
@@ -141,6 +141,9 @@ router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
     const pendingReports = await prisma.report.count({
       where: { status: ReportStatus.PENDING },
     });
+    const newFeedback = await prisma.feedback.count({
+      where: { status: FeedbackStatus.NEW },
+    });
 
     res.json({
       overview: {
@@ -159,6 +162,7 @@ router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
         activeLostFound,
         resolvedLostFound,
         pendingReports,
+        newFeedback,
       },
       seats: {
         totalOffered: totalSeatsOffered,
@@ -289,6 +293,46 @@ router.patch('/reports/:id', async (req: AuthenticatedRequest, res: Response) =>
   } catch (error) {
     console.error('Update report error:', error);
     res.status(500).json({ error: 'Failed to update report' });
+  }
+});
+
+// GET /admin/feedback - Feedback sent through the duck assistant
+router.get('/feedback', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const prisma: PrismaClient = req.app.locals.prisma;
+
+    const feedback = await prisma.feedback.findMany({
+      include: { user: { select: { id: true, name: true, email: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+
+    res.json({ feedback });
+  } catch (error) {
+    console.error('Get feedback error:', error);
+    res.status(500).json({ error: 'Failed to get feedback' });
+  }
+});
+
+// PATCH /admin/feedback/:id - Update feedback status
+router.patch('/feedback/:id', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const prisma: PrismaClient = req.app.locals.prisma;
+
+    const parsed = z.nativeEnum(FeedbackStatus).safeParse(req.body.status);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
+
+    const feedback = await prisma.feedback.update({
+      where: { id: req.params.id },
+      data: { status: parsed.data },
+    });
+
+    res.json({ feedback });
+  } catch (error) {
+    console.error('Update feedback error:', error);
+    res.status(500).json({ error: 'Failed to update feedback' });
   }
 });
 

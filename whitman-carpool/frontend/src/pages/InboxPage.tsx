@@ -289,7 +289,7 @@ export default function InboxPage() {
   return (
     <div>
       <h1 className="sr-only">Inbox</h1>
-      <div className="card flex h-[calc(100dvh-13rem)] min-h-[26rem] overflow-hidden md:h-[calc(100dvh-10rem)]">
+      <div className="card flex h-[calc(100dvh-15rem)] min-h-[26rem] overflow-hidden md:h-[calc(100dvh-10rem)]">
         <section
           aria-label="Conversations"
           className={`w-full flex-col border-line md:flex md:w-80 md:shrink-0 md:border-r ${id ? 'hidden' : 'flex'}`}

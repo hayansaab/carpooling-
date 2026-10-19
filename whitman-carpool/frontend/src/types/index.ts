@@ -492,6 +492,7 @@ export interface AdminStats {
     activeLostFound: number;
     resolvedLostFound: number;
     pendingReports: number;
+    newFeedback: number;
   };
   seats: {
     totalOffered: number;
@@ -514,4 +515,22 @@ export interface ApiError {
   error: string;
   message?: string;
   details?: Array<{ message: string; path: string[] }>;
+}
+
+export type FeedbackKind = 'BUG' | 'IDEA' | 'QUESTION' | 'OTHER';
+export type FeedbackStatus = 'NEW' | 'READ' | 'DONE';
+
+export interface Feedback {
+  id: string;
+  kind: FeedbackKind;
+  message: string;
+  page: string | null;
+  status: FeedbackStatus;
+  createdAt: string;
+  user: Pick<User, 'id' | 'name' | 'email'>;
+}
+
+export interface AssistantTurn {
+  role: 'user' | 'assistant';
+  content: string;
 }

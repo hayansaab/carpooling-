@@ -1,8 +1,103 @@
 import { useEffect, useState } from 'react';
 import { Leaf, RefreshCw } from 'lucide-react';
 import { api } from '../utils/api';
-import { AdminStats } from '../types';
+import { AdminStats, Feedback, FeedbackStatus } from '../types';
 import { Alert, PageHeader } from '../components/ui';
+import { formatRelative } from '../utils/format';
+
+const KIND_LABEL: Record<Feedback['kind'], string> = { BUG: 'Bug', IDEA: 'Idea', QUESTION: 'Question', OTHER: 'Other' };
+const STATUS_LABEL: Record<FeedbackStatus, string> = { NEW: 'New', READ: 'Read', DONE: 'Done' };
+
+// Feedback students sent through the duck assistant.
+function FeedbackInbox() {
+  const [feedback, setFeedback] = useState<Feedback[] | null>(null);
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState<FeedbackStatus | 'ALL'>('NEW');
+
+  const load = async () => {
+    setError('');
+    try {
+      const data = await api.getFeedback();
+      setFeedback(data.feedback);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load feedback');
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const setStatus = async (id: string, status: FeedbackStatus) => {
+    setError('');
+    try {
+      await api.updateFeedback(id, status);
+      setFeedback((list) => list?.map((f) => (f.id === id ? { ...f, status } : f)) ?? null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update feedback');
+    }
+  };
+
+  const shown = feedback?.filter((f) => filter === 'ALL' || f.status === filter) ?? [];
+
+  return (
+    <section className="card p-6" aria-labelledby="feedback">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="feedback" className="text-subhead">
+          Student feedback
+        </h2>
+        <div role="group" aria-label="Show" className="inline-flex rounded-[12px] border border-line bg-surface p-1">
+          {(['NEW', 'READ', 'DONE', 'ALL'] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setFilter(s)}
+              aria-pressed={filter === s}
+              className={`rounded-[9px] px-3 py-1.5 text-sm font-semibold ${
+                filter === s ? 'bg-whitman-blue text-white' : 'text-ink-soft hover:text-whitman-blue'
+              }`}
+            >
+              {s === 'ALL' ? 'All' : STATUS_LABEL[s]}
+              {s === 'NEW' && feedback ? ` (${feedback.filter((f) => f.status === 'NEW').length})` : ''}
+            </button>
+          ))}
+        </div>
+      </div>
+      {error && <Alert onRetry={load}>{error}</Alert>}
+      {!feedback ? (
+        !error && <div className="skeleton h-16 w-full" aria-hidden="true" />
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-ink-soft">Nothing here.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {shown.map((f) => (
+            <li key={f.id} className="py-4 first:pt-0 last:pb-0">
+              <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <span className="rounded-full bg-whitman-gold px-2 py-0.5 text-xs font-semibold text-whitman-navy">
+                  {KIND_LABEL[f.kind]}
+                </span>
+                <span className="font-semibold text-ink">{f.user.name}</span>
+                <span className="text-ink-soft">{f.user.email}</span>
+                <span className="text-ink-soft">· {formatRelative(f.createdAt)}</span>
+                {f.page && <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-ink-soft">{f.page}</code>}
+              </div>
+              <p className="whitespace-pre-wrap text-ink">{f.message}</p>
+              <div className="mt-2 flex gap-2">
+                {(['NEW', 'READ', 'DONE'] as const)
+                  .filter((s) => s !== f.status)
+                  .map((s) => (
+                    <button key={s} type="button" onClick={() => setStatus(f.id, s)} className="btn-secondary min-h-[32px] px-3 text-sm">
+                      Mark {STATUS_LABEL[s].toLowerCase()}
+                    </button>
+                  ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 function BarList({
   rows,
@@ -124,6 +219,7 @@ export default function AdminDashboard() {
       note: `${stats.overview.activeLostFound} open, ${stats.overview.resolvedLostFound} resolved`,
     },
     { label: 'Open reports', value: stats.overview.pendingReports },
+    { label: 'New feedback', value: stats.overview.newFeedback ?? 0 },
   ];
 
   const months = stats.monthlyTrends;
@@ -203,6 +299,8 @@ export default function AdminDashboard() {
           </div>
         )}
       </section>
+
+      <FeedbackInbox />
 
       <section className="card p-6" aria-labelledby="impact">
         <div className="mb-5 flex items-center gap-2.5">

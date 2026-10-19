@@ -87,6 +87,9 @@ export default {
         // Overpass is an open-source revival of Highway Gothic, the US road-sign face.
         sans: ['Overpass', 'system-ui', 'sans-serif'],
         display: ['Overpass', 'system-ui', 'sans-serif'],
+        // The duck assistant's retro game look.
+        pixel: ['"Press Start 2P"', 'monospace'],
+        terminal: ['VT323', 'monospace'],
       },
       fontSize: {
         // 1.25 modular scale from a 16px base

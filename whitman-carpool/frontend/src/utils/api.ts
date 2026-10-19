@@ -1,4 +1,4 @@
-import type { ChatMessage, ConversationDetail, ConversationSubject, ConversationSummary, CreateRideForm, HousingFilters, Inquiry, Item, ItemForm, Listing, ListingForm, LostFoundFilters, LostFoundForm, LostFoundPost, MarketplaceFilters, Notification, Offer, RideOffer } from '../types';
+import type { AssistantTurn, ChatMessage, ConversationDetail, ConversationSubject, ConversationSummary, CreateRideForm, Feedback, FeedbackKind, FeedbackStatus, HousingFilters, Inquiry, Item, ItemForm, Listing, ListingForm, LostFoundFilters, LostFoundForm, LostFoundPost, MarketplaceFilters, Notification, Offer, RideOffer } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -445,7 +445,33 @@ class ApiClient {
     });
   }
 
+  // Duck assistant
+  async askAssistant(messages: AssistantTurn[], page: { path: string; title?: string }) {
+    return this.request<{ reply: string; source: 'ai' | 'faq'; feedbackSent: boolean }>('/assistant/chat', {
+      method: 'POST',
+      body: JSON.stringify({ messages, page }),
+    });
+  }
+
+  async sendFeedback(data: { kind: FeedbackKind; message: string; page?: string }) {
+    return this.request<{ message: string }>('/assistant/feedback', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
   // Admin
+  async getFeedback() {
+    return this.request<{ feedback: Feedback[] }>('/admin/feedback');
+  }
+
+  async updateFeedback(id: string, status: FeedbackStatus) {
+    return this.request<{ feedback: Feedback }>(`/admin/feedback/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+  }
+
   async getAdminStats() {
     return this.request<any>('/admin/stats');
   }

@@ -16,6 +16,7 @@ import marketplaceRoutes from './routes/marketplace.js';
 import lostFoundRoutes from './routes/lostFound.js';
 import notificationRoutes from './routes/notifications.js';
 import conversationRoutes from './routes/conversations.js';
+import assistantRoutes from './routes/assistant.js';
 
 dotenv.config();
 
@@ -70,6 +71,7 @@ app.use('/api/marketplace', marketplaceRoutes);
 app.use('/api/lost-found', lostFoundRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/conversations', conversationRoutes);
+app.use('/api/assistant', assistantRoutes);
 
 // Error handling middleware
 app.use((err: Error & { type?: string }, req: express.Request, res: express.Response, next: express.NextFunction) => {
