@@ -25,10 +25,13 @@ const MODEL = process.env.ANTHROPIC_MODEL || 'claude-opus-5-5';
 // Haiku has no server-side refusal fallback; the others take the default route.
 const USES_FALLBACKS = !MODEL.startsWith('claude-haiku');
 
+// Pasting into a dashboard or CLI prompt can leave spaces, newlines or quotes around the key.
+const API_KEY = process.env.ANTHROPIC_API_KEY?.trim().replace(/^['"]|['"]$/g, '').trim();
+
 let client: Anthropic | null = null;
 function anthropic(): Anthropic | null {
-  if (!process.env.ANTHROPIC_API_KEY) return null;
-  client ??= new Anthropic({ timeout: 25_000, maxRetries: 1 });
+  if (!API_KEY) return null;
+  client ??= new Anthropic({ apiKey: API_KEY, timeout: 25_000, maxRetries: 1 });
   return client;
 }
 
@@ -137,7 +140,10 @@ export async function askAssistant(
       if (answer) return { ...answer, reply: capWords(answer.reply, MAX_REPLY_WORDS) };
     } catch (error) {
       if (error instanceof Anthropic.AuthenticationError) {
-        console.error('Assistant: ANTHROPIC_API_KEY was rejected');
+        // Only the key's shape, never the key, so a bad paste can be spotted in the logs.
+        console.error(
+          `Assistant: ANTHROPIC_API_KEY was rejected (length ${API_KEY?.length}, starts "${API_KEY?.slice(0, 10)}")`
+        );
       } else if (error instanceof Anthropic.RateLimitError) {
         console.error('Assistant: Anthropic rate limit hit');
       } else if (error instanceof Anthropic.APIError) {
