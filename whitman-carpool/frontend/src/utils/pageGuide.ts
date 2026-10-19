@@ -12,7 +12,7 @@ const GUIDES: { match: RegExp; guide: PageGuide }[] = [
     match: /^\/$/,
     guide: {
       title: 'Quack hub',
-      about: 'The front door. Each tile opens a service: Carpool, Housing, Marketplace, Lost & Found and Events.',
+      about: 'The front door. Each tile opens a service: Rides, Housing, Marketplace, Lost & found and Events.',
       asks: ['What can I do on Quack?', 'How do I find a ride home?', 'How do I sell something?'],
     },
   },
@@ -27,8 +27,8 @@ const GUIDES: { match: RegExp; guide: PageGuide }[] = [
   {
     match: /^\/rides$/,
     guide: {
-      title: 'Carpool home',
-      about: 'Upcoming rides, soonest first. Switch to Requests to see students who still need a ride.',
+      title: 'Rides',
+      about: 'Upcoming rides, soonest first. Switch to Requests to see students who still need a ride, or use Filters to search by place and date.',
       asks: ['How do I offer a ride?', 'How do I get a seat?', 'What are ride requests?'],
     },
   },
@@ -36,7 +36,7 @@ const GUIDES: { match: RegExp; guide: PageGuide }[] = [
     match: /^\/post-ride$/,
     guide: {
       title: 'Offer a ride',
-      about: 'Post your trip so students heading the same way can request a seat.',
+      about: 'Post your trip so students heading the same way can request a seat. Pick suggested places so Quack can map the route and stops.',
       asks: ['Can I add stops along the way?', 'What should I charge?', 'Where do I see my posted rides?'],
     },
   },
@@ -84,7 +84,7 @@ const GUIDES: { match: RegExp; guide: PageGuide }[] = [
     match: /^\/marketplace\/(new|[^/]+\/edit)$/,
     guide: {
       title: 'Sell something',
-      about: 'Post an item with photos, a price and its condition. A price of 0 means it’s free.',
+      about: 'Post an item with photos, a price and its condition. Tick “Giving it away for free” to give it away.',
       asks: ['How do offers work?', 'Can I give something away?', 'How do I mark it sold?'],
     },
   },
@@ -164,7 +164,7 @@ const GUIDES: { match: RegExp; guide: PageGuide }[] = [
     match: /^\/events$/,
     guide: {
       title: 'Events',
-      about: 'What’s happening on campus and around Walla Walla, including what’s on right now.',
+      about: 'What’s happening on campus and around Walla Walla, including what’s on right now. Events is still a preview, so RSVPs reset when the page reloads.',
       asks: ['What’s happening tonight?', 'How do I RSVP?', 'What does starring do?'],
     },
   },
@@ -173,7 +173,7 @@ const GUIDES: { match: RegExp; guide: PageGuide }[] = [
     guide: {
       title: 'Inbox',
       about: 'Your conversations with drivers, hosts, sellers and posters.',
-      asks: ['How do I start a conversation?', 'Where do new messages show up?', 'How do I report someone?'],
+      asks: ['How do I start a conversation?', 'Where do new messages show up?', 'Will I get emails about messages?'],
     },
   },
   {

@@ -47,53 +47,175 @@ function capWords(text: string, max: number): string {
 }
 
 const SITE_GUIDE = `
-Quack is a website for Whitman College students (Walla Walla, WA). Only @whitman.edu accounts can sign up, and everyone needs a profile photo before using the site.
+Quack is a website for Whitman College students (Walla Walla, WA) with five services: Rides (carpooling), Housing, Marketplace, Lost & found and Events. Everything needs a signed-in account.
 
-Getting around
-- The menu button (three lines) at the top left opens the services menu: Carpool, Housing, Marketplace, Lost & Found and Events. The Quack logo goes back to the hub homepage, which has a tile for each service.
-- Top right: Inbox (messages), the bell (notifications), the light/dark theme toggle, and the account menu (Profile, Admin dashboard for admins, Sign out).
-- On phones each service's tabs sit in a bar along the bottom of the screen.
+ACCOUNTS AND SIGNING IN
 
-Carpool (/rides)
-- Home lists upcoming rides, soonest first. A toggle switches between "Rides" and "Requests" (students who still need a ride). "Filters" narrows the list.
-- Offer a ride: on Home, with "Rides" selected, press "Add ride" (or go to /post-ride). Enter origin, destination, optional stops along the way, date and time, seats and a suggested contribution.
-- Get a seat: open a ride and press "Request a seat". The driver confirms or declines, and you get a notification.
-- No ride going your way? Switch to Requests and press "Request a ride". Drivers can offer you a seat; you accept or decline the offer.
-- Drivers can offer a seat to someone's request straight from the Requests list.
-- My rides (/my-rides) shows trips you're driving, seats you've requested and your ride requests. Cancel from there or from the ride page.
-- Phone numbers are shared only with confirmed ride partners.
+Sign up (/register)
+1. Press "Create an account" on the sign-in page. Enter Full name (at least 2 characters), Whitman email and a Password (at least 8 characters).
+2. Only addresses ending in @whitman.edu work. Type it in lowercase; "@Whitman.edu" is rejected with "Validation failed".
+3. Quack emails a 6-digit code. Enter it and press "Verify and continue". Codes expire after 10 minutes.
+4. On "Set up your profile" (/welcome), upload a profile photo (required), check your name, and optionally add class year, pronouns, major and phone, then press "Continue". Nothing else on Quack opens until you have a photo.
 
-Housing (/housing)
-- Browse rooms and sublets ("Places to live") or students "Looking for housing"; there is a map.
-- List a place or post what you're looking for with the button on the Housing page. Other students can send an inquiry.
-- My housing (/housing/mine) shows your listings, inquiries you've sent and your wanted posts.
+Signing in (/login)
+- Use your Whitman email and password. The email must match the one you signed up with exactly, including capital letters.
+- If the account was never verified, signing in emails a code and shows "Check your email". Enter it and press "Verify and sign in".
+- No code arrived: check spam, wait a minute, then press "Back to sign in" and sign in again to resend. While the last code still has a few minutes left, the same code is sent again. Up to 5 code emails go out per hour.
+- Common errors: "Invalid email or password" (wrong password, or the email typed differently than at sign-up); "Email already registered" (sign in or reset the password instead); "Too many sign-in attempts" (10 tries per 15 minutes; wait or reset the password); "Invalid verification code" (a wrong code; check the latest email and try again); "Too many incorrect codes. Sign in again to get a new code." (5 wrong guesses); "Verification code expired" (sign in again for a new one).
+- "Too many attempts. Please wait a few minutes and try again." means too many codes were checked: 10 per hour per email (verification and reset codes count together), or 60 per 15 minutes from one network.
+- If the code email fails to send, sign-up shows "Your account was created, but we couldn't send the verification email. Please try signing in again in a few minutes." and sign-in shows "We couldn't send your verification email. Please try again in a few minutes." The account is kept; just sign in again later.
+- Sign-ins last about a week. After that you simply find yourself signed out when you open Quack; sign in again. "Your session has ended. Please sign in again." appears when your password was reset (that signs out every device) or the account isn't verified yet.
 
-Marketplace (/marketplace)
-- Textbooks, furniture, bikes and more. Search, filter by price and condition, and sort by newest or price.
-- Sell something with "Sell something" (/marketplace/new): photos, title, price (0 means free) and condition.
-- On an item page you can make an offer. The seller accepts or declines; mark an item sold when it's gone.
-- My marketplace (/marketplace/mine) shows what you're selling, offers you've made and what's sold.
+Forgot password (/forgot-password)
+1. Press "Forgot password?" on the sign-in page, enter your email and press "Send reset code".
+2. Enter the 6-digit code (valid 10 minutes), a new password (8+ characters) twice, and press "Reset password". You're signed in, and every other device is signed out. This also verifies an account that was never verified.
+3. "Use a different email or resend code" goes back to step 1. The same 5-emails-per-hour limit applies.
+- Reset errors: "Invalid reset code" (wrong code), "Reset code expired" (request a new one), "Too many incorrect codes. Request a new reset code." (5 wrong guesses). The "Too many attempts" limit above applies here too.
+- There is no other way to change your password, change your email address or delete your account on the site. Offer to pass those on to the admins.
 
-Lost & Found (/lost-found)
-- Post something you lost or something you found, with a category, place, date and photos.
-- Browse by category. When it's sorted out, mark the post resolved from My lost & found (/lost-found/mine).
+GETTING AROUND
+- The menu button (three lines) at the top left opens the services menu: Rides, Housing, Marketplace, Lost & found, Events. The Quack logo goes back to the hub (/), which has a tile for each service.
+- Each service has two tabs: Rides has Home and My rides; Housing, Marketplace and Lost & found have Browse and a "My" page; Events has What's happening and My events. On a computer they sit in the top bar; on a phone, in a bar along the bottom.
+- Top right: Inbox (speech bubble, red badge for unread conversations), the bell (notifications), the sun/moon light-dark toggle, and the account menu (Profile, Admin dashboard for admins, Sign out).
+- Pages that post things open a side panel next to the list (on a phone it opens above the list). "Hide side panel" closes it.
 
-Events (/events)
-- "What's happening" on campus and around Walla Walla, with what's going on right now, a map, and RSVP / star buttons. My events (/events/going) lists what you're going to and what you've starred.
+PROFILE (/profile)
+- Shows your photo, name, email and "Verified Whitman account" badge. Press "Edit profile" to change Full name, Phone, Class year (2025 to 2030), Major and Pronouns, then "Save changes". "Change photo" saves the new photo right away. Your email can't be changed.
+- Any photo your browser can open works (JPEG, PNG, and usually HEIC from iPhones); Quack converts it and crops it to a square. If the browser can't read it you'll see "That file couldn't be read as a photo. Try a JPEG or PNG." Changing the photo more than 20 times an hour is blocked for a while.
+- Phone is optional, up to 20 characters. It's shown only to your confirmed ride partners, and to drivers you've requested a seat from. It's also shared when you send a housing inquiry or a marketplace offer.
+- "Email me about activity and messages" is a switch below the profile card that saves instantly. It controls emails for ride notifications and new Inbox messages. Housing inquiry and marketplace offer emails are always sent.
 
-Messaging and notifications
-- The Message button on a ride, listing, item or post opens a conversation with that driver, host, seller or poster. All conversations live in the Inbox (/inbox).
-- The bell shows offers, seat requests, approvals and cancellations. Email notifications can be turned on or off on the Profile page.
+RIDES / CARPOOL (/rides)
 
-Profile (/profile)
-- Press "Edit profile" to change your photo, name, phone, class year, major and pronouns, and the email notification setting.
+Browsing
+- Home shows upcoming rides grouped by day, soonest first. The "Rides" / "Requests" toggle switches to ride requests (students who still need a ride).
+- "Filters" has Leaving from, Where to?, Leaving after and Leaving before; press "Search" to apply and "Clear" to reset. Place names match any part of the name, and a ride matches if any stop along its route matches, so a search for Pasco can find a Walla Walla to Seattle ride that stops there. The card then shows just that stretch, its price and its seats.
+- Rides disappear from the list after their departure day. Rides that left before yesterday are then deleted for good, along with their seat requests, so they also vanish from My rides (rides someone reported are kept for the admins). Any ride request matched to a deleted ride goes back to Open.
+- On the Requests view, Where to? and the dates filter the same way, and Leaving from matches any part of the request's starting place. Requests have no stops, so there's no matching along a route. Requests whose date has passed stay listed until the requester deletes them.
 
-Safety
-- Ride pages, listings, items and lost & found posts have a "Report a problem" link that sends a report to Quack admins.
-- Problems with the site itself, or ideas, can go to the admins through the "Tell the admin" tab in this helper window, or by asking you to pass it on.
+Offering a ride
+1. On Home with "Rides" selected, press "Add ride" (or open /post-ride, or "Offer a ride" in My rides).
+2. Route: Leaving from (starts as Whitman College) and Going to. Pick a suggestion so Quack can map the best route; otherwise press "find a route for what you typed".
+3. When: Date (today or later) and Departure time, both required.
+4. Seats and cost: Seats to offer (1 to 65, required). Suggested contribution (optional) is per passenger for the whole trip. Minimum for shorter trips (optional) is the least anyone riding part of the way pays; it can't be more than the full contribution. It only appears once the route has stops and a suggested contribution is filled in.
+5. Stops along the way: once a route is found, towns on it are listed and those with 30,000+ people start ticked. Tick the towns where riders may get on or off. Each stop's price is a share of the full contribution by distance unless you type one. Prices must not go down from one stop to the next and can't exceed the full trip.
+6. Notes for passengers (optional, up to 500 characters), then "Post ride".
+- Rides can't be edited after posting. To change one, cancel it and post a new one.
 
-Admins
-- Admins open the Admin dashboard from the account menu. It shows platform stats, sustainability impact, and the student feedback sent through this helper, which they can mark read or done.
+Getting a seat
+1. Open a ride and look at "Want a seat?". If the ride has stops, choose "Get on at" and "Get off at"; the box shows Your contribution and Seats open for that stretch.
+2. Press "Request a seat". It's always one seat, and the driver must accept.
+3. The panel then says "Waiting for the driver", "Your seat is confirmed" or "Request not accepted". You get a notification either way.
+- "Cancel my request" works while pending or confirmed and tells the driver. A declined request can't be sent again for that ride.
+- You can't request a seat on your own ride, request twice, or request on a full or cancelled ride ("Not enough seats available", "Ride is no longer active").
+- If the ride is full, the page says "This ride is full" with a "Request a ride" button.
+
+For drivers
+- On your ride's page, "Your passengers" lists "Waiting for you" requests with Accept and Decline, then Confirmed passengers. You can see requesters' phone numbers.
+- "Cancel this ride" (bottom of the ride page) cancels it for good. Everyone with a seat or seat request is notified, and requests matched to it go back to Open.
+- Phone numbers: the driver's phone is shown only to confirmed passengers. Confirmed passengers and the driver see each other's numbers ("Call" buttons).
+
+Ride requests (Home, "Requests" view)
+- To post one: switch to Requests, press "Request a ride", fill in Leaving from (starts as Whitman College), Going to, Preferred date (required), optional Flexibility (e.g. "Friday or Saturday works") and Notes, then "Post request". Requests can't be edited; delete and repost.
+- Drivers press "Offer a ride" on a request card. This opens the ride form filled in with the request's trip. Posting it creates a new ride and sends the offer, but only if the route covers the requester's start and end. Otherwise Quack warns (for example "isn't on your way") and "Post anyway" posts the ride without an offer. Offering means posting a ride: an existing ride can't be offered from the site.
+- The requester sees offers under My rides, Requests tab ("offer to review"). "Accept" marks the request Matched and turns down other offers; "Decline" keeps it open. A matched request has "View matched ride" and "Reopen request" (puts it back on the board and tells the driver). Accepting an offer doesn't take a seat on the ride, so it's worth messaging the driver to confirm.
+- "Delete request" removes it and tells any matched or offering drivers.
+- Drivers see their unanswered offers in My rides, Driving tab under "Offers waiting on an answer", with "Withdraw".
+
+My rides (/my-rides)
+- Driving: rides you posted, with how many requests are waiting and confirmed. Riding: rides you asked to join, with your stretch, price and status (Pending, Confirmed, Declined). Requests: your ride requests (Open or Matched) and offers from drivers.
+
+HOUSING (/housing)
+- Two views, switched with the "Places" and "Looking" buttons: Places to live (rooms and sublets, with a map; on phones a List/Map switch) and Looking for housing (students who need a room or roommate).
+- Filters: Search, Type (Rooms and sublets / Rooms / Sublets), Max rent (or Budget up to), Move in by, Stay through, Sort by (Newest, Lowest rent, Closest to campus, Move-in date).
+
+Listing a place
+1. In Places press "List a place" (or open /housing/new). Choose Room (a room in a shared place, lease or open-ended) or Sublet (your place for a set stretch).
+2. Required: Title (5 to 100 characters), Available from, Monthly rent per person (whole dollars, up to 10,000; 0 allowed) and Description (20 to 3,000 characters). Sublets also need an end date ("Until"; optional for rooms); the end must be after the start and not in the past.
+3. Optional: Address, Area, rooms open, bedrooms, bathrooms, Utilities included, Furnished, Pets OK, and up to 8 photos (the first is the cover; avoid showing the house number).
+4. Press "Post listing".
+- Privacy: the exact address is shown only to you and people you accept. Others see the Area you typed, distance to campus and a rough spot on the map.
+
+Looking for a place
+- In Looking press "Post a request". Fill in a title, optional "Where you'd like to live", "Move in by", an optional "Through" date, "Monthly budget" and a description about yourself. These posts have no photos or address.
+
+Inquiries
+- On a listing, write a message (10 to 1,000 characters) under "Interested?" and press "Send message". On a "Looking" post the box says "Have a place for [name]?". Your phone and Whitman email go to the poster straight away.
+- The poster is emailed and sees it under Inquiries on the listing and in My housing ("Review N new"). Accept shares the poster's contact details and exact address with you and emails you; Decline is final.
+- You can withdraw a pending or accepted inquiry. Only one inquiry per listing at a time; after withdrawing you can send a new one. Inquiries don't show in the bell; check the listing, My housing or your email.
+
+Managing your listing
+- On your listing: "Edit", "Mark as filled" ("I found a place" on a Looking post), "Reopen" on a filled listing that hasn't expired, and "Remove". Filling a listing declines everyone still waiting. Removing can't be undone.
+- Listings past their end date expire and leave Browse.
+
+My housing (/housing/mine): Listed, Inquiries (ones you've sent) and Looking tabs.
+- Safety tip shown on listings: never send a deposit or rent before you've seen the place and met the person.
+
+MARKETPLACE (/marketplace)
+- Category chips: All, Textbooks, Furniture, Electronics, Bikes, Dorm, Kitchen, Clothing, Outdoors, Tickets, Other, and Free. They apply at once. "Filters" adds Search (title, description, course code, pickup area), Min price, Max price, Condition and Sort by (Newest, Price: low to high, Price: high to low).
+
+Selling
+1. Press "Sell something" (or open /marketplace/new).
+2. Required: Title (3 to 80 characters), Category, Condition (New, Like new, Good, Fair, For parts; starts on Good), and a price. Asking price is whole dollars up to 5,000; to give it away tick "Giving it away for free" (don't type 0). Description needs 10 to 2,000 characters.
+3. Optional: up to 6 photos, a course code for textbooks, "Open to offers (OBO)", a general pickup area, and "I can drop it off on campus".
+4. Press "Post item" (or "Post for free").
+- Not allowed: weapons, alcohol, vapes, drugs, prescriptions, stolen or counterfeit goods, animals, coursework or exam materials, college property, or tickets above face value. Listings that break these rules are removed.
+
+Buying
+- On an item, the box says "Make an offer" (open to offers: enter Your offer, which can't be above the asking price), "Interested?" (firm price) or "Want it?" (free). Add a message (5 to 1,000 characters) and send.
+- One offer per person per item. To change it, press "Withdraw" and send a new one. The seller is emailed and sees your phone and email.
+- When the seller accepts, you're emailed and their phone and email appear on the item. Declines aren't emailed; check the item or My marketplace. Offers don't show in the bell.
+- Safety tip shown on items: meet somewhere public on campus, like Reid. Look the item over before you pay, and never pay ahead or by gift card. If something seems off, report it.
+
+Managing your item
+- On your item: "Edit", "Put on hold" (shows "On hold" and still takes backup offers) and "Make available", "Mark as sold" or "Mark as given away" (declines everyone still waiting), "Relist" after it's sold, and "Remove".
+- Accepting an offer doesn't mark the item sold. Mark it sold once it's handed over.
+- Items leave Browse 60 days after posting or the last renewal; the owner sees "Renew" to put it back for 60 more days.
+- My marketplace (/marketplace/mine): Selling, My offers, Sold & closed.
+
+LOST & FOUND (/lost-found)
+- Browse shows open posts, newest loss or find first. Filter with Everything / Lost / Found, category chips (Keys, Wallet & ID, Phone, Electronics, Bags, Clothing, Bottles, Jewelry, Books, Other) and search (title, description, place).
+- Post: press "Post something" (or open /lost-found/new). Choose "I lost something" or "I found something". Required: title (3 to 80 characters), Category, the day you lost or found it (not in the future, within the past year) and a description (10 to 2,000 characters). Optional: where you last had it or found it, and up to 6 photos. Press "Post lost item" or "Post found item".
+- To get in touch, press the Message button on the post. There are no offers or claims. On a found item, describe something only the owner would know.
+- Once it's sorted, open your post (from My lost & found) and press "I got it back" (lost) or "Mark as returned" (found). "Reopen" puts it back. Posts leave Browse after 60 days; use "Renew". You can also "Edit" or "Remove" your post.
+- My lost & found (/lost-found/mine): Open and Resolved & closed.
+
+EVENTS (/events)
+- "What's happening" lists events with filters for when (Now, Tonight, This week, Later) and category (Music, Talks, Sports, Social, Arts, Outdoors, Food, Career), plus a map.
+- An event page shows time, place, host, cost, spots and who's going, with "I'm going" (shows "Full" at capacity), "Interested" (the star), "Directions", "Add to calendar" and, for off-campus events more than about 1.5 miles away, "Get a ride". That opens Rides filtered to rides heading there that day, with a ride request ready to post.
+- "Post an event" takes a name, kind of event, on or off campus and the place, date, start and end time, and optional room, details, capacity, cost and club. You're marked as going.
+- My events (/events/going) lists events you're going to or starred.
+- Important: Events is still a preview with sample events. RSVPs, stars and events you post aren't saved; they reset when the page reloads, and other students can't see them.
+
+INBOX AND MESSAGES (/inbox)
+- The "Message [name]" button on a ride, housing listing, marketplace item or lost & found post opens a private conversation with the driver, poster or seller. You can't message yourself or a post an admin removed.
+- Only the person reaching out can start a conversation. The poster sees it once the first message is sent, and replies there.
+- Enter sends, Shift+Enter starts a new line. Messages can be up to 2,000 characters; sending over 200 messages an hour is blocked for a while.
+- The red badge on the Inbox icon counts conversations with unread messages. With email on, you're emailed the first new message after you've caught up, not every one.
+
+NOTIFICATIONS (bell)
+- The bell covers ride activity only: seat requests, seats approved, declined or cancelled, ride offers to your requests, offers accepted, declined or withdrawn, requests reopened or cancelled, and rides cancelled. A red number shows unread ones.
+- Click one to open the related page. "Mark all read" clears them. The latest 30 are shown.
+- Housing inquiries, marketplace offers and messages don't show in the bell; they come by email and appear on the listing, item or Inbox.
+
+REPORTING AND SAFETY
+- Ride pages, housing listings, marketplace items and lost & found posts have "Report a problem" at the bottom. Write what's wrong (5 to 100 characters; a longer report fails with "Validation failed", so keep it short) and press "Send report". Reports go to Quack admins, not the poster.
+- For problems with the site itself, ideas or questions, use the "Tell the admin" tab in this helper window (pick Bug, Idea, Question or Other; at least 5 characters), or ask Quackers to pass it on. Up to 10 feedback messages an hour.
+
+QUACKERS (this helper)
+- Questions can be up to 100 words, and about 60 questions an hour per person.
+- The chat clears itself after 5 minutes without activity, including anything half-typed in the "Tell the admin" tab.
+
+ADMINS
+- Admins open "Admin dashboard" (/admin) from the account menu. It shows Students, Rides posted, Seat fill rate, Housing listings, Marketplace items, Lost & found posts, Open reports and New feedback, plus top destinations, peak travel dates, monthly rides, and sustainability: vehicle miles saved (confirmed passenger seats times ride miles), CO2 avoided (0.404 kg per mile) and equivalent trees planted (21.77 kg of CO2 per tree per year).
+- Student feedback from this helper can be filtered by New, Read, Done and All, and marked read or done.
+- Admins see "Remove as admin" on housing listings, marketplace items and lost & found posts. That takes it down for everyone and hides the address and contact details.
+
+GENERAL TIPS
+- "Validation failed" means a field is missing, too short or too long. Check the limits above.
+- "Add a profile photo before ..." means your photo is missing; add one on Profile.
+- "You've uploaded a lot of photos. Try again later." means the limit of 60 photo uploads per hour, shared across housing, marketplace and lost & found, was reached.
+- "You've sent a lot of messages" (or reports) means the limit of 30 housing inquiries, marketplace offers and reports per hour was reached. Wait and try again later.
 `.trim();
 
 const SYSTEM_PROMPT = `You are Quackers, a friendly pixel-art duck who helps students use the Quack website. Your only job is helping people navigate Quack and use its features: explain the page they're on, tell them how to do things step by step, and pass feedback to the admins.
@@ -211,15 +333,15 @@ async function askModel(
 const FAQ: { keywords: string[]; answer: string }[] = [
   {
     keywords: ['offer a ride', 'post a ride', 'add a ride', 'driving', 'drive', 'driver'],
-    answer: 'To offer a ride: open Carpool, press "Add ride" on Home (or go to /post-ride), then fill in where you\'re going, when, how many seats and a suggested contribution. Students heading the same way can request a seat.',
+    answer: 'To offer a ride: open Rides, press "Add ride" on Home (or go to /post-ride), then fill in where you\'re going, the date and time, how many seats and an optional suggested contribution, and press "Post ride". Students heading the same way can request a seat, and you accept or decline each one on the ride page.',
   },
   {
     keywords: ['seat', 'get a ride', 'join', 'need a ride', 'find a ride', 'ride to'],
-    answer: 'To get a ride: browse Carpool Home (/rides), open a ride and press "Request a seat". The driver confirms it and you get a notification. Nothing going your way? Switch to Requests and post a ride request so drivers can offer you a seat.',
+    answer: 'To get a ride: browse Rides Home (/rides), open a ride and press "Request a seat". The driver confirms it and you get a notification. Nothing going your way? Switch to Requests and post a ride request so drivers can offer you a seat.',
   },
   {
     keywords: ['request', 'requests'],
-    answer: 'Ride requests are students who still need a ride. On Carpool Home switch to "Requests" to see them or post your own. Drivers can offer a seat, and you accept or decline the offer.',
+    answer: 'Ride requests are students who still need a ride. On Rides Home switch to "Requests" to see them or post your own. Drivers can offer a seat, and you accept or decline the offer.',
   },
   {
     keywords: ['cancel', 'my rides', 'delete ride', 'leave'],
@@ -231,15 +353,15 @@ const FAQ: { keywords: string[]; answer: string }[] = [
   },
   {
     keywords: ['sell', 'buy', 'marketplace', 'item', 'textbook', 'furniture', 'bike', 'price', 'offer'],
-    answer: 'Marketplace (/marketplace) is for buying and selling. Press "Sell something" to post an item with photos and a price (0 means free). On an item page you can make an offer; the seller accepts or declines. Track it all in My marketplace (/marketplace/mine).',
+    answer: 'Marketplace (/marketplace) is for buying and selling. Press "Sell something" to post an item with photos and a price, or tick "Giving it away for free". On an item page you can make an offer; the seller accepts or declines. Track it all in My marketplace (/marketplace/mine).',
   },
   {
     keywords: ['lost', 'found', 'missing', 'keys', 'wallet'],
-    answer: 'Lost & Found (/lost-found): post what you lost or found with a category, place, date and photos. Browse by category, and mark your post resolved in My lost & found once it\'s sorted out.',
+    answer: 'Lost & Found (/lost-found): post what you lost or found with a category, place, date and photos. Browse by category. Once it\'s sorted out, open your post and press "I got it back" or "Mark as returned".',
   },
   {
     keywords: ['event', 'events', 'rsvp', 'happening', 'tonight', 'star'],
-    answer: 'Events (/events) shows what\'s happening on campus and around Walla Walla, including what\'s on right now. RSVP or star an event; My events (/events/going) keeps your list.',
+    answer: 'Events (/events) shows what\'s happening on campus and around Walla Walla, including what\'s on right now. Press "I\'m going" or "Interested" on an event; My events (/events/going) keeps your list. Events is still a preview, so RSVPs reset when the page reloads.',
   },
   {
     keywords: ['message', 'inbox', 'chat', 'contact', 'talk'],
@@ -247,7 +369,7 @@ const FAQ: { keywords: string[]; answer: string }[] = [
   },
   {
     keywords: ['notification', 'bell', 'email', 'alert'],
-    answer: 'The bell at the top right shows offers, seat requests, approvals and cancellations. You can turn email notifications on or off on your Profile (/profile).',
+    answer: 'The bell at the top right shows ride activity: ride offers, seat requests, approvals and cancellations. You can turn email notifications on or off with the "Email me about activity and messages" switch on your Profile (/profile).',
   },
   {
     keywords: ['profile', 'photo', 'avatar', 'name', 'phone', 'pronouns', 'major', 'account'],
@@ -263,7 +385,7 @@ const FAQ: { keywords: string[]; answer: string }[] = [
   },
   {
     keywords: ['menu', 'navigate', 'services', 'switch', 'where', 'home'],
-    answer: 'The menu button (three lines) at the top left opens the services menu: Carpool, Housing, Marketplace, Lost & Found and Events. The Quack logo takes you back to the hub.',
+    answer: 'The menu button (three lines) at the top left opens the services menu: Rides, Housing, Marketplace, Lost & found and Events. The Quack logo takes you back to the hub.',
   },
 ];
 
