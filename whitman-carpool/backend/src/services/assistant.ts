@@ -21,7 +21,7 @@ export type FeedbackKindName = 'BUG' | 'IDEA' | 'QUESTION' | 'OTHER';
 export const MAX_QUESTION_WORDS = 100;
 const MAX_REPLY_WORDS = 250;
 
-const MODEL = process.env.ANTHROPIC_MODEL || 'claude-opus-5-5';
+const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
 // Haiku has no server-side refusal fallback; the others take the default route.
 const USES_FALLBACKS = !MODEL.startsWith('claude-haiku');
 
