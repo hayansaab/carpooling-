@@ -12,7 +12,16 @@ export interface RequestPrefill {
  * Posts a ride request; shown in Home's side panel while browsing requests.
  * `prefill` comes from another service, like "Get a ride" on an event.
  */
-export default function RequestRideForm({ onPosted, prefill }: { onPosted?: () => void; prefill?: RequestPrefill | null }) {
+export default function RequestRideForm({
+  onPosted,
+  onCancel,
+  prefill,
+}: {
+  onPosted?: () => void;
+  // Shows a Cancel button that hands the reset back to the parent
+  onCancel?: () => void;
+  prefill?: RequestPrefill | null;
+}) {
   const [origin, setOrigin] = useState('Whitman College');
   const [destination, setDestination] = useState(prefill?.destination ?? '');
   const [preferredDate, setPreferredDate] = useState(prefill?.preferredDate ?? '');
@@ -130,10 +139,17 @@ export default function RequestRideForm({ onPosted, prefill }: { onPosted?: () =
         />
       </div>
 
-      <button type="submit" disabled={isSubmitting} className="btn-primary w-full">
-        {isSubmitting && <Spinner />}
-        {isSubmitting ? 'Posting…' : 'Post request'}
-      </button>
+      <div className="flex gap-3">
+        {onCancel && (
+          <button type="button" onClick={onCancel} disabled={isSubmitting} className="btn-secondary flex-1">
+            Cancel
+          </button>
+        )}
+        <button type="submit" disabled={isSubmitting} className="btn-primary flex-1">
+          {isSubmitting && <Spinner />}
+          {isSubmitting ? 'Posting…' : 'Post request'}
+        </button>
+      </div>
     </form>
   );
 }

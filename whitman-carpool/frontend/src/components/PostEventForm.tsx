@@ -21,7 +21,14 @@ type Where = 'campus' | 'off';
  * campus-first: one tap on a common building, or switch to off campus and
  * search, or drop a pin on the map.
  */
-export default function PostEventForm({ onPosted }: { onPosted: (event: CampusEvent) => void }) {
+export default function PostEventForm({
+  onPosted,
+  onCancel,
+}: {
+  onPosted: (event: CampusEvent) => void;
+  // Shows a Cancel button that hands the reset back to the parent
+  onCancel?: () => void;
+}) {
   const { user } = useAuth();
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<EventCategory>('SOCIAL');
@@ -341,10 +348,17 @@ export default function PostEventForm({ onPosted }: { onPosted: (event: CampusEv
         <input id="ev-host" value={hostName} onChange={(e) => setHostName(e.target.value)} className="input" placeholder={`Leave blank to post as ${user?.name.split(' ')[0] ?? 'you'}`} />
       </div>
 
-      <button type="submit" disabled={submitting} className="btn-primary w-full" data-loading={submitting || undefined}>
-        {submitting && <Spinner />}
-        {submitting ? 'Posting…' : 'Post event'}
-      </button>
+      <div className="flex gap-3">
+        {onCancel && (
+          <button type="button" onClick={onCancel} disabled={submitting} className="btn-secondary flex-1">
+            Cancel
+          </button>
+        )}
+        <button type="submit" disabled={submitting} className="btn-primary flex-1" data-loading={submitting || undefined}>
+          {submitting && <Spinner />}
+          {submitting ? 'Posting…' : 'Post event'}
+        </button>
+      </div>
     </form>
   );
 }

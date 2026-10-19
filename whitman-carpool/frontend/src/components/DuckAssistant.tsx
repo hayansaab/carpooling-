@@ -87,6 +87,9 @@ function Typewriter({ text, animate, onDone }: { text: string; animate: boolean;
 }
 
 const MAX_WORDS = 100;
+// The chat is forgotten after this long with nothing typed, asked or answered.
+// It isn't saved anywhere, so a page refresh also starts it over.
+const IDLE_MS = 5 * 60 * 1000;
 const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 type Turn = AssistantTurn & { id: number; animate?: boolean; note?: string };
@@ -150,6 +153,21 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
+
+  // Any change to the conversation or what's being typed restarts the clock.
+  useEffect(() => {
+    if (thinking || sending) return;
+    if (turns.length === 0 && !draft && !feedback && !sent) return;
+    const t = window.setTimeout(() => {
+      setTurns([]);
+      setDraft('');
+      setFeedback('');
+      setSent('');
+      setError('');
+      setTab('ask');
+    }, IDLE_MS);
+    return () => window.clearTimeout(t);
+  }, [turns, draft, feedback, sent, thinking, sending]);
 
   const scrollDown = () => {
     const el = logRef.current;

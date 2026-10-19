@@ -44,6 +44,8 @@ export default function HousingPage() {
   const [error, setError] = useState('');
   // Reloads the list after a post from the side panel
   const [version, setVersion] = useState(0);
+  // Cancel in the panel remounts the form empty.
+  const [formKey, setFormKey] = useState(0);
 
   // Places get a map beside the list on wide screens, and a List/Map switch on phones.
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -132,6 +134,7 @@ export default function HousingPage() {
       ? { title: 'List a place', description: 'Post a room or sublet and students can ask about it.' }
       : { title: 'Post what you’re looking for', description: 'People with a room to fill will see your post and can reach out.' };
   const noun = view === 'places' ? 'place' : 'post';
+  const cancelForm = () => setFormKey((k) => k + 1);
 
   // List a place / Post what you're looking for, depending on the view
   const panelEl = (
@@ -148,9 +151,15 @@ export default function HousingPage() {
         <p className="mt-1 text-sm text-ink-soft">{panel.description}</p>
       </div>
       {view === 'places' ? (
-        <PostListingPage key="places" embedded />
+        <PostListingPage key={`places-${formKey}`} embedded onCancel={cancelForm} />
       ) : (
-        <PostListingPage key="wanted" embedded kind="ROOMMATE_WANTED" onPosted={() => setVersion((v) => v + 1)} />
+        <PostListingPage
+          key={`wanted-${formKey}`}
+          embedded
+          kind="ROOMMATE_WANTED"
+          onCancel={cancelForm}
+          onPosted={() => setVersion((v) => v + 1)}
+        />
       )}
     </aside>
   );

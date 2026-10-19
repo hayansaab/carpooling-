@@ -83,6 +83,8 @@ interface PostRidePageProps {
   embedded?: boolean;
   // The ride request this ride is being offered for
   forRequest?: RideRequest | null;
+  // Shows a Cancel button that hands the reset back to the parent
+  onCancel?: () => void;
 }
 
 function samePlaceName(a: string, b: string): boolean {
@@ -95,7 +97,7 @@ function formatDuration(minutes: number): string {
   return h > 0 ? `${h} h ${m} min` : `${m} min`;
 }
 
-export default function PostRidePage({ embedded = false, forRequest }: PostRidePageProps = {}) {
+export default function PostRidePage({ embedded = false, forRequest, onCancel }: PostRidePageProps = {}) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -720,21 +722,28 @@ export default function PostRidePage({ embedded = false, forRequest }: PostRideP
             ) : (
               <span />
             )}
-            <button
-              type="submit"
-              disabled={isLoading || !canSubmit}
-              data-loading={isLoading || undefined}
-              className="btn-primary sm:min-w-[160px]"
-            >
-              {isLoading ? (
-                <>
-                  <Spinner />
-                  Posting…
-                </>
-              ) : (
-                'Post ride'
+            <div className="flex gap-3">
+              {onCancel && (
+                <button type="button" onClick={onCancel} disabled={isLoading} className="btn-secondary flex-1 sm:flex-none">
+                  Cancel
+                </button>
               )}
-            </button>
+              <button
+                type="submit"
+                disabled={isLoading || !canSubmit}
+                data-loading={isLoading || undefined}
+                className="btn-primary flex-1 sm:min-w-[160px] sm:flex-none"
+              >
+                {isLoading ? (
+                  <>
+                    <Spinner />
+                    Posting…
+                  </>
+                ) : (
+                  'Post ride'
+                )}
+              </button>
+            </div>
           </div>
         </form>
 

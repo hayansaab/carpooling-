@@ -110,6 +110,9 @@ export default function EventsPage() {
     }
   };
 
+  // Cancel in the panel remounts the form empty.
+  const [formKey, setFormKey] = useState(0);
+
   const onPosted = (event: CampusEvent) => {
     setEvents((list) => [...list, event].sort((a, b) => a.startsAt.localeCompare(b.startsAt)));
     const w = whenOf(event, new Date());
@@ -157,7 +160,7 @@ export default function EventsPage() {
         </h2>
         <p className="mt-1 text-sm text-ink-soft">It shows up on the list and the map right away.</p>
       </div>
-      <PostEventForm onPosted={onPosted} />
+      <PostEventForm key={formKey} onPosted={onPosted} onCancel={() => setFormKey((k) => k + 1)} />
     </aside>
   );
 

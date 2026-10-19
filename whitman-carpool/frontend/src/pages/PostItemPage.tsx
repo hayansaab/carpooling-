@@ -14,6 +14,8 @@ interface PostItemPageProps {
   embedded?: boolean;
   // Called after posting instead of opening the new item
   onPosted?: () => void;
+  // Shows a Cancel button that hands the reset back to the parent
+  onCancel?: () => void;
   // Starts the form on the category being browsed
   defaultCategory?: ItemCategory;
 }
@@ -21,7 +23,7 @@ interface PostItemPageProps {
 const MAX_DESCRIPTION = 2000;
 const MAX_PRICE = 5000;
 
-export default function PostItemPage({ embedded = false, onPosted, defaultCategory }: PostItemPageProps = {}) {
+export default function PostItemPage({ embedded = false, onPosted, onCancel, defaultCategory }: PostItemPageProps = {}) {
   const { id } = useParams<{ id: string }>();
   const editing = Boolean(id) && !embedded;
   const navigate = useNavigate();
@@ -432,12 +434,17 @@ export default function PostItemPage({ embedded = false, onPosted, defaultCatego
                 </ul>
               </Alert>
             )}
-            <div className={`flex ${embedded ? '' : 'sm:justify-end'}`}>
+            <div className={`flex gap-3 ${embedded ? '' : 'sm:justify-end'}`}>
+              {onCancel && (
+                <button type="button" onClick={onCancel} disabled={isSaving} className="btn-secondary flex-1 sm:flex-none">
+                  Cancel
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={isSaving}
                 data-loading={isSaving || undefined}
-                className="btn-primary w-full sm:w-auto sm:min-w-[160px]"
+                className="btn-primary flex-1 sm:min-w-[160px] sm:flex-none"
               >
                 {isSaving ? (
                   <>

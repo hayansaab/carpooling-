@@ -77,7 +77,15 @@ export default function HomePage() {
   const [showFilters, setShowFilters] = useState(Boolean(handoff));
   const [draft, setDraft] = useState<RequestFilters>(handoffFilters);
   const [filters, setFilters] = useState<RequestFilters>(handoffFilters);
-  const requestPrefill: RequestPrefill | null = handoff
+  // Cancel in the panel remounts the form empty, dropping any prefill.
+  const [formKey, setFormKey] = useState(0);
+  const [prefillCleared, setPrefillCleared] = useState(false);
+  const cancelForm = () => {
+    setOfferFor(null);
+    setPrefillCleared(true);
+    setFormKey((k) => k + 1);
+  };
+  const requestPrefill: RequestPrefill | null = handoff && !prefillCleared
     ? {
         destination: handoff.to,
         preferredDate: handoff.date,
@@ -343,9 +351,14 @@ export default function HomePage() {
         </div>
 
         {offerFor || view === 'rides' ? (
-          <PostRidePage key={offerFor?.id ?? 'new'} embedded forRequest={offerFor} />
+          <PostRidePage key={`${offerFor?.id ?? 'new'}-${formKey}`} embedded forRequest={offerFor} onCancel={cancelForm} />
         ) : (
-          <RequestRideForm prefill={requestPrefill} onPosted={() => setRequestsVersion((v) => v + 1)} />
+          <RequestRideForm
+            key={formKey}
+            prefill={requestPrefill}
+            onCancel={cancelForm}
+            onPosted={() => setRequestsVersion((v) => v + 1)}
+          />
         )}
       </aside>
 

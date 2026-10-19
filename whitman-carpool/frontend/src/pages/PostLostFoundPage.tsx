@@ -13,6 +13,8 @@ interface PostLostFoundPageProps {
   embedded?: boolean;
   // Called after posting instead of opening the new post
   onPosted?: () => void;
+  // Shows a Cancel button that hands the reset back to the parent
+  onCancel?: () => void;
   // Starts the form on what's being browsed
   defaultKind?: LostFoundKind;
   defaultCategory?: LostFoundCategory;
@@ -26,7 +28,7 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export default function PostLostFoundPage({ embedded = false, onPosted, defaultKind, defaultCategory }: PostLostFoundPageProps = {}) {
+export default function PostLostFoundPage({ embedded = false, onPosted, onCancel, defaultKind, defaultCategory }: PostLostFoundPageProps = {}) {
   const { id } = useParams<{ id: string }>();
   const editing = Boolean(id) && !embedded;
   const navigate = useNavigate();
@@ -381,12 +383,17 @@ export default function PostLostFoundPage({ embedded = false, onPosted, defaultK
                 </ul>
               </Alert>
             )}
-            <div className={`flex ${embedded ? '' : 'sm:justify-end'}`}>
+            <div className={`flex gap-3 ${embedded ? '' : 'sm:justify-end'}`}>
+              {onCancel && (
+                <button type="button" onClick={onCancel} disabled={isSaving} className="btn-secondary flex-1 sm:flex-none">
+                  Cancel
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={isSaving}
                 data-loading={isSaving || undefined}
-                className="btn-primary w-full sm:w-auto sm:min-w-[160px]"
+                className="btn-primary flex-1 sm:min-w-[160px] sm:flex-none"
               >
                 {isSaving ? (
                   <>

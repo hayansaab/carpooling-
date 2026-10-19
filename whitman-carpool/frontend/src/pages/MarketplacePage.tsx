@@ -40,6 +40,8 @@ export default function MarketplacePage() {
   const [error, setError] = useState('');
   // Reloads the list after a post from the side panel
   const [version, setVersion] = useState(0);
+  // Cancel in the panel remounts the form empty.
+  const [formKey, setFormKey] = useState(0);
 
   // The post panel stays hidden until asked for. On wide screens it sits beside
   // the list; on phones it opens inline, so scroll it into view.
@@ -263,7 +265,13 @@ export default function MarketplacePage() {
           </h2>
           <p className="mt-1 text-sm text-ink-soft">Post it and students can make an offer.</p>
         </div>
-        <PostItemPage embedded defaultCategory={category || undefined} onPosted={() => setVersion((v) => v + 1)} />
+        <PostItemPage
+          key={formKey}
+          embedded
+          defaultCategory={category || undefined}
+          onCancel={() => setFormKey((k) => k + 1)}
+          onPosted={() => setVersion((v) => v + 1)}
+        />
       </aside>
 
       <div className="min-w-0 lg:col-start-1 lg:row-start-2">

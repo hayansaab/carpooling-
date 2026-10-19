@@ -35,6 +35,8 @@ export default function LostFoundPage() {
   const [error, setError] = useState('');
   // Reloads the list after a post from the side panel
   const [version, setVersion] = useState(0);
+  // Cancel in the panel remounts the form empty.
+  const [formKey, setFormKey] = useState(0);
 
   // The post panel stays hidden until asked for. On wide screens it sits beside
   // the list; on phones it opens inline, so scroll it into view.
@@ -193,7 +195,9 @@ export default function LostFoundPage() {
           <p className="mt-1 text-sm text-ink-soft">Students can message you if they recognize it.</p>
         </div>
         <PostLostFoundPage
+          key={formKey}
           embedded
+          onCancel={() => setFormKey((k) => k + 1)}
           defaultKind={kind || undefined}
           defaultCategory={category || undefined}
           onPosted={() => setVersion((v) => v + 1)}

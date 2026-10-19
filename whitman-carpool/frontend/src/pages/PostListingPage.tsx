@@ -20,6 +20,8 @@ interface PostListingPageProps {
   kind?: HousingType;
   // Called after posting instead of opening the new listing
   onPosted?: () => void;
+  // Shows a Cancel button that hands the reset back to the parent
+  onCancel?: () => void;
 }
 
 const MAX_DESCRIPTION = 3000;
@@ -27,7 +29,7 @@ const COUNTS = ['', '1', '2', '3', '4', '5', '6'];
 const BATHS = ['', '1', '1.5', '2', '2.5', '3', '3.5', '4'];
 const MAX_PHOTOS = 8;
 
-export default function PostListingPage({ embedded = false, kind, onPosted }: PostListingPageProps = {}) {
+export default function PostListingPage({ embedded = false, kind, onPosted, onCancel }: PostListingPageProps = {}) {
   const { id } = useParams<{ id: string }>();
   const editing = Boolean(id) && !embedded;
   const navigate = useNavigate();
@@ -533,12 +535,17 @@ export default function PostListingPage({ embedded = false, kind, onPosted }: Po
             </div>
           )}
 
-          <div className={`flex ${pad} ${embedded ? '' : 'sm:justify-end'}`}>
+          <div className={`flex gap-3 ${pad} ${embedded ? '' : 'sm:justify-end'}`}>
+            {onCancel && (
+              <button type="button" onClick={onCancel} disabled={isSaving} className="btn-secondary flex-1 sm:flex-none">
+                Cancel
+              </button>
+            )}
             <button
               type="submit"
               disabled={isSaving}
               data-loading={isSaving || undefined}
-              className="btn-primary w-full sm:w-auto sm:min-w-[160px]"
+              className="btn-primary flex-1 sm:min-w-[160px] sm:flex-none"
             >
               {isSaving ? (
                 <>
