@@ -13,6 +13,7 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.135.0",
     "@prisma/client": "^5.22.0",
     "@vercel/blob": "^2.8.1",
     "bcryptjs": "^2.4.3",

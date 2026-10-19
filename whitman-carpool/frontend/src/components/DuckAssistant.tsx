@@ -86,6 +86,9 @@ function Typewriter({ text, animate, onDone }: { text: string; animate: boolean;
   );
 }
 
+const MAX_WORDS = 100;
+const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+
 type Turn = AssistantTurn & { id: number; animate?: boolean; note?: string };
 
 const KINDS: { value: FeedbackKind; label: string }[] = [
@@ -156,7 +159,7 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
 
   const ask = async (question: string) => {
     const q = question.trim();
-    if (!q || thinking) return;
+    if (!q || thinking || countWords(q) > MAX_WORDS) return;
     setError('');
     setDraft('');
     const history: Turn[] = [...turns, { id: nextId.current++, role: 'user', content: q }];
@@ -217,6 +220,8 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
   };
 
   const firstName = user?.name.split(' ')[0];
+  const draftWords = countWords(draft);
+  const overLimit = draftWords > MAX_WORDS;
 
   return (
     <div
@@ -315,23 +320,32 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                 )}
               </div>
 
-              <form onSubmit={onAsk} className="flex gap-1.5 border-t-2 border-[#0b1530] p-2">
-                <label htmlFor={`${dialogId}-q`} className="sr-only">
-                  Ask Quackers
-                </label>
-                <input
-                  ref={inputRef}
-                  id={`${dialogId}-q`}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  maxLength={500}
-                  placeholder="How do I…"
-                  autoComplete="off"
-                  className="pixel-input font-terminal min-w-0 flex-1 text-[19px]"
-                />
-                <button type="submit" className="pixel-btn font-pixel text-[9px]" disabled={thinking || !draft.trim()}>
-                  ASK
-                </button>
+              <form onSubmit={onAsk} className="border-t-2 border-[#0b1530] p-2">
+                <div className="flex gap-1.5">
+                  <label htmlFor={`${dialogId}-q`} className="sr-only">
+                    Ask Quackers
+                  </label>
+                  <input
+                    ref={inputRef}
+                    id={`${dialogId}-q`}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    maxLength={1000}
+                    placeholder="How do I…"
+                    aria-invalid={overLimit}
+                    aria-describedby={draftWords > MAX_WORDS - 20 ? `${dialogId}-count` : undefined}
+                    autoComplete="off"
+                    className="pixel-input font-terminal min-w-0 flex-1 text-[19px]"
+                  />
+                  <button type="submit" className="pixel-btn font-pixel text-[9px]" disabled={thinking || !draft.trim() || overLimit}>
+                    ASK
+                  </button>
+                </div>
+                {draftWords > MAX_WORDS - 20 && (
+                  <p id={`${dialogId}-count`} className={`font-pixel mt-1.5 text-right text-[8px] ${overLimit ? 'text-[#ff8a8a]' : 'text-[#c9d6ff]'}`}>
+                    {overLimit ? `TOO LONG: ${draftWords}/${MAX_WORDS} WORDS` : `${draftWords}/${MAX_WORDS} WORDS`}
+                  </p>
+                )}
               </form>
             </>
           ) : (

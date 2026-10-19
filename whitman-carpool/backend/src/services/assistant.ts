@@ -1,6 +1,8 @@
+import Anthropic from '@anthropic-ai/sdk';
+
 // Knowledge and model calls for the duck assistant. Answers come from Claude
-// through Vercel AI Gateway when it's reachable, and from the built-in FAQ
-// below when it isn't, so the duck always has something useful to say.
+// through the Anthropic API when ANTHROPIC_API_KEY is set, and from the
+// built-in FAQ below when it isn't, so the duck always has something to say.
 
 export interface ChatTurn {
   role: 'user' | 'assistant';
@@ -16,8 +18,30 @@ export interface AssistantReply {
 
 export type FeedbackKindName = 'BUG' | 'IDEA' | 'QUESTION' | 'OTHER';
 
-const GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
-const MODEL = process.env.AI_GATEWAY_MODEL || 'anthropic/claude-haiku-5.5';
+export const MAX_QUESTION_WORDS = 100;
+const MAX_REPLY_WORDS = 250;
+
+const MODEL = process.env.ANTHROPIC_MODEL || 'claude-opus-5-5';
+// Haiku has no server-side refusal fallback; the others take the default route.
+const USES_FALLBACKS = !MODEL.startsWith('claude-haiku');
+
+let client: Anthropic | null = null;
+function anthropic(): Anthropic | null {
+  if (!process.env.ANTHROPIC_API_KEY) return null;
+  client ??= new Anthropic({ timeout: 25_000, maxRetries: 1 });
+  return client;
+}
+
+export function wordCount(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function capWords(text: string, max: number): string {
+  const words = text.trim().split(/(\s+)/);
+  // split keeps the whitespace, so every other entry is a word
+  if (Math.ceil(words.length / 2) <= max) return text.trim();
+  return words.slice(0, max * 2 - 1).join('').replace(/[,;:]$/, '') + '…';
+}
 
 const SITE_GUIDE = `
 Quack is a website for Whitman College students (Walla Walla, WA). Only @whitman.edu accounts can sign up, and everyone needs a profile photo before using the site.
@@ -71,8 +95,10 @@ Admins
 
 const SYSTEM_PROMPT = `You are Quackers, a friendly pixel-art duck who helps students use the Quack website. Your only job is helping people navigate Quack and use its features: explain the page they're on, tell them how to do things step by step, and pass feedback to the admins.
 
+Latency-sensitive; begin your visible answer immediately.
+
 Rules
-- Keep answers short: 1-4 sentences, or a few numbered steps. Plain text only, no markdown headings or tables. Mention page paths like /my-rides when helpful.
+- Keep answers short: 1-4 sentences, or a few numbered steps, and never more than ${MAX_REPLY_WORDS} words. Plain text only, no markdown headings or tables. Mention page paths like /my-rides when helpful.
 - Only describe features listed in the site guide. If something isn't there, say Quack doesn't do that yet and offer to pass it on as an idea.
 - Politely decline anything unrelated to using Quack (homework, general chat, coding) in one sentence and steer back.
 - You can't see or change anyone's account, rides, listings or messages. Tell people where to do it themselves.
@@ -82,85 +108,94 @@ Rules
 Site guide
 ${SITE_GUIDE}`;
 
-const FEEDBACK_TOOL = {
-  type: 'function',
-  function: {
-    name: 'send_feedback',
-    description: 'Send the user\'s bug report, idea or message to the Quack admins.',
-    parameters: {
-      type: 'object',
-      properties: {
-        kind: { type: 'string', enum: ['BUG', 'IDEA', 'QUESTION', 'OTHER'] },
-        message: { type: 'string', description: 'What the admins should know, in the user\'s words.' },
-      },
-      required: ['kind', 'message'],
+const FEEDBACK_TOOL: Anthropic.Beta.BetaTool = {
+  name: 'send_feedback',
+  description: 'Send the user\'s bug report, idea or message to the Quack admins.',
+  strict: true,
+  input_schema: {
+    type: 'object',
+    properties: {
+      kind: { type: 'string', enum: ['BUG', 'IDEA', 'QUESTION', 'OTHER'] },
+      message: { type: 'string', description: 'What the admins should know, in the user\'s words.' },
     },
+    required: ['kind', 'message'],
+    additionalProperties: false,
   },
 };
+
+const FEEDBACK_THANKS = 'Quack! I passed that along to the admins. Thanks for telling me.';
 
 export async function askAssistant(
   history: ChatTurn[],
   page: { path: string; title?: string },
   user: { name: string },
-  oidcToken?: string,
 ): Promise<AssistantReply> {
-  const token = process.env.AI_GATEWAY_API_KEY || oidcToken || process.env.VERCEL_OIDC_TOKEN;
-  if (token) {
+  const api = anthropic();
+  if (api) {
     try {
-      return await askModel(history, page, user, token);
+      const answer = await askModel(api, history, page, user);
+      if (answer) return { ...answer, reply: capWords(answer.reply, MAX_REPLY_WORDS) };
     } catch (error) {
-      console.error('Assistant model error:', error);
+      if (error instanceof Anthropic.AuthenticationError) {
+        console.error('Assistant: ANTHROPIC_API_KEY was rejected');
+      } else if (error instanceof Anthropic.RateLimitError) {
+        console.error('Assistant: Anthropic rate limit hit');
+      } else if (error instanceof Anthropic.APIError) {
+        console.error(`Assistant: Anthropic API error ${error.status}:`, error.message);
+      } else {
+        console.error('Assistant model error:', error);
+      }
     }
   }
   const question = history[history.length - 1]?.content ?? '';
   const feedback = feedbackRequest(question);
-  if (feedback) {
-    return { reply: 'Quack! I passed that along to the admins. Thanks for telling me.', feedback, source: 'faq' };
-  }
+  if (feedback) return { reply: FEEDBACK_THANKS, feedback, source: 'faq' };
   return { reply: faqAnswer(question, page.path), source: 'faq' };
 }
 
+// Returns null when the model declined or said nothing, so the FAQ answers instead.
 async function askModel(
+  api: Anthropic,
   history: ChatTurn[],
   page: { path: string; title?: string },
   user: { name: string },
-  token: string,
-): Promise<AssistantReply> {
+): Promise<Omit<AssistantReply, 'source'> & { source: 'ai' } | null> {
   const context = `The user is ${user.name.split(' ')[0]}. They are on ${page.path}${page.title ? ` (${page.title})` : ''}.`;
-  const response = await fetch(GATEWAY_URL, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 400,
-      messages: [{ role: 'system', content: `${SYSTEM_PROMPT}\n\n${context}` }, ...history],
-      tools: [FEEDBACK_TOOL],
-    }),
-    signal: AbortSignal.timeout(20_000),
+  const response = await api.beta.messages.create({
+    model: MODEL,
+    // Room for thinking plus a reply of up to MAX_REPLY_WORDS words.
+    max_tokens: 4000,
+    output_config: { effort: 'low' },
+    // The site guide is stable, so cache it; the per-user line goes after it.
+    system: [
+      { type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
+      { type: 'text', text: context },
+    ],
+    // The API wants the conversation to open with a user turn.
+    messages: history.slice(history.findIndex((t) => t.role === 'user')),
+    tools: [FEEDBACK_TOOL],
+    tool_choice: { type: 'auto', disable_parallel_tool_use: true },
+    ...(USES_FALLBACKS ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
   });
-  if (!response.ok) {
-    throw new Error(`Gateway ${response.status}: ${(await response.text()).slice(0, 300)}`);
-  }
 
-  const data = (await response.json()) as {
-    choices?: { message?: { content?: string | null; tool_calls?: { function: { name: string; arguments: string } }[] } }[];
-  };
-  const message = data.choices?.[0]?.message;
-  const call = message?.tool_calls?.find((c) => c.function.name === 'send_feedback');
+  if (response.stop_reason === 'refusal') return null;
+
   let feedback: AssistantReply['feedback'];
-  if (call) {
-    try {
-      const args = JSON.parse(call.function.arguments) as { kind?: string; message?: string };
-      const kind = (['BUG', 'IDEA', 'QUESTION', 'OTHER'] as const).find((k) => k === args.kind) ?? 'OTHER';
-      if (args.message?.trim()) feedback = { kind, message: args.message.trim().slice(0, 2000) };
-    } catch {
-      // Malformed arguments: answer without filing anything.
+  const text: string[] = [];
+  for (const block of response.content) {
+    if (block.type === 'text') {
+      text.push(block.text);
+    } else if (block.type === 'tool_use' && block.name === 'send_feedback') {
+      const input = block.input as { kind?: unknown; message?: unknown };
+      const kind = (['BUG', 'IDEA', 'QUESTION', 'OTHER'] as const).find((k) => k === input.kind) ?? 'OTHER';
+      if (typeof input.message === 'string' && input.message.trim()) {
+        feedback = { kind, message: input.message.trim().slice(0, 2000) };
+      }
     }
   }
 
-  const text = message?.content?.trim();
-  const reply = text || (feedback ? 'Quack! I passed that along to the admins. Thanks for telling me.' : '');
-  if (!reply) throw new Error('Empty model reply');
+  const reply = text.join('\n').trim() || (feedback ? FEEDBACK_THANKS : '');
+  if (!reply) return null;
   return { reply, feedback, source: 'ai' };
 }
 

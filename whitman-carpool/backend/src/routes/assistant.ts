@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { consume, tooMany, LIMITS } from '../services/rateLimit.js';
-import { askAssistant } from '../services/assistant.js';
+import { askAssistant, wordCount, MAX_QUESTION_WORDS } from '../services/assistant.js';
 
 const router = Router();
 
@@ -16,7 +16,10 @@ const chatSchema = z.object({
     .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1).max(2000) }))
     .min(1)
     .max(30)
-    .refine((m) => m[m.length - 1].role === 'user', { message: 'Last message must be from the user' }),
+    .refine((m) => m[m.length - 1].role === 'user', { message: 'Last message must be from the user' })
+    .refine((m) => wordCount(m[m.length - 1].content) <= MAX_QUESTION_WORDS, {
+      message: `Keep questions to ${MAX_QUESTION_WORDS} words or fewer`,
+    }),
   page: z.object({ path: pathSchema, title: z.string().max(100).optional() }),
 });
 
@@ -36,13 +39,13 @@ router.post('/chat', async (req: AuthenticatedRequest, res: Response) => {
 
     const validation = chatSchema.safeParse(req.body);
     if (!validation.success) {
-      return res.status(400).json({ error: 'Validation failed', details: validation.error.errors });
+      const tooLong = validation.error.errors.find((e) => e.message.startsWith('Keep questions'));
+      return res.status(400).json({ error: tooLong?.message ?? 'Validation failed', details: validation.error.errors });
     }
     const { messages, page } = validation.data;
 
     // Only the most recent turns go to the model.
-    const oidc = req.headers['x-vercel-oidc-token'];
-    const answer = await askAssistant(messages.slice(-12), page, req.user!, typeof oidc === 'string' ? oidc : undefined);
+    const answer = await askAssistant(messages.slice(-12), page, req.user!);
 
     let feedbackSent = false;
     if (answer.feedback) {
