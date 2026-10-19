@@ -40,8 +40,6 @@ export default function MarketplacePage() {
   const [error, setError] = useState('');
   // Reloads the list after a post from the side panel
   const [version, setVersion] = useState(0);
-  // Cancel in the panel remounts the form empty.
-  const [formKey, setFormKey] = useState(0);
 
   // The post panel stays hidden until asked for. On wide screens it sits beside
   // the list; on phones it opens inline, so scroll it into view.
@@ -52,6 +50,14 @@ export default function MarketplacePage() {
     if (!window.matchMedia('(min-width: 1024px)').matches) {
       requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     }
+  };
+  // Cancel in the panel remounts the form empty, hides the panel and goes
+  // back to the list.
+  const [formKey, setFormKey] = useState(0);
+  const cancelForm = () => {
+    setFormKey((k) => k + 1);
+    setPanelOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // The draft is what's typed; `filters` is what was searched.
@@ -269,7 +275,7 @@ export default function MarketplacePage() {
           key={formKey}
           embedded
           defaultCategory={category || undefined}
-          onCancel={() => setFormKey((k) => k + 1)}
+          onCancel={cancelForm}
           onPosted={() => setVersion((v) => v + 1)}
         />
       </aside>

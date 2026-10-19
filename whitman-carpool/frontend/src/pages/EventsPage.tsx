@@ -53,6 +53,14 @@ export default function EventsPage() {
     setPanelOpen(true);
     if (!wide) requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }));
   };
+  // Cancel in the panel remounts the form empty, hides the panel and goes
+  // back to the list.
+  const [formKey, setFormKey] = useState(0);
+  const cancelForm = () => {
+    setFormKey((k) => k + 1);
+    setPanelOpen(false);
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  };
 
   const fetchEvents = async () => {
     setIsLoading(true);
@@ -110,9 +118,6 @@ export default function EventsPage() {
     }
   };
 
-  // Cancel in the panel remounts the form empty.
-  const [formKey, setFormKey] = useState(0);
-
   const onPosted = (event: CampusEvent) => {
     setEvents((list) => [...list, event].sort((a, b) => a.startsAt.localeCompare(b.startsAt)));
     const w = whenOf(event, new Date());
@@ -160,7 +165,7 @@ export default function EventsPage() {
         </h2>
         <p className="mt-1 text-sm text-ink-soft">It shows up on the list and the map right away.</p>
       </div>
-      <PostEventForm key={formKey} onPosted={onPosted} onCancel={() => setFormKey((k) => k + 1)} />
+      <PostEventForm key={formKey} onPosted={onPosted} onCancel={cancelForm} />
     </aside>
   );
 

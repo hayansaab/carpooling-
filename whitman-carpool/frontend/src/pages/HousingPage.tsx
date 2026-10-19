@@ -44,8 +44,6 @@ export default function HousingPage() {
   const [error, setError] = useState('');
   // Reloads the list after a post from the side panel
   const [version, setVersion] = useState(0);
-  // Cancel in the panel remounts the form empty.
-  const [formKey, setFormKey] = useState(0);
 
   // Places get a map beside the list on wide screens, and a List/Map switch on phones.
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -62,6 +60,14 @@ export default function HousingPage() {
     if (!wide) {
       requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }));
     }
+  };
+  // Cancel in the panel remounts the form empty, hides the panel and goes
+  // back to the list.
+  const [formKey, setFormKey] = useState(0);
+  const cancelForm = () => {
+    setFormKey((k) => k + 1);
+    setPanelOpen(false);
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
   };
 
   const selectFromMap = (id: string | null) => {
@@ -134,7 +140,6 @@ export default function HousingPage() {
       ? { title: 'List a place', description: 'Post a room or sublet and students can ask about it.' }
       : { title: 'Post what you’re looking for', description: 'People with a room to fill will see your post and can reach out.' };
   const noun = view === 'places' ? 'place' : 'post';
-  const cancelForm = () => setFormKey((k) => k + 1);
 
   // List a place / Post what you're looking for, depending on the view
   const panelEl = (

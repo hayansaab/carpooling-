@@ -77,13 +77,16 @@ export default function HomePage() {
   const [showFilters, setShowFilters] = useState(Boolean(handoff));
   const [draft, setDraft] = useState<RequestFilters>(handoffFilters);
   const [filters, setFilters] = useState<RequestFilters>(handoffFilters);
-  // Cancel in the panel remounts the form empty, dropping any prefill.
+  // Cancel in the panel remounts the form empty, dropping any prefill, then
+  // hides the panel and goes back to the list.
   const [formKey, setFormKey] = useState(0);
   const [prefillCleared, setPrefillCleared] = useState(false);
   const cancelForm = () => {
     setOfferFor(null);
     setPrefillCleared(true);
     setFormKey((k) => k + 1);
+    setPanelOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const requestPrefill: RequestPrefill | null = handoff && !prefillCleared
     ? {
@@ -344,7 +347,7 @@ export default function HomePage() {
             <p className="mt-1 text-sm text-ink-soft">{panel.description}</p>
           </div>
           {offerFor && (
-            <button type="button" onClick={() => setOfferFor(null)} className="btn-ghost shrink-0 px-3 text-sm">
+            <button type="button" onClick={cancelForm} className="btn-ghost shrink-0 px-3 text-sm">
               Cancel
             </button>
           )}
