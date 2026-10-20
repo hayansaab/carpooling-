@@ -28,7 +28,7 @@ const GUIDES: { match: RegExp; guide: PageGuide }[] = [
     match: /^\/rides$/,
     guide: {
       title: 'Rides',
-      about: 'Upcoming rides, soonest first. Switch to Requests to see students who still need a ride, or use Filters to search by place and date.',
+      about: 'Upcoming rides, soonest first. Switch to Requests to see students who still need a ride (yours are marked “Your request”), or use Filters to search by place and date.',
       asks: ['How do I offer a ride?', 'How do I get a seat?', 'What are ride requests?'],
     },
   },
@@ -44,8 +44,8 @@ const GUIDES: { match: RegExp; guide: PageGuide }[] = [
     match: /^\/my-rides$/,
     guide: {
       title: 'My rides',
-      about: 'Trips you’re driving, seats you’ve requested, and your ride requests.',
-      asks: ['How do I cancel a ride?', 'How do I approve a seat request?', 'How do I post a ride request?'],
+      about: 'Trips you’re driving, seats you’ve requested, and your ride requests. Accepting a driver’s offer gives you a confirmed seat that shows under Riding.',
+      asks: ['How do I cancel a ride?', 'How do I accept a ride offer?', 'How do I post a ride request?'],
     },
   },
   {
@@ -188,8 +188,8 @@ const GUIDES: { match: RegExp; guide: PageGuide }[] = [
     match: /^\/admin$/,
     guide: {
       title: 'Admin dashboard',
-      about: 'Platform activity, sustainability impact, and feedback students sent through me.',
-      asks: ['What do these numbers mean?', 'How is CO₂ saved calculated?', 'Where is student feedback?'],
+      about: 'Platform activity, reports from students, sustainability impact, and feedback students sent through me.',
+      asks: ['How do I handle a report?', 'How is CO₂ saved calculated?', 'Where is student feedback?'],
     },
   },
 ];

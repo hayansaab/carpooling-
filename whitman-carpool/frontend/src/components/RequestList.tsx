@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BadgeCheck, CalendarDays, Hand, Search } from 'lucide-react';
 import { api } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 import { RideRequest } from '../types';
 import { formatShortDate, plural } from '../utils/format';
 import { Alert, Avatar, EmptyState, RouteLine, StatusBadge } from './ui';
@@ -22,6 +23,7 @@ interface RequestListProps {
 
 /** Open ride requests, shown on Home's Requests view. */
 export default function RequestList({ filters, refreshKey, onOfferRide, onClearFilters }: RequestListProps) {
+  const { user } = useAuth();
   const [requests, setRequests] = useState<RideRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -137,7 +139,9 @@ export default function RequestList({ filters, refreshKey, onOfferRide, onClearF
                     )}
                   </div>
                 </div>
-                {request.status === 'OPEN' && (
+                {request.requesterId === user?.id ? (
+                  <span className="badge shrink-0 bg-sky-50 text-sky">Your request</span>
+                ) : request.status === 'OPEN' && (
                   <button
                     type="button"
                     onClick={() => onOfferRide(request)}

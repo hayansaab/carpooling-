@@ -16,6 +16,9 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+// Emails are matched case-insensitively, so send them in one canonical form
+export const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -36,7 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    const response = await api.login({ email, password });
+    const response = await api.login({ email: normalizeEmail(email), password });
     if (response.status === 'pending_verification') {
       return response;
     }
@@ -47,19 +50,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const verify = async (email: string, code: string) => {
-    const { token, user } = await api.verifyEmail({ email, code });
+    const { token, user } = await api.verifyEmail({ email: normalizeEmail(email), code });
     api.setToken(token);
     setUser(user);
   };
 
   const resetPassword = async (email: string, code: string, password: string) => {
-    const { token, user } = await api.resetPassword({ email, code, password });
+    const { token, user } = await api.resetPassword({ email: normalizeEmail(email), code, password });
     api.setToken(token);
     setUser(user);
   };
 
   const register = async (email: string, password: string, name: string) => {
-    const response = await api.register({ email, password, name });
+    const response = await api.register({ email: normalizeEmail(email), password, name });
     if (response.status === 'pending_verification') {
       return response;
     }

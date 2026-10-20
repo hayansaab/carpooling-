@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { normalizeEmail, useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import AuthShell from '../components/AuthShell';
 import PasswordInput from '../components/PasswordInput';
@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
     setError('');
     setIsLoading(true);
     try {
-      await api.forgotPassword({ email });
+      await api.forgotPassword({ email: normalizeEmail(email) });
       setCodeSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not send reset code');

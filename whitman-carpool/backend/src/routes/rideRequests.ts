@@ -1,9 +1,10 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import { OfferStatus, Prisma, PrismaClient, RequestStatus, RideStatus } from '@prisma/client';
+import { OfferStatus, ParticipantStatus, Prisma, PrismaClient, RequestStatus, RideStatus } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { dateQuery, dateString } from '../services/validation.js';
 import { notify, rideLabel } from '../services/notifications.js';
+import { routePoints, seatsFree, segmentPrice } from '../services/segments.js';
 
 const router = Router();
 
@@ -22,6 +23,50 @@ const createRequestSchema = z.object({
 const offerSchema = z.object({
   rideId: z.string().uuid(),
 });
+
+const segmentFields = { seatsRequested: true, pickupStopId: true, dropoffStopId: true };
+const stopSelect = { id: true, name: true, milesFromOrigin: true, priceFromOrigin: true };
+
+// Rides that left before yesterday (UTC) are past, matching the cleanup in rides.ts
+function departureCutoff(): Date {
+  const cutoff = new Date();
+  cutoff.setUTCHours(0, 0, 0, 0);
+  cutoff.setUTCDate(cutoff.getUTCDate() - 1);
+  return cutoff;
+}
+
+type Tx = Prisma.TransactionClient;
+
+// Loads a ride with what seat math needs: its stops and everyone confirmed
+// except `passengerId`, plus that passenger's own participation if any
+async function loadSeats(db: Tx | PrismaClient, rideId: string, passengerId: string) {
+  const ride = await db.ride.findUniqueOrThrow({
+    where: { id: rideId },
+    include: {
+      participants: {
+        where: { OR: [{ passengerId }, { status: ParticipantStatus.CONFIRMED }] },
+        select: { ...segmentFields, passengerId: true, status: true },
+      },
+      stops: { select: stopSelect },
+    },
+  });
+  const own = ride.participants.find((p) => p.passengerId === passengerId) ?? null;
+  const others = ride.participants.filter((p) => p.passengerId !== passengerId && p.status === ParticipantStatus.CONFIRMED);
+  return { ride, points: routePoints(ride, ride.stops), own, others };
+}
+
+// A matched request's requester holds a confirmed seat on the ride. Taking the
+// request off that ride gives the seat back. Call inside a transaction.
+async function releaseRequestSeat(tx: Tx, rideId: string, passengerId: string) {
+  await tx.$queryRaw`SELECT "id" FROM "Ride" WHERE "id" = ${rideId} FOR UPDATE`;
+  const { ride, points, own, others } = await loadSeats(tx, rideId, passengerId);
+  if (own?.status !== ParticipantStatus.CONFIRMED) return;
+  await tx.rideParticipant.delete({ where: { rideId_passengerId: { rideId, passengerId } } });
+  await tx.ride.update({
+    where: { id: rideId },
+    data: { availableSeats: seatsFree(ride.totalSeats, points, others) },
+  });
+}
 
 // GET /ride-requests - List all open ride requests
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
@@ -212,17 +257,17 @@ router.post('/:id/offer', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(403).json({ error: 'Only the driver can offer their ride' });
     }
 
-    const cutoff = new Date();
-    cutoff.setUTCHours(0, 0, 0, 0);
-    cutoff.setUTCDate(cutoff.getUTCDate() - 1);
-    if (ride.status !== RideStatus.ACTIVE || ride.departureDate < cutoff) {
+    if (ride.status !== RideStatus.ACTIVE || ride.departureDate < departureCutoff()) {
       return res.status(400).json({ error: 'That ride is no longer active' });
     }
 
-    // One ride can't sweep up more requests than it has seats
-    const linked = await prisma.rideRequest.count({ where: { fulfilledByRideId: ride.id } });
-    if (linked >= ride.totalSeats) {
-      return res.status(400).json({ error: 'This ride already fills as many requests as it has seats' });
+    // Accepting gives the requester a seat for the whole trip, so one has to be open
+    const seats = await loadSeats(prisma, ride.id, request.requesterId);
+    if (seats.own?.status === ParticipantStatus.CONFIRMED) {
+      return res.status(400).json({ error: 'They already have a seat on this ride' });
+    }
+    if (seatsFree(ride.totalSeats, seats.points, seats.others) < 1) {
+      return res.status(400).json({ error: 'This ride is already full' });
     }
 
     const existing = await prisma.rideOffer.findUnique({
@@ -291,10 +336,12 @@ router.post('/:id/offers/:offerId/accept', async (req: AuthenticatedRequest, res
     const result = await prisma.$transaction(async (tx) => {
       // Lock the ride so two acceptances can't both take its last slot
       await tx.$queryRaw`SELECT "id" FROM "Ride" WHERE "id" = ${offer.rideId} FOR UPDATE`;
-      const ride = await tx.ride.findUniqueOrThrow({ where: { id: offer.rideId } });
-      if (ride.status !== RideStatus.ACTIVE) return { error: 'That ride is no longer active' };
-      const linked = await tx.rideRequest.count({ where: { fulfilledByRideId: ride.id } });
-      if (linked >= ride.totalSeats) return { error: 'That ride has already filled up' };
+      const { ride, points, own, others: confirmed } = await loadSeats(tx, offer.rideId, offer.request.requesterId);
+      if (ride.status !== RideStatus.ACTIVE || ride.departureDate < departureCutoff()) {
+        return { error: 'That ride is no longer active' };
+      }
+      if (own?.status === ParticipantStatus.CONFIRMED) return { error: 'You already have a seat on this ride' };
+      if (seatsFree(ride.totalSeats, points, confirmed) < 1) return { error: 'That ride has already filled up' };
 
       const accepted = await tx.rideOffer.updateMany({
         where: { id: offer.id, status: OfferStatus.PENDING },
@@ -307,6 +354,25 @@ router.post('/:id/offers/:offerId/accept', async (req: AuthenticatedRequest, res
         data: { status: RequestStatus.FULFILLED, fulfilledByRideId: ride.id },
       });
       if (fulfilled.count === 0) throw new RequestClosed();
+
+      // The requester becomes a confirmed passenger for the whole trip. They may
+      // already have a pending, rejected or cancelled seat request on this ride.
+      const seat = {
+        seatsRequested: 1,
+        pickupStopId: null,
+        dropoffStopId: null,
+        quotedPrice: segmentPrice(ride, points, 0, points.length - 1),
+        status: ParticipantStatus.CONFIRMED,
+      };
+      await tx.rideParticipant.upsert({
+        where: { rideId_passengerId: { rideId: ride.id, passengerId: offer.request.requesterId } },
+        create: { rideId: ride.id, passengerId: offer.request.requesterId, ...seat },
+        update: seat,
+      });
+      await tx.ride.update({
+        where: { id: ride.id },
+        data: { availableSeats: seatsFree(ride.totalSeats, points, [...confirmed, seat]) },
+      });
 
       // Every other driver who offered is turned down
       const others = await tx.rideOffer.findMany({
@@ -443,16 +509,25 @@ router.post('/:id/reopen', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(400).json({ error: 'Only matched requests can be reopened' });
     }
 
-    await prisma.$transaction([
-      prisma.rideRequest.update({
-        where: { id: request.id },
+    const reopened = await prisma.$transaction(async (tx) => {
+      const updated = await tx.rideRequest.updateMany({
+        where: { id: request.id, status: RequestStatus.FULFILLED },
         data: { status: RequestStatus.OPEN, fulfilledByRideId: null },
-      }),
-      prisma.rideOffer.updateMany({
+      });
+      if (updated.count === 0) return false;
+      await tx.rideOffer.updateMany({
         where: { requestId: request.id, status: OfferStatus.ACCEPTED },
         data: { status: OfferStatus.WITHDRAWN },
-      }),
-    ]);
+      });
+      // The seat they were given goes back to the ride
+      if (request.fulfilledByRideId) {
+        await releaseRequestSeat(tx, request.fulfilledByRideId, request.requesterId);
+      }
+      return true;
+    });
+    if (!reopened) {
+      return res.status(400).json({ error: 'Only matched requests can be reopened' });
+    }
 
     const ride = request.fulfilledByRide;
     if (ride) {
@@ -497,16 +572,20 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(400).json({ error: 'Request is already cancelled' });
     }
 
-    await prisma.$transaction([
-      prisma.rideRequest.update({
+    await prisma.$transaction(async (tx) => {
+      await tx.rideRequest.update({
         where: { id: req.params.id },
         data: { status: RequestStatus.CANCELLED },
-      }),
-      prisma.rideOffer.updateMany({
+      });
+      await tx.rideOffer.updateMany({
         where: { requestId: request.id, status: OfferStatus.PENDING },
         data: { status: OfferStatus.DECLINED },
-      }),
-    ]);
+      });
+      // A matched request's seat goes back to the ride
+      if (request.status === RequestStatus.FULFILLED && request.fulfilledByRideId) {
+        await releaseRequestSeat(tx, request.fulfilledByRideId, request.requesterId);
+      }
+    });
 
     // Drivers who were matched or waiting on an answer
     const name = request.requester.name;

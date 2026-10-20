@@ -1,4 +1,4 @@
-import type { AssistantTurn, ChatMessage, ConversationDetail, ConversationSubject, ConversationSummary, CreateRideForm, Feedback, FeedbackKind, FeedbackStatus, HousingFilters, Inquiry, Item, ItemForm, Listing, ListingForm, LostFoundFilters, LostFoundForm, LostFoundPost, MarketplaceFilters, Notification, Offer, RideOffer } from '../types';
+import type { AssistantTurn, ChatMessage, ConversationDetail, ConversationSubject, ConversationSummary, CreateRideForm, Feedback, FeedbackKind, FeedbackStatus, HousingFilters, Inquiry, Item, ItemForm, Listing, ListingForm, LostFoundFilters, LostFoundForm, LostFoundPost, MarketplaceFilters, Notification, Offer, Report, ReportStatus, RideOffer } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -155,7 +155,7 @@ class ApiClient {
   }
 
   async cancelSeatClaim(rideId: string) {
-    return this.request(`/rides/${rideId}/claims`, { method: 'DELETE' });
+    return this.request<{ message: string; requestReopened?: boolean }>(`/rides/${rideId}/claims`, { method: 'DELETE' });
   }
 
   // Ride Requests
@@ -476,9 +476,16 @@ class ApiClient {
     return this.request<any>('/admin/stats');
   }
 
-  async getReports(status?: string) {
-    return this.request<{ reports: any[] }>('/admin/reports', {
+  async getReports(status?: ReportStatus | 'all') {
+    return this.request<{ reports: Report[] }>('/admin/reports', {
       params: { status },
+    });
+  }
+
+  async updateReport(id: string, status: ReportStatus) {
+    return this.request<{ report: Report }>(`/admin/reports/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
     });
   }
 }

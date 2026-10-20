@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import { PrismaClient, ParticipantStatus, RideStatus, ReportStatus, FeedbackStatus, HousingStatus, MarketItemStatus, LostFoundStatus } from '@prisma/client';
+import { Prisma, PrismaClient, ParticipantStatus, RideStatus, ReportStatus, FeedbackStatus, HousingStatus, MarketItemStatus, LostFoundStatus } from '@prisma/client';
 import { authMiddleware, adminMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 
 const router = Router();
@@ -291,6 +291,9 @@ router.patch('/reports/:id', async (req: AuthenticatedRequest, res: Response) =>
 
     res.json({ report });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+      return res.status(404).json({ error: 'Report not found' });
+    }
     console.error('Update report error:', error);
     res.status(500).json({ error: 'Failed to update report' });
   }

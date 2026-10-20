@@ -257,7 +257,7 @@ export default function ProfilePage() {
             Email me about activity and messages
           </p>
           <p id="email-pref-hint" className="text-sm text-ink-soft">
-            New messages, offers, seat requests, and answers to yours. You’ll always see them in the app too.
+            New messages, seat requests, marketplace offers, housing inquiries, and answers to yours. You’ll always see them in the app too.
           </p>
         </div>
         <button

@@ -3,7 +3,12 @@ import { z } from 'zod';
 import { put, del } from '@vercel/blob';
 import { Prisma, PrismaClient, MarketCategory, ItemCondition, MarketItemStatus, InquiryStatus } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
-import { sendMarketOfferEmail, sendMarketOfferAcceptedEmail } from '../services/email.js';
+import {
+  sendMarketOfferEmail,
+  sendMarketOfferAcceptedEmail,
+  sendMarketOfferDeclinedEmail,
+  OfferDeclineReason,
+} from '../services/email.js';
 import { IMAGE_TYPES, imageTypeOf } from '../services/images.js';
 import { consume, tooMany, LIMITS } from '../services/rateLimit.js';
 import { checkUploadedUrl } from '../services/blob.js';
@@ -92,6 +97,45 @@ async function hasProfilePhoto(prisma: PrismaClient, userId: string): Promise<bo
 // Items that are up for grabs: listed, not sold, and not gone stale.
 function isOpen(item: { status: MarketItemStatus; renewedAt: Date }): boolean {
   return (item.status === MarketItemStatus.ACTIVE || item.status === MarketItemStatus.RESERVED) && !isStale(item);
+}
+
+// A buyer's phone and email reach the seller only once the seller accepts
+// their offer, as the offer form promises. A removed item hides them too, the
+// same way it hides the seller's from accepted buyers.
+function hideBuyerContact<O extends { status: InquiryStatus; buyer: { phone: string | null; email: string } }>(
+  offers: O[],
+  itemStatus: MarketItemStatus
+) {
+  return offers.map((offer) => {
+    const shared = offer.status === InquiryStatus.ACCEPTED && itemStatus !== MarketItemStatus.REMOVED;
+    return shared ? offer : { ...offer, buyer: { ...offer.buyer, phone: null, email: null } };
+  });
+}
+
+// Who to tell when their offer is closed, honouring the email setting.
+const notifySelect = { email: true, emailNotifications: true };
+
+const pendingOffersOf = (prisma: PrismaClient | Prisma.TransactionClient, itemId: string) =>
+  prisma.marketOffer.findMany({
+    where: { itemId, status: InquiryStatus.PENDING },
+    select: { buyer: { select: notifySelect } },
+  });
+
+// Awaited so the function isn't frozen mid-send, but a failed email never
+// fails the request.
+async function emailDeclined(
+  offers: { buyer: { email: string; emailNotifications: boolean } }[],
+  p: { sellerName: string; itemTitle: string; itemId: string; reason: OfferDeclineReason }
+) {
+  await Promise.all(
+    offers
+      .filter((o) => o.buyer.emailNotifications)
+      .map((o) =>
+        sendMarketOfferDeclinedEmail(o.buyer.email, p).catch((emailError) =>
+          console.error('Offer declined email error:', emailError)
+        )
+      )
+  );
 }
 
 function deletePhotos(urls: string[]) {
@@ -239,7 +283,7 @@ router.get('/mine', async (req: AuthenticatedRequest, res: Response) => {
     ]);
 
     res.json({
-      items: items.map((i) => ({ ...i, expired: isStale(i) })),
+      items: items.map((i) => ({ ...i, offers: hideBuyerContact(i.offers, i.status), expired: isStale(i) })),
       offers: offers.map((offer) => {
         const { item } = offer;
         const accepted = offer.status === InquiryStatus.ACCEPTED && item.status !== MarketItemStatus.REMOVED;
@@ -306,8 +350,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
               createdAt: userOffer.createdAt,
             }
           : null,
-        // Buyers who made an offer chose to share their contact details with the seller.
-        offers: isOwner ? offers : [],
+        offers: isOwner ? hideBuyerContact(offers, item.status) : [],
       },
     });
   } catch (error) {
@@ -353,9 +396,11 @@ router.patch('/:id', async (req: AuthenticatedRequest, res: Response) => {
     if (data.status === MarketItemStatus.SOLD && item.status !== MarketItemStatus.SOLD) update.soldAt = new Date();
     if (relisting) update.soldAt = null;
 
+    let closed: Awaited<ReturnType<typeof pendingOffersOf>> = [];
     const updated = await prisma.$transaction(async (tx) => {
       // Selling an item closes out everyone still waiting.
       if (data.status === MarketItemStatus.SOLD && item.status !== MarketItemStatus.SOLD) {
+        closed = await pendingOffersOf(tx, item.id);
         await tx.marketOffer.updateMany({
           where: { itemId: item.id, status: InquiryStatus.PENDING },
           data: { status: InquiryStatus.DECLINED },
@@ -371,6 +416,8 @@ router.patch('/:id', async (req: AuthenticatedRequest, res: Response) => {
     if (data.photoUrls) {
       await deletePhotos(item.photoUrls.filter((url) => !data.photoUrls!.includes(url)));
     }
+
+    await emailDeclined(closed, { sellerName: req.user!.name, itemTitle: item.title, itemId: item.id, reason: 'sold' });
 
     res.json({ item: updated });
   } catch (error) {
@@ -396,6 +443,7 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
 
     // An admin removal also hides contact details from accepted buyers. Photos
     // are kept so admins can still review reports.
+    const closed = await pendingOffersOf(prisma, item.id);
     await prisma.$transaction([
       prisma.marketOffer.updateMany({
         where: { itemId: item.id, status: InquiryStatus.PENDING },
@@ -406,6 +454,8 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
         data: { status: isOwner ? MarketItemStatus.CANCELLED : MarketItemStatus.REMOVED },
       }),
     ]);
+
+    await emailDeclined(closed, { sellerName: req.user!.name, itemTitle: item.title, itemId: item.id, reason: 'removed' });
 
     res.json({ message: 'Item removed' });
   } catch (error) {
@@ -428,7 +478,7 @@ router.post('/:id/offers', async (req: AuthenticatedRequest, res: Response) => {
     const buyerId = req.user!.id;
     const item = await prisma.marketItem.findUnique({
       where: { id: req.params.id },
-      include: { seller: { select: { email: true } } },
+      include: { seller: { select: notifySelect } },
     });
 
     if (!item || item.status === MarketItemStatus.REMOVED) {
@@ -461,17 +511,19 @@ router.post('/:id/offers', async (req: AuthenticatedRequest, res: Response) => {
 
     // Awaited so the function isn't frozen mid-send, but a failed email never
     // fails the offer.
-    try {
-      await sendMarketOfferEmail(item.seller.email, {
-        buyerName: req.user!.name,
-        itemTitle: item.title,
-        message: offer.message,
-        offeredPrice,
-        askingPrice: item.price,
-        itemId: item.id,
-      });
-    } catch (emailError) {
-      console.error('Offer email error:', emailError);
+    if (item.seller.emailNotifications) {
+      try {
+        await sendMarketOfferEmail(item.seller.email, {
+          buyerName: req.user!.name,
+          itemTitle: item.title,
+          message: offer.message,
+          offeredPrice,
+          askingPrice: item.price,
+          itemId: item.id,
+        });
+      } catch (emailError) {
+        console.error('Offer email error:', emailError);
+      }
     }
 
     res.status(201).json({ message: 'Offer sent', offer });
@@ -504,7 +556,7 @@ router.patch('/:id/offers/:offerId', async (req: AuthenticatedRequest, res: Resp
 
     const offer = await prisma.marketOffer.findUnique({
       where: { id: offerId },
-      include: { buyer: { select: { email: true } } },
+      include: { buyer: { select: notifySelect } },
     });
     if (!offer || offer.itemId !== itemId) {
       return res.status(404).json({ error: 'Offer not found' });
@@ -513,20 +565,24 @@ router.patch('/:id/offers/:offerId', async (req: AuthenticatedRequest, res: Resp
       return res.status(400).json({ error: 'Offer has already been answered' });
     }
 
-    // Accepting shares contact details so they can set up pickup. It doesn't
+    // Accepting swaps contact details so they can set up pickup. It doesn't
     // sell the item; the seller marks it sold once it's handed over.
     await prisma.marketOffer.update({ where: { id: offerId }, data: { status } });
 
     if (status === InquiryStatus.ACCEPTED) {
-      try {
-        await sendMarketOfferAcceptedEmail(offer.buyer.email, {
-          sellerName: req.user!.name,
-          itemTitle: item.title,
-          itemId,
-        });
-      } catch (emailError) {
-        console.error('Offer accepted email error:', emailError);
+      if (offer.buyer.emailNotifications) {
+        try {
+          await sendMarketOfferAcceptedEmail(offer.buyer.email, {
+            sellerName: req.user!.name,
+            itemTitle: item.title,
+            itemId,
+          });
+        } catch (emailError) {
+          console.error('Offer accepted email error:', emailError);
+        }
       }
+    } else {
+      await emailDeclined([offer], { sellerName: req.user!.name, itemTitle: item.title, itemId, reason: 'declined' });
     }
 
     res.json({ message: status === InquiryStatus.ACCEPTED ? 'Offer accepted' : 'Offer declined' });

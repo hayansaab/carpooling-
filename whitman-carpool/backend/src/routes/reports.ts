@@ -16,8 +16,12 @@ const createReportSchema = z.object({
   reportedListingId: z.string().uuid().optional(),
   reportedItemId: z.string().uuid().optional(),
   reportedPostId: z.string().uuid().optional(),
-  reason: z.string().min(5).max(100),
-  description: z.string().max(1000).optional(),
+  reason: z
+    .string()
+    .trim()
+    .min(5, 'Please describe the problem in at least 5 characters.')
+    .max(1000, 'Please keep your report under 1000 characters.'),
+  description: z.string().trim().max(1000, 'Please keep the details under 1000 characters.').optional(),
 }).refine(
   (data) => data.reportedUserId || data.reportedRideId || data.reportedListingId || data.reportedItemId || data.reportedPostId,
   { message: 'Must report a user, ride, listing, item, or post' }
@@ -33,9 +37,10 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
 
     const validation = createReportSchema.safeParse(req.body);
     if (!validation.success) {
-      return res.status(400).json({ 
-        error: 'Validation failed', 
-        details: validation.error.errors 
+      // Lead with the first problem in plain words; the app shows `error` as-is.
+      return res.status(400).json({
+        error: validation.error.errors[0]?.message ?? 'Validation failed',
+        details: validation.error.errors,
       });
     }
 

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Leaf, RefreshCw } from 'lucide-react';
 import { api } from '../utils/api';
-import { AdminStats, Feedback, FeedbackStatus } from '../types';
+import { AdminStats, Feedback, FeedbackStatus, Report, ReportStatus } from '../types';
 import { Alert, PageHeader } from '../components/ui';
-import { formatRelative } from '../utils/format';
+import { formatRelative, formatShortDate, splitPlace } from '../utils/format';
 
 const KIND_LABEL: Record<Feedback['kind'], string> = { BUG: 'Bug', IDEA: 'Idea', QUESTION: 'Question', OTHER: 'Other' };
 const STATUS_LABEL: Record<FeedbackStatus, string> = { NEW: 'New', READ: 'Read', DONE: 'Done' };
@@ -88,6 +89,150 @@ function FeedbackInbox() {
                   .map((s) => (
                     <button key={s} type="button" onClick={() => setStatus(f.id, s)} className="btn-secondary min-h-[32px] px-3 text-sm">
                       Mark {STATUS_LABEL[s].toLowerCase()}
+                    </button>
+                  ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const REPORT_STATUS_LABEL: Record<ReportStatus, string> = {
+  PENDING: 'Pending',
+  REVIEWED: 'Reviewed',
+  RESOLVED: 'Resolved',
+  DISMISSED: 'Dismissed',
+};
+const REPORT_ACTION_LABEL: Record<ReportStatus, string> = {
+  PENDING: 'Reopen',
+  REVIEWED: 'Mark reviewed',
+  RESOLVED: 'Mark resolved',
+  DISMISSED: 'Dismiss',
+};
+
+// What a report is about, and where to look at it. Users have no public
+// profile page, so a reported user is shown by name and email only.
+function ReportTarget({ report }: { report: Report }) {
+  const { reportedRide: ride, reportedListing: listing, reportedItem: item, reportedPost: post, reportedUser: user } = report;
+  const targets: { kind: string; label: string; to?: string }[] = [];
+  if (ride)
+    targets.push({
+      kind: 'Ride',
+      label: `${splitPlace(ride.origin).name} → ${splitPlace(ride.destination).name}, ${formatShortDate(ride.departureDate)}`,
+      to: `/rides/${ride.id}`,
+    });
+  if (listing) targets.push({ kind: 'Housing', label: listing.title, to: `/housing/${listing.id}` });
+  if (item) targets.push({ kind: 'Marketplace', label: item.title, to: `/marketplace/${item.id}` });
+  if (post) targets.push({ kind: 'Lost & found', label: post.title, to: `/lost-found/${post.id}` });
+  if (user) targets.push({ kind: 'User', label: `${user.name} (${user.email})` });
+
+  if (targets.length === 0) return <p className="text-sm text-ink-soft">The reported post has since been deleted.</p>;
+  return (
+    <ul className="space-y-0.5 text-sm">
+      {targets.map((t) => (
+        <li key={t.kind}>
+          <span className="text-ink-soft">{t.kind}: </span>
+          {t.to ? (
+            <Link to={t.to} className="link">
+              {t.label}
+            </Link>
+          ) : (
+            <span className="text-ink">{t.label}</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Reports students filed from a ride, listing, item or lost & found post.
+function ReportsInbox() {
+  const [reports, setReports] = useState<Report[] | null>(null);
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState<ReportStatus | 'ALL'>('PENDING');
+
+  const load = async () => {
+    setError('');
+    try {
+      const data = await api.getReports('all');
+      setReports(data.reports);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load reports');
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  // Optimistic: move the report now, put it back if the save fails.
+  const setStatus = async (id: string, status: ReportStatus) => {
+    const previous = reports?.find((r) => r.id === id)?.status;
+    if (!previous) return;
+    setError('');
+    setReports((list) => list?.map((r) => (r.id === id ? { ...r, status } : r)) ?? null);
+    try {
+      await api.updateReport(id, status);
+    } catch (err) {
+      setReports((list) => list?.map((r) => (r.id === id ? { ...r, status: previous } : r)) ?? null);
+      setError(err instanceof Error ? err.message : 'Failed to update report');
+    }
+  };
+
+  const shown = reports?.filter((r) => filter === 'ALL' || r.status === filter) ?? [];
+
+  return (
+    <section className="card p-6" aria-labelledby="reports">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="reports" className="text-subhead">
+          Reports
+        </h2>
+        <div role="group" aria-label="Show" className="inline-flex flex-wrap rounded-[12px] border border-line bg-surface p-1">
+          {(['PENDING', 'REVIEWED', 'RESOLVED', 'DISMISSED', 'ALL'] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setFilter(s)}
+              aria-pressed={filter === s}
+              className={`rounded-[9px] px-3 py-1.5 text-sm font-semibold ${
+                filter === s ? 'bg-whitman-blue text-white' : 'text-ink-soft hover:text-whitman-blue'
+              }`}
+            >
+              {s === 'ALL' ? 'All' : REPORT_STATUS_LABEL[s]}
+              {s === 'PENDING' && reports ? ` (${reports.filter((r) => r.status === 'PENDING').length})` : ''}
+            </button>
+          ))}
+        </div>
+      </div>
+      {error && <Alert onRetry={load}>{error}</Alert>}
+      {!reports ? (
+        !error && <div className="skeleton h-16 w-full" aria-hidden="true" />
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-ink-soft">Nothing here.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {shown.map((r) => (
+            <li key={r.id} className="py-4 first:pt-0 last:pb-0">
+              <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <span className="rounded-full bg-whitman-gold px-2 py-0.5 text-xs font-semibold text-whitman-navy">
+                  {REPORT_STATUS_LABEL[r.status]}
+                </span>
+                <span className="font-semibold text-ink">{r.reporter.name}</span>
+                <span className="text-ink-soft">{r.reporter.email}</span>
+                <span className="text-ink-soft">· {formatRelative(r.createdAt)}</span>
+              </div>
+              <ReportTarget report={r} />
+              <p className="mt-2 whitespace-pre-wrap text-ink">{r.reason}</p>
+              {r.description && <p className="mt-1 whitespace-pre-wrap text-sm text-ink-soft">{r.description}</p>}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(['REVIEWED', 'RESOLVED', 'DISMISSED', 'PENDING'] as const)
+                  .filter((s) => s !== r.status)
+                  .map((s) => (
+                    <button key={s} type="button" onClick={() => setStatus(r.id, s)} className="btn-secondary min-h-[32px] px-3 text-sm">
+                      {REPORT_ACTION_LABEL[s]}
                     </button>
                   ))}
               </div>
@@ -299,6 +444,8 @@ export default function AdminDashboard() {
           </div>
         )}
       </section>
+
+      <ReportsInbox />
 
       <FeedbackInbox />
 

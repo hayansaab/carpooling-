@@ -31,7 +31,10 @@ function PersonLine({ person, createdAt }: { person: Person; createdAt: string }
   );
 }
 
+// Renders whatever contact details the server sent. Housing shares them as
+// soon as someone asks; the marketplace only once the seller accepts.
 function ContactLinks({ person, compact = false }: { person: Person; compact?: boolean }) {
+  if (!person.phone && !person.email) return null;
   if (compact) {
     return (
       <div className="flex shrink-0">

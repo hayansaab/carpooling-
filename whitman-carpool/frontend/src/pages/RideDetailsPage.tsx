@@ -18,6 +18,7 @@ import { formatLongDate, formatTime, plural } from '../utils/format';
 import { formatMoney, segmentPrice, segmentSeats } from '../utils/pricing';
 import { mapsEnabled } from '../utils/mapbox';
 import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, RouteLine, Spinner } from '../components/ui';
+import ReportReasonField, { reportReasonValid } from '../components/ReportReasonField';
 import MessageButton from '../components/MessageButton';
 
 const RouteMap = lazy(() => import('../components/RouteMap'));
@@ -113,20 +114,23 @@ export default function RideDetailsPage() {
 
   const handleCancelSeatClaim = async () => {
     if (!id) return;
-    const ok = await runAction('cancel-claim', () => api.cancelSeatClaim(id), 'Failed to cancel seat request');
+    let requestReopened = false;
+    const ok = await runAction('cancel-claim', async () => {
+      requestReopened = !!(await api.cancelSeatClaim(id)).requestReopened;
+    }, 'Failed to cancel seat request');
     setConfirming(null);
     if (ok) {
-      setNotice('Your seat request was cancelled.');
+      setNotice(requestReopened ? 'Seat cancelled. Your ride request is back on the board.' : 'Your seat request was cancelled.');
       await fetchRide(false);
     }
   };
 
   const handleReport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!id || !reportReason.trim()) return;
+    if (!id || !reportReasonValid(reportReason)) return;
     const ok = await runAction(
       'report',
-      () => api.submitReport({ reportedRideId: id, reason: reportReason }),
+      () => api.submitReport({ reportedRideId: id, reason: reportReason.trim() }),
       'Failed to submit report'
     );
     if (ok) {
@@ -600,24 +604,14 @@ export default function RideDetailsPage() {
         initialFocusRef={reportRef}
       >
         <form onSubmit={handleReport}>
-          <label className="label" htmlFor="report-reason">
-            What’s wrong?
-          </label>
-          <textarea
-            ref={reportRef}
-            id="report-reason"
-            value={reportReason}
-            onChange={(e) => setReportReason(e.target.value)}
-            className="input min-h-[120px] resize-y"
-            required
-          />
+          <ReportReasonField value={reportReason} onChange={setReportReason} inputRef={reportRef} />
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => setShowReportModal(false)} className="btn-secondary">
               Cancel
             </button>
             <button
               type="submit"
-              disabled={!reportReason.trim() || actionLoading === 'report'}
+              disabled={!reportReasonValid(reportReason) || actionLoading === 'report'}
               className="btn-primary"
             >
               {actionLoading === 'report' && <Spinner />}

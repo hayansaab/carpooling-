@@ -24,6 +24,7 @@ import { parseMoney } from '../utils/pricing';
 import InquiryList from '../components/InquiryList';
 import { CATEGORY_LABELS, CONDITION_LABELS, ItemPhoto, Price } from '../components/ItemCard';
 import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, MoneyInput, Spinner } from '../components/ui';
+import ReportReasonField, { reportReasonValid } from '../components/ReportReasonField';
 import MessageButton from '../components/MessageButton';
 
 type Confirming = 'remove' | 'withdraw' | 'sold' | null;
@@ -154,8 +155,8 @@ export default function ItemDetailsPage() {
 
   const handleReport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!id || !reportReason.trim()) return;
-    const ok = await runAction('report', () => api.submitReport({ reportedItemId: id, reason: reportReason }), 'Failed to submit report');
+    if (!id || !reportReasonValid(reportReason)) return;
+    const ok = await runAction('report', () => api.submitReport({ reportedItemId: id, reason: reportReason.trim() }), 'Failed to submit report');
     if (ok) {
       setShowReportModal(false);
       setReportReason('');
@@ -464,7 +465,7 @@ export default function ItemDetailsPage() {
                 personOf={(o) => o.buyer!}
                 detail={offerPill(item)}
                 emptyLabel={isFree ? 'Nobody’s asked yet.' : 'No offers yet.'}
-                acceptNote="Accepting shares your phone and email so you can set up pickup."
+                acceptNote="Accepting swaps phone numbers and emails so you can set up pickup."
               />
             </div>
           ) : (
@@ -624,23 +625,12 @@ export default function ItemDetailsPage() {
         initialFocusRef={reportRef}
       >
         <form onSubmit={handleReport}>
-          <label className="label" htmlFor="report-reason">
-            What’s wrong?
-          </label>
-          <textarea
-            ref={reportRef}
-            id="report-reason"
-            value={reportReason}
-            onChange={(e) => setReportReason(e.target.value)}
-            className="input min-h-[120px] resize-y"
-            minLength={5}
-            required
-          />
+          <ReportReasonField value={reportReason} onChange={setReportReason} inputRef={reportRef} />
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => setShowReportModal(false)} className="btn-secondary">
               Cancel
             </button>
-            <button type="submit" disabled={reportReason.trim().length < 5 || actionLoading === 'report'} className="btn-primary">
+            <button type="submit" disabled={!reportReasonValid(reportReason) || actionLoading === 'report'} className="btn-primary">
               {actionLoading === 'report' && <Spinner />}
               Send report
             </button>

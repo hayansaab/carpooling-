@@ -111,6 +111,10 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
   const request = forRequest ?? (location.state as { request?: RideRequest } | null)?.request ?? null;
   const requestDate = request?.preferredDate.slice(0, 10) ?? '';
   const startsAtWhitman = !request || samePlaceName(request.origin, WHITMAN.name);
+  // You can't offer a ride on your own request; the API refuses it too.
+  const ownRequest = Boolean(request && user && request.requesterId === user.id);
+  // Set when the ride posted but the offer to the requester failed, so the form isn't submitted twice
+  const [postedRideId, setPostedRideId] = useState<string | null>(null);
 
   const [origin, setOrigin] = useState(request?.origin ?? WHITMAN.name);
   const [originPlace, setOriginPlace] = useState<LatLng | null>(startsAtWhitman ? WHITMAN : null);
@@ -320,7 +324,7 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (inFlight.current || !canSubmit) return;
+    if (inFlight.current || !canSubmit || ownRequest || postedRideId) return;
     // Make the driver confirm a ride that doesn't take the requester where they asked.
     if (request && !servesRequest) {
       setConfirmOffRoute(true);
@@ -331,7 +335,7 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
 
   const postRide = async () => {
     setConfirmOffRoute(false);
-    if (inFlight.current) return;
+    if (inFlight.current || ownRequest || postedRideId) return;
     inFlight.current = true;
     setError('');
     setIsLoading(true);
@@ -365,7 +369,20 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
       });
 
       // Offer the ride to the requester, who accepts or declines; the ride is posted either way.
-      if (request && servesRequest) await api.offerRide(request.id, ride.id).catch(() => {});
+      if (request && servesRequest) {
+        try {
+          await api.offerRide(request.id, ride.id);
+        } catch (offerErr) {
+          const reason = offerErr instanceof Error ? offerErr.message : 'Something went wrong';
+          setPostedRideId(ride.id);
+          setError(
+            `Your ride was posted, but the offer to ${request.requester.name} wasn’t sent: ${reason}. ` +
+              'You can still view and manage the ride.'
+          );
+          topRef.current?.scrollIntoView({ block: 'start' });
+          return;
+        }
+      }
 
       navigate(`/rides/${ride.id}`);
     } catch (err) {
@@ -393,6 +410,22 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
   const pad = embedded ? 'p-5' : 'p-6 sm:p-8';
   const pairGrid = embedded ? 'grid gap-5' : 'grid gap-5 sm:grid-cols-2';
 
+  if (ownRequest) {
+    return (
+      <div ref={topRef} className="scroll-mt-24">
+        {!embedded && <PageHeader title="Offer a ride" />}
+        <Alert tone="info" className="mb-6">
+          This is your own ride request, so you can’t offer a ride on it. Drivers will see it on the Requests board.
+        </Alert>
+        {onCancel && (
+          <button type="button" onClick={onCancel} className="btn-secondary">
+            Back
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div ref={topRef} className="scroll-mt-24">
       {/* When embedded, Home's side panel shows the title instead */}
@@ -404,7 +437,21 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
       )}
 
       {error && (
-        <Alert className="mb-6" onDismiss={() => setError('')}>
+        <Alert
+          className="mb-6"
+          onDismiss={postedRideId ? undefined : () => setError('')}
+          action={
+            postedRideId && (
+              <button
+                type="button"
+                onClick={() => navigate(`/rides/${postedRideId}`)}
+                className="-my-1 inline-flex min-h-[32px] shrink-0 items-center rounded-md px-2 font-semibold underline-offset-2 hover:underline"
+              >
+                View your ride
+              </button>
+            )
+          }
+        >
           {error}
         </Alert>
       )}
@@ -730,7 +777,7 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
               )}
               <button
                 type="submit"
-                disabled={isLoading || !canSubmit}
+                disabled={isLoading || !canSubmit || Boolean(postedRideId)}
                 data-loading={isLoading || undefined}
                 className="btn-primary flex-1 sm:min-w-[160px] sm:flex-none"
               >
@@ -739,6 +786,8 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
                     <Spinner />
                     Posting…
                   </>
+                ) : postedRideId ? (
+                  'Ride posted'
                 ) : (
                   'Post ride'
                 )}

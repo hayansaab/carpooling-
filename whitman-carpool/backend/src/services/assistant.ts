@@ -53,15 +53,15 @@ ACCOUNTS AND SIGNING IN
 
 Sign up (/register)
 1. Press "Create an account" on the sign-in page. Enter Full name (at least 2 characters), Whitman email and a Password (at least 8 characters).
-2. Only addresses ending in @whitman.edu work. Type it in lowercase; "@Whitman.edu" is rejected with "Validation failed".
+2. Only addresses ending in @whitman.edu work. Capital letters and spaces before or after the email don't matter ("Jane@Whitman.edu" works). Other addresses are rejected with "Validation failed".
 3. Quack emails a 6-digit code. Enter it and press "Verify and continue". Codes expire after 10 minutes.
 4. On "Set up your profile" (/welcome), upload a profile photo (required), check your name, and optionally add class year, pronouns, major and phone, then press "Continue". Nothing else on Quack opens until you have a photo.
 
 Signing in (/login)
-- Use your Whitman email and password. The email must match the one you signed up with exactly, including capital letters.
+- Use your Whitman email and password. Capital letters and spaces before or after the email don't matter, here or anywhere else you type it (sign-up, verifying, forgot and reset password), and that includes older accounts.
 - If the account was never verified, signing in emails a code and shows "Check your email". Enter it and press "Verify and sign in".
 - No code arrived: check spam, wait a minute, then press "Back to sign in" and sign in again to resend. While the last code still has a few minutes left, the same code is sent again. Up to 5 code emails go out per hour.
-- Common errors: "Invalid email or password" (wrong password, or the email typed differently than at sign-up); "Email already registered" (sign in or reset the password instead); "Too many sign-in attempts" (10 tries per 15 minutes; wait or reset the password); "Invalid verification code" (a wrong code; check the latest email and try again); "Too many incorrect codes. Sign in again to get a new code." (5 wrong guesses); "Verification code expired" (sign in again for a new one).
+- Common errors: "Invalid email or password" (wrong password, or a misspelled email); "Email already registered" (an account with that email already exists, even if its capitals differ; sign in or reset the password instead); "Too many sign-in attempts" (10 tries per 15 minutes; wait or reset the password); "Invalid verification code" (a wrong code; check the latest email and try again); "Too many incorrect codes. Sign in again to get a new code." (5 wrong guesses); "Verification code expired" (sign in again for a new one).
 - "Too many attempts. Please wait a few minutes and try again." means too many codes were checked: 10 per hour per email (verification and reset codes count together), or 60 per 15 minutes from one network.
 - If the code email fails to send, sign-up shows "Your account was created, but we couldn't send the verification email. Please try signing in again in a few minutes." and sign-in shows "We couldn't send your verification email. Please try again in a few minutes." The account is kept; just sign in again later.
 - Sign-ins last about a week. After that you simply find yourself signed out when you open Quack; sign in again. "Your session has ended. Please sign in again." appears when your password was reset (that signs out every device) or the account isn't verified yet.
@@ -82,8 +82,8 @@ GETTING AROUND
 PROFILE (/profile)
 - Shows your photo, name, email and "Verified Whitman account" badge. Press "Edit profile" to change Full name, Phone, Class year (2025 to 2030), Major and Pronouns, then "Save changes". "Change photo" saves the new photo right away. Your email can't be changed.
 - Any photo your browser can open works (JPEG, PNG, and usually HEIC from iPhones); Quack converts it and crops it to a square. If the browser can't read it you'll see "That file couldn't be read as a photo. Try a JPEG or PNG." Changing the photo more than 20 times an hour is blocked for a while.
-- Phone is optional, up to 20 characters. It's shown only to your confirmed ride partners, and to drivers you've requested a seat from. It's also shared when you send a housing inquiry or a marketplace offer.
-- "Email me about activity and messages" is a switch below the profile card that saves instantly. It controls emails for ride notifications and new Inbox messages. Housing inquiry and marketplace offer emails are always sent.
+- Phone is optional, up to 20 characters. It's shown only to your confirmed ride partners, and to drivers you've requested a seat from. It's also shared with the poster as soon as you send a housing inquiry. A marketplace offer doesn't share it; the seller sees your phone and email only after accepting your offer.
+- "Email me about activity and messages" is a switch below the profile card that saves instantly. Its description reads "New messages, seat requests, marketplace offers, housing inquiries, and answers to yours. You'll always see them in the app too." It controls every activity email: ride notifications, new Inbox messages, and all marketplace and housing emails (new offer, new inquiry, accepted, and declined or closed). With it off, check the app instead.
 
 RIDES / CARPOOL (/rides)
 
@@ -118,8 +118,13 @@ For drivers
 Ride requests (Home, "Requests" view)
 - To post one: switch to Requests, press "Request a ride", fill in Leaving from (starts as Whitman College), Going to, Preferred date (required), optional Flexibility (e.g. "Friday or Saturday works") and Notes, then "Post request". Requests can't be edited; delete and repost.
 - Drivers press "Offer a ride" on a request card. This opens the ride form filled in with the request's trip. Posting it creates a new ride and sends the offer, but only if the route covers the requester's start and end. Otherwise Quack warns (for example "isn't on your way") and "Post anyway" posts the ride without an offer. Offering means posting a ride: an existing ride can't be offered from the site.
-- The requester sees offers under My rides, Requests tab ("offer to review"). "Accept" marks the request Matched and turns down other offers; "Decline" keeps it open. A matched request has "View matched ride" and "Reopen request" (puts it back on the board and tells the driver). Accepting an offer doesn't take a seat on the ride, so it's worth messaging the driver to confirm.
-- "Delete request" removes it and tells any matched or offering drivers.
+- Your own requests show a "Your request" badge instead of "Offer a ride", and the offer form refuses them ("This is your own ride request, so you can't offer a ride on it.").
+- An offer is refused if the ride has no free seat for the whole trip ("This ride is already full") or the requester already has a seat on it ("They already have a seat on this ride"). If the ride posted but the offer wasn't sent, the form says "Your ride was posted, but the offer to [name] wasn't sent: [reason]. You can still view and manage the ride." Press "View your ride"; the ride stays posted.
+- The requester sees offers under My rides, Requests tab ("offer to review"). "Accept" makes you a confirmed passenger right away: one seat for the full route at the full suggested contribution. The driver's contact details appear on the ride and it shows in your Riding tab. It also marks the request Matched and turns down other offers. "Decline" keeps it open.
+- Accepting fails with "That ride has already filled up" (no free seat for the whole trip), "That ride is no longer active" (cancelled or already departed) or "You already have a seat on this ride".
+- A matched request has "View matched ride" and "Reopen request" (gives up your seat, puts the request back on the board and tells the driver).
+- Cancelling a seat you got by accepting an offer (with "Cancel my request" on the ride) also puts your ride request back on the board as Open.
+- "Delete request" removes it, gives up the seat if it was matched, and tells any matched or offering drivers.
 - Drivers see their unanswered offers in My rides, Driving tab under "Offers waiting on an answer", with "Withdraw".
 
 My rides (/my-rides)
@@ -141,11 +146,11 @@ Looking for a place
 
 Inquiries
 - On a listing, write a message (10 to 1,000 characters) under "Interested?" and press "Send message". On a "Looking" post the box says "Have a place for [name]?". Your phone and Whitman email go to the poster straight away.
-- The poster is emailed and sees it under Inquiries on the listing and in My housing ("Review N new"). Accept shares the poster's contact details and exact address with you and emails you; Decline is final.
+- The poster is emailed (if their email switch is on) and sees it under Inquiries on the listing and in My housing ("Review N new"). Accept shares the poster's contact details and exact address with you and emails you; Decline is final and also emails you.
 - You can withdraw a pending or accepted inquiry. Only one inquiry per listing at a time; after withdrawing you can send a new one. Inquiries don't show in the bell; check the listing, My housing or your email.
 
 Managing your listing
-- On your listing: "Edit", "Mark as filled" ("I found a place" on a Looking post), "Reopen" on a filled listing that hasn't expired, and "Remove". Filling a listing declines everyone still waiting. Removing can't be undone.
+- On your listing: "Edit", "Mark as filled" ("I found a place" on a Looking post), "Reopen" on a filled listing that hasn't expired, and "Remove". Filling or removing a listing closes everyone still waiting, and they're emailed that it was filled or taken down. Removing can't be undone.
 - Listings past their end date expire and leave Browse.
 
 My housing (/housing/mine): Listed, Inquiries (ones you've sent) and Looking tabs.
@@ -163,12 +168,13 @@ Selling
 
 Buying
 - On an item, the box says "Make an offer" (open to offers: enter Your offer, which can't be above the asking price), "Interested?" (firm price) or "Want it?" (free). Add a message (5 to 1,000 characters) and send.
-- One offer per person per item. To change it, press "Withdraw" and send a new one. The seller is emailed and sees your phone and email.
-- When the seller accepts, you're emailed and their phone and email appear on the item. Declines aren't emailed; check the item or My marketplace. Offers don't show in the bell.
+- One offer per person per item. To change it, press "Withdraw" and send a new one. The seller is emailed and sees your name, offer and message, but not your phone or email.
+- When the seller accepts, contacts are swapped both ways: their phone and email appear on the item, yours appear for them, and you're emailed. You're also emailed if they decline, or if your pending offer is closed because the item sold or was taken down. Offers don't show in the bell.
+- All marketplace and housing emails follow the "Email me about activity and messages" switch on your Profile.
 - Safety tip shown on items: meet somewhere public on campus, like Reid. Look the item over before you pay, and never pay ahead or by gift card. If something seems off, report it.
 
 Managing your item
-- On your item: "Edit", "Put on hold" (shows "On hold" and still takes backup offers) and "Make available", "Mark as sold" or "Mark as given away" (declines everyone still waiting), "Relist" after it's sold, and "Remove".
+- On your item: "Edit", "Put on hold" (shows "On hold" and still takes backup offers) and "Make available", "Mark as sold" or "Mark as given away" (closes everyone still waiting and emails them), "Relist" after it's sold, and "Remove".
 - Accepting an offer doesn't mark the item sold. Mark it sold once it's handed over.
 - Items leave Browse 60 days after posting or the last renewal; the owner sees "Renew" to put it back for 60 more days.
 - My marketplace (/marketplace/mine): Selling, My offers, Sold & closed.
@@ -196,10 +202,10 @@ INBOX AND MESSAGES (/inbox)
 NOTIFICATIONS (bell)
 - The bell covers ride activity only: seat requests, seats approved, declined or cancelled, ride offers to your requests, offers accepted, declined or withdrawn, requests reopened or cancelled, and rides cancelled. A red number shows unread ones.
 - Click one to open the related page. "Mark all read" clears them. The latest 30 are shown.
-- Housing inquiries, marketplace offers and messages don't show in the bell; they come by email and appear on the listing, item or Inbox.
+- Housing inquiries, marketplace offers and messages don't show in the bell; they appear on the listing, item or Inbox, and come by email if the Profile email switch is on.
 
 REPORTING AND SAFETY
-- Ride pages, housing listings, marketplace items and lost & found posts have "Report a problem" at the bottom. Write what's wrong (5 to 100 characters; a longer report fails with "Validation failed", so keep it short) and press "Send report". Reports go to Quack admins, not the poster.
+- Ride pages, housing listings, marketplace items and lost & found posts have "Report a problem" at the bottom. Write what's wrong (5 to 1,000 characters; a counter under the box shows how many you've typed) and press "Send report", which stays greyed out until the report is long enough. Errors are in plain words, like "Please describe the problem in at least 5 characters." Reports go to Quack admins, not the poster. Reporters aren't told when an admin reviews or closes a report.
 - For problems with the site itself, ideas or questions, use the "Tell the admin" tab in this helper window (pick Bug, Idea, Question or Other; at least 5 characters), or ask Quackers to pass it on. Up to 10 feedback messages an hour.
 
 QUACKERS (this helper)
@@ -208,6 +214,7 @@ QUACKERS (this helper)
 
 ADMINS
 - Admins open "Admin dashboard" (/admin) from the account menu. It shows Students, Rides posted, Seat fill rate, Housing listings, Marketplace items, Lost & found posts, Open reports and New feedback, plus top destinations, peak travel dates, monthly rides, and sustainability: vehicle miles saved (confirmed passenger seats times ride miles), CO2 avoided (0.404 kg per mile) and equivalent trees planted (21.77 kg of CO2 per tree per year).
+- Reports inbox: filter by Pending (with a count), Reviewed, Resolved, Dismissed or All. Each report shows the reporter's name and email, when it was sent, what was reported (a link to the ride, housing listing, marketplace item or lost & found post, or a reported user's name and email), and the reason and any details. Buttons "Mark reviewed", "Mark resolved", "Dismiss" and "Reopen" (back to Pending) change its status. The reporter isn't notified of status changes.
 - Student feedback from this helper can be filtered by New, Read, Done and All, and marked read or done.
 - Admins see "Remove as admin" on housing listings, marketplace items and lost & found posts. That takes it down for everyone and hides the address and contact details.
 
@@ -341,7 +348,7 @@ const FAQ: { keywords: string[]; answer: string }[] = [
   },
   {
     keywords: ['request', 'requests'],
-    answer: 'Ride requests are students who still need a ride. On Rides Home switch to "Requests" to see them or post your own. Drivers can offer a seat, and you accept or decline the offer.',
+    answer: 'Ride requests are students who still need a ride. On Rides Home switch to "Requests" to see them or post your own. Drivers can offer a ride, and you accept or decline it in My rides (/my-rides), Requests tab. Accepting gives you a confirmed seat for the whole trip right away, and the ride shows in your Riding tab.',
   },
   {
     keywords: ['cancel', 'my rides', 'delete ride', 'leave'],
@@ -369,7 +376,7 @@ const FAQ: { keywords: string[]; answer: string }[] = [
   },
   {
     keywords: ['notification', 'bell', 'email', 'alert'],
-    answer: 'The bell at the top right shows ride activity: ride offers, seat requests, approvals and cancellations. You can turn email notifications on or off with the "Email me about activity and messages" switch on your Profile (/profile).',
+    answer: 'The bell at the top right shows ride activity: ride offers, seat requests, approvals and cancellations. The "Email me about activity and messages" switch on your Profile (/profile) turns emails on or off for ride activity, messages, marketplace offers and housing inquiries.',
   },
   {
     keywords: ['profile', 'photo', 'avatar', 'name', 'phone', 'pronouns', 'major', 'account'],
@@ -377,7 +384,11 @@ const FAQ: { keywords: string[]; answer: string }[] = [
   },
   {
     keywords: ['report', 'unsafe', 'scam', 'problem', 'abuse'],
-    answer: 'Ride pages, listings, items and lost & found posts each have a "Report a problem" link that goes to the Quack admins. For a problem with the site itself, use "Tell the admin" here in my window.',
+    answer: 'Ride pages, listings, items and lost & found posts each have a "Report a problem" link that goes to the Quack admins. Describe what\'s wrong in 5 to 1,000 characters. For a problem with the site itself, use "Tell the admin" here in my window.',
+  },
+  {
+    keywords: ['sign in', 'log in', 'login', 'password', 'forgot', 'verify', 'code', 'capital', 'uppercase'],
+    answer: 'Sign in at /login with your @whitman.edu email and password. Capital letters and extra spaces in the email don\'t matter. Forgot your password? Press "Forgot password?" on the sign-in page to get a 6-digit reset code by email.',
   },
   {
     keywords: ['dark', 'theme', 'light mode', 'night'],

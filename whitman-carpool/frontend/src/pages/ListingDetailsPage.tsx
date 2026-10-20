@@ -23,6 +23,7 @@ import { mapsEnabled } from '../utils/mapbox';
 import InquiryList from '../components/InquiryList';
 import { factsLine, locationLine, Rent, TYPE_LABELS } from '../components/ListingCard';
 import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, Spinner } from '../components/ui';
+import ReportReasonField, { reportReasonValid } from '../components/ReportReasonField';
 import MessageButton from '../components/MessageButton';
 
 const RouteMap = lazy(() => import('../components/RouteMap'));
@@ -129,10 +130,10 @@ export default function ListingDetailsPage() {
 
   const handleReport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!id || !reportReason.trim()) return;
+    if (!id || !reportReasonValid(reportReason)) return;
     const ok = await runAction(
       'report',
-      () => api.submitReport({ reportedListingId: id, reason: reportReason }),
+      () => api.submitReport({ reportedListingId: id, reason: reportReason.trim() }),
       'Failed to submit report'
     );
     if (ok) {
@@ -574,25 +575,14 @@ export default function ListingDetailsPage() {
         initialFocusRef={reportRef}
       >
         <form onSubmit={handleReport}>
-          <label className="label" htmlFor="report-reason">
-            What’s wrong?
-          </label>
-          <textarea
-            ref={reportRef}
-            id="report-reason"
-            value={reportReason}
-            onChange={(e) => setReportReason(e.target.value)}
-            className="input min-h-[120px] resize-y"
-            minLength={5}
-            required
-          />
+          <ReportReasonField value={reportReason} onChange={setReportReason} inputRef={reportRef} />
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => setShowReportModal(false)} className="btn-secondary">
               Cancel
             </button>
             <button
               type="submit"
-              disabled={reportReason.trim().length < 5 || actionLoading === 'report'}
+              disabled={!reportReasonValid(reportReason) || actionLoading === 'report'}
               className="btn-primary"
             >
               {actionLoading === 'report' && <Spinner />}

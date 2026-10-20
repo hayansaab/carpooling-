@@ -202,7 +202,7 @@ export default function MyMarketplacePage() {
                     </span>
                   )}
                   emptyLabel="No new offers right now."
-                  acceptNote="Accepting shares your phone and email so you can set up pickup."
+                  acceptNote="Accepting swaps phone numbers and emails so you can set up pickup."
                 />
               </div>
             )}

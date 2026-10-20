@@ -100,6 +100,41 @@ export async function sendInquiryAcceptedEmail(
   });
 }
 
+/** Why an inquiry was closed: the owner said no, filled the listing, or it was taken down. */
+export type InquiryDeclineReason = 'declined' | 'filled' | 'removed';
+
+export async function sendInquiryDeclinedEmail(
+  to: string,
+  p: { ownerName: string; listingTitle: string; listingId: string; reason: InquiryDeclineReason }
+): Promise<void> {
+  const url = `${FRONTEND_URL}/housing`;
+  const subject =
+    p.reason === 'declined'
+      ? `${p.ownerName} declined your inquiry`
+      : p.reason === 'filled'
+        ? `"${p.listingTitle}" has been filled`
+        : `"${p.listingTitle}" is no longer listed`;
+  const plain = (title: string, owner: string) =>
+    p.reason === 'declined'
+      ? `${owner} declined your inquiry about ${title}.`
+      : p.reason === 'filled'
+        ? `${title} has been filled, so your inquiry was closed.`
+        : `${title} was taken down, so your inquiry was closed.`;
+  await sendEmail(to, subject, {
+    simulated: `${FRONTEND_URL}/housing/${p.listingId}`,
+    text: `${plain(`"${p.listingTitle}"`, p.ownerName)} There are other places to look: ${url}`,
+    html: noticeHtml(
+      'Quack Housing',
+      [
+        plain(`<strong>${escapeHtml(p.listingTitle)}</strong>`, `<strong>${escapeHtml(p.ownerName)}</strong>`),
+        'There are other places to look on Quack Housing.',
+      ],
+      url,
+      'Browse housing'
+    ),
+  });
+}
+
 function dollars(n: number): string {
   return n === 0 ? 'Free' : `$${n}`;
 }
@@ -146,6 +181,41 @@ export async function sendMarketOfferAcceptedEmail(
       ],
       url,
       'View item'
+    ),
+  });
+}
+
+/** Why an offer was closed: the seller said no, sold the item, or it was taken down. */
+export type OfferDeclineReason = 'declined' | 'sold' | 'removed';
+
+export async function sendMarketOfferDeclinedEmail(
+  to: string,
+  p: { sellerName: string; itemTitle: string; itemId: string; reason: OfferDeclineReason }
+): Promise<void> {
+  const url = `${FRONTEND_URL}/marketplace`;
+  const subject =
+    p.reason === 'declined'
+      ? `${p.sellerName} declined your offer`
+      : p.reason === 'sold'
+        ? `"${p.itemTitle}" is no longer available`
+        : `"${p.itemTitle}" is no longer listed`;
+  const plain = (title: string, seller: string) =>
+    p.reason === 'declined'
+      ? `${seller} declined your offer on ${title}.`
+      : p.reason === 'sold'
+        ? `${title} went to someone else, so your offer was closed.`
+        : `${title} was taken down, so your offer was closed.`;
+  await sendEmail(to, subject, {
+    simulated: `${FRONTEND_URL}/marketplace/${p.itemId}`,
+    text: `${plain(`"${p.itemTitle}"`, p.sellerName)} There’s more on the marketplace: ${url}`,
+    html: noticeHtml(
+      'Quack Marketplace',
+      [
+        plain(`<strong>${escapeHtml(p.itemTitle)}</strong>`, `<strong>${escapeHtml(p.sellerName)}</strong>`),
+        'There’s more on Quack Marketplace.',
+      ],
+      url,
+      'Browse marketplace'
     ),
   });
 }

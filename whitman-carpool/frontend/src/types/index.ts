@@ -530,6 +530,24 @@ export interface Feedback {
   user: Pick<User, 'id' | 'name' | 'email'>;
 }
 
+export type ReportStatus = 'PENDING' | 'REVIEWED' | 'RESOLVED' | 'DISMISSED';
+
+// A student report as the admin inbox sees it. Exactly one target is usually
+// set; a target is null when it was deleted after the report was filed.
+export interface Report {
+  id: string;
+  reason: string;
+  description: string | null;
+  status: ReportStatus;
+  createdAt: string;
+  reporter: Pick<User, 'id' | 'name' | 'email'>;
+  reportedUser: Pick<User, 'id' | 'name' | 'email'> | null;
+  reportedRide: { id: string; origin: string; destination: string; departureDate: string } | null;
+  reportedListing: { id: string; title: string; type: string; status: string } | null;
+  reportedItem: { id: string; title: string; category: string; status: string } | null;
+  reportedPost: { id: string; title: string; kind: string; status: string } | null;
+}
+
 export interface AssistantTurn {
   role: 'user' | 'assistant';
   content: string;

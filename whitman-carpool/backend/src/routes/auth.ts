@@ -3,16 +3,19 @@ import { randomInt, timingSafeEqual } from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { PrismaClient, User } from '@prisma/client';
+import { Prisma, PrismaClient, User } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { sendVerificationEmail, sendPasswordResetEmail, EmailSendError } from '../services/email.js';
 import { consume, clearLimit, clientIp, tooMany, LIMITS } from '../services/rateLimit.js';
 
 const router = Router();
 
+// Emails are trimmed and lowercased before validation, so case and stray spaces don't matter
+const emailField = z.string().trim().toLowerCase().email().max(254);
+
 // Validation schemas
 const registerSchema = z.object({
-  email: z.string().email().max(254).refine(
+  email: emailField.refine(
     (email) => email.endsWith('@whitman.edu'),
     { message: 'Must use a Whitman College email address' }
   ),
@@ -24,7 +27,7 @@ const registerSchema = z.object({
 });
 
 const loginSchema = z.object({
-  email: z.string().email().max(254),
+  email: emailField,
   password: z.string().max(128),
 });
 
@@ -102,6 +105,16 @@ const codeCheckWait = async (prisma: PrismaClient, req: Request, email: string):
   return byEmail.allowed ? 0 : byEmail.retryAfterSec;
 };
 
+// New accounts are stored lowercase, but older ones may have mixed case, so match case-insensitively.
+// If several rows differ only by case, prefer the exact lowercase one, then the oldest.
+const findUserByEmail = async (prisma: PrismaClient, email: string): Promise<User | null> => {
+  const matches = await prisma.user.findMany({
+    where: { email: { equals: email, mode: 'insensitive' } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+  return matches.find((u) => u.email === email) ?? matches[0] ?? null;
+};
+
 const loginKey = (email: string) => `login:email:${email.toLowerCase()}`;
 
 // POST /auth/register
@@ -123,9 +136,7 @@ router.post('/register', async (req: Request, res: Response) => {
     if (!ipHit.allowed) return tooMany(res, ipHit.retryAfterSec);
 
     // Check if user exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
+    const existingUser = await findUserByEmail(prisma, email);
 
     if (existingUser) {
       return res.status(409).json({ error: 'Email already registered' });
@@ -176,6 +187,10 @@ router.post('/register', async (req: Request, res: Response) => {
       email: user.email,
     });
   } catch (error) {
+    // Two sign-ups for the same email at once: the second hits the unique constraint
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return res.status(409).json({ error: 'Email already registered' });
+    }
     console.error('Register error:', error);
     res.status(500).json({ error: 'Registration failed' });
   }
@@ -205,9 +220,7 @@ router.post('/login', async (req: Request, res: Response) => {
     }
 
     // Find user
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
+    const user = await findUserByEmail(prisma, email);
 
     if (!user) {
       await bcrypt.compare(password, DUMMY_HASH);
@@ -271,7 +284,7 @@ router.post('/login', async (req: Request, res: Response) => {
 });
 
 const verifySchema = z.object({
-  email: z.string().email().max(254),
+  email: emailField,
   code: z.string().length(6),
 });
 
@@ -293,9 +306,7 @@ router.post('/verify', async (req: Request, res: Response) => {
     const wait = await codeCheckWait(prisma, req, email);
     if (wait) return tooMany(res, wait);
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
+    const user = await findUserByEmail(prisma, email);
 
     // Unknown and already-verified accounts get the same answer as a wrong code
     const result = await checkCode(prisma, user && !user.isVerified ? user : null, code);
@@ -348,11 +359,11 @@ router.post('/verify', async (req: Request, res: Response) => {
 });
 
 const forgotPasswordSchema = z.object({
-  email: z.string().email().max(254),
+  email: emailField,
 });
 
 const resetPasswordSchema = z.object({
-  email: z.string().email().max(254),
+  email: emailField,
   code: z.string().length(6),
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
@@ -375,9 +386,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
     const ipHit = await consume(prisma, `forgot:ip:${clientIp(req)}`, LIMITS.forgotIp);
     if (!ipHit.allowed) return tooMany(res, ipHit.retryAfterSec);
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
+    const user = await findUserByEmail(prisma, email);
 
     // Respond the same way whether or not the account exists, so this can't be used to look up emails.
     // Past the email budget, the code already sent is still the one to use.
@@ -411,9 +420,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
     const wait = await codeCheckWait(prisma, req, email);
     if (wait) return tooMany(res, wait);
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
+    const user = await findUserByEmail(prisma, email);
 
     const result = await checkCode(prisma, user, code);
     if (result === 'locked') {

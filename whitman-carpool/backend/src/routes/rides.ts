@@ -623,26 +623,42 @@ router.delete('/:id/claims', async (req: AuthenticatedRequest, res: Response) =>
     }
 
     // If it was confirmed, we should return the seats back to available
+    let requestReopened = false;
     if (claim.status === ParticipantStatus.CONFIRMED) {
-      const ride = await prisma.ride.findUniqueOrThrow({
-        where: { id: rideId },
-        include: {
-          participants: {
-            where: { status: ParticipantStatus.CONFIRMED, id: { not: claim.id } },
-            select: segmentFields,
+      requestReopened = await prisma.$transaction(async (tx) => {
+        // Lock the ride so the seat count isn't computed from a stale passenger list
+        await tx.$queryRaw`SELECT "id" FROM "Ride" WHERE "id" = ${rideId} FOR UPDATE`;
+        const ride = await tx.ride.findUniqueOrThrow({
+          where: { id: rideId },
+          include: {
+            participants: {
+              where: { status: ParticipantStatus.CONFIRMED, id: { not: claim.id } },
+              select: segmentFields,
+            },
+            stops: { select: stopSelect },
           },
-          stops: { select: stopSelect },
-        },
-      });
-      await prisma.$transaction([
-        prisma.rideParticipant.delete({
+        });
+        await tx.rideParticipant.delete({
           where: { id: claim.id },
-        }),
-        prisma.ride.update({
+        });
+        await tx.ride.update({
           where: { id: rideId },
           data: { availableSeats: seatsFree(ride.totalSeats, routePoints(ride, ride.stops), ride.participants) },
-        }),
-      ]);
+        });
+        // A seat that came from accepting an offer on a ride request puts
+        // that request back on the board
+        const reopened = await tx.rideRequest.updateMany({
+          where: { fulfilledByRideId: rideId, requesterId: passengerId, status: RequestStatus.FULFILLED },
+          data: { status: RequestStatus.OPEN, fulfilledByRideId: null },
+        });
+        if (reopened.count > 0) {
+          await tx.rideOffer.updateMany({
+            where: { rideId, driverId: ride.driverId, status: OfferStatus.ACCEPTED, request: { requesterId: passengerId } },
+            data: { status: OfferStatus.WITHDRAWN },
+          });
+        }
+        return reopened.count > 0;
+      });
     } else {
       // Just delete the pending/rejected claim
       await prisma.rideParticipant.delete({
@@ -665,7 +681,12 @@ router.delete('/:id/claims', async (req: AuthenticatedRequest, res: Response) =>
       }
     }
 
-    res.json({ message: 'Claim cancelled successfully' });
+    res.json({
+      message: requestReopened
+        ? 'Seat cancelled. Your ride request is back on the board.'
+        : 'Claim cancelled successfully',
+      requestReopened,
+    });
   } catch (error) {
     console.error('Cancel claim error:', error);
     res.status(500).json({ error: 'Failed to cancel claim' });
