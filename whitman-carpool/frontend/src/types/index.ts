@@ -401,6 +401,10 @@ export interface EventVenue {
   lat: number;
   lng: number;
   onCampus: boolean;
+  /** Held online; there's nowhere to go, so no pin, directions, or rides. */
+  virtual?: boolean;
+  /** Join link for a virtual event (Zoom, Meet, a stream). */
+  link?: string | null;
 }
 
 export interface EventHost {

@@ -43,6 +43,7 @@ interface PlacedEvent {
 function place(events: CampusEvent[]): PlacedEvent[] {
   const byVenue = new Map<string, CampusEvent[]>();
   for (const e of events) {
+    if (e.venue.virtual) continue;
     const key = `${e.venue.lat.toFixed(5)},${e.venue.lng.toFixed(5)}`;
     byVenue.set(key, [...(byVenue.get(key) ?? []), e]);
   }

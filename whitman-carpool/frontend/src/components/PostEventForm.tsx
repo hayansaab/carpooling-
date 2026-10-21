@@ -1,10 +1,10 @@
 import { lazy, Suspense, useState } from 'react';
-import { Building2, Car, MapPin, Navigation } from 'lucide-react';
+import { Building2, Car, MapPin, Navigation, Video } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { CampusEvent, EventCategory, EventVenue } from '../types';
 import { eventsApi } from '../data/events';
 import { LatLng, mapsEnabled, milesBetween, placeAt } from '../utils/mapbox';
-import { CAMPUS_VENUES, distanceLabel, isoDay, looksOnCampus, needsRide } from '../utils/events';
+import { CAMPUS_VENUES, distanceLabel, isoDay, looksOnCampus, needsRide, virtualVenue } from '../utils/events';
 import PlaceInput from './PlaceInput';
 import { CATEGORY_META, EVENT_CATEGORIES } from './EventCard';
 import { Alert, MoneyInput, Spinner } from './ui';
@@ -14,12 +14,13 @@ const RouteMap = lazy(() => import('./RouteMap'));
 /** Downtown Walla Walla, used for off-campus places typed without a map. */
 const DOWNTOWN: LatLng = { lat: 46.0656, lng: -118.343 };
 
-type Where = 'campus' | 'off';
+type Where = 'campus' | 'off' | 'online';
 
 /**
  * "Post an event", shown in the Events side panel. The location picker is
  * campus-first: one tap on a common building, or switch to off campus and
- * search, or drop a pin on the map.
+ * search, or drop a pin on the map. Online events skip the map and take a
+ * join link instead.
  */
 export default function PostEventForm({
   onPosted,
@@ -41,6 +42,8 @@ export default function PostEventForm({
   const [offName, setOffName] = useState('');
   const [offPlace, setOffPlace] = useState<LatLng | null>(null);
   const [pinLookup, setPinLookup] = useState(false);
+  const [platform, setPlatform] = useState('');
+  const [link, setLink] = useState('');
   const [hostName, setHostName] = useState('');
   const [capacity, setCapacity] = useState('');
   const [cost, setCost] = useState('');
@@ -50,7 +53,7 @@ export default function PostEventForm({
   const [notice, setNotice] = useState('');
 
   const today = isoDay(new Date());
-  const pin: LatLng | null = where === 'campus' ? campusVenue : offPlace;
+  const pin: LatLng | null = where === 'campus' ? campusVenue : where === 'off' ? offPlace : null;
 
   /** A map tap on campus picks the nearest building; off campus it names the spot. */
   const pickOnMap = async (point: LatLng) => {
@@ -83,6 +86,8 @@ export default function PostEventForm({
     setRoom('');
     setOffName('');
     setOffPlace(null);
+    setPlatform('');
+    setLink('');
     setCapacity('');
     setCost('');
     setDescription('');
@@ -106,6 +111,17 @@ export default function PostEventForm({
     if (where === 'campus') {
       if (!campusVenue) return setError('Choose where on campus, or tap the map.');
       venue = { ...campusVenue, room: room.trim() || null };
+    } else if (where === 'online') {
+      let url = link.trim();
+      if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+      if (url) {
+        try {
+          new URL(url);
+        } catch {
+          return setError('That join link doesn’t look right. Paste the full link, or leave it blank.');
+        }
+      }
+      venue = virtualVenue(platform.trim(), url || null);
     } else {
       if (!offName.trim()) return setError('Say where it is.');
       if (mapsEnabled && !offPlace) return setError('Pick a suggestion or drop a pin so people can find it.');
@@ -159,11 +175,13 @@ export default function PostEventForm({
     }`;
 
   const previewVenue: EventVenue | null =
-    where === 'campus'
-      ? campusVenue
-      : offPlace
-        ? { name: offName, lat: offPlace.lat, lng: offPlace.lng, onCampus: looksOnCampus(offPlace) }
-        : null;
+    where === 'online'
+      ? null
+      : where === 'campus'
+        ? campusVenue
+        : offPlace
+          ? { name: offName, lat: offPlace.lat, lng: offPlace.lng, onCampus: looksOnCampus(offPlace) }
+          : null;
   const farOff = previewVenue ? needsRide(previewVenue) : false;
 
   return (
@@ -228,11 +246,12 @@ export default function PostEventForm({
 
       <fieldset className="space-y-3">
         <legend className="label">Where</legend>
-        <div role="group" aria-label="On or off campus" className="grid grid-cols-2 rounded-[12px] border border-line bg-surface p-1">
+        <div role="group" aria-label="On or off campus" className="grid grid-cols-3 rounded-[12px] border border-line bg-surface p-1">
           {(
             [
               ['campus', 'On campus', Building2],
               ['off', 'Off campus', Navigation],
+              ['online', 'Online', Video],
             ] as const
           ).map(([key, label, Icon]) => (
             <button
@@ -250,7 +269,23 @@ export default function PostEventForm({
           ))}
         </div>
 
-        {where === 'campus' ? (
+        {where === 'online' ? (
+          <div className="space-y-3">
+            <div>
+              <label className="label" htmlFor="ev-platform">
+                Platform <span className="font-normal text-ink-soft">(optional)</span>
+              </label>
+              <input id="ev-platform" value={platform} onChange={(e) => setPlatform(e.target.value)} className="input" placeholder="Zoom, Google Meet, Twitch…" maxLength={40} />
+            </div>
+            <div>
+              <label className="label" htmlFor="ev-link">
+                Join link <span className="font-normal text-ink-soft">(optional)</span>
+              </label>
+              <input id="ev-link" type="url" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} className="input" placeholder="https://zoom.us/j/…" />
+              <p className="hint">Anyone signed in can see it. Leave it blank to share it another way.</p>
+            </div>
+          </div>
+        ) : where === 'campus' ? (
           <div className="flex flex-wrap gap-2" role="group" aria-label="Campus building">
             {CAMPUS_VENUES.map((v) => (
               <button
@@ -284,7 +319,7 @@ export default function PostEventForm({
           />
         )}
 
-        {mapsEnabled && (
+        {mapsEnabled && where !== 'online' && (
           <div>
             <Suspense fallback={<div className="h-48 rounded-control bg-primary-50" />}>
               <RouteMap pin={pin} onPick={pickOnMap} className="h-48" />
@@ -305,12 +340,14 @@ export default function PostEventForm({
           </p>
         )}
 
-        <div>
-          <label className="label" htmlFor="ev-room">
-            Room or spot <span className="font-normal text-ink-soft">(optional)</span>
-          </label>
-          <input id="ev-room" value={room} onChange={(e) => setRoom(e.target.value)} className="input" placeholder="Room 130, north lawn, by the fountain" />
-        </div>
+        {where !== 'online' && (
+          <div>
+            <label className="label" htmlFor="ev-room">
+              Room or spot <span className="font-normal text-ink-soft">(optional)</span>
+            </label>
+            <input id="ev-room" value={room} onChange={(e) => setRoom(e.target.value)} className="input" placeholder="Room 130, north lawn, by the fountain" />
+          </div>
+        )}
       </fieldset>
 
       <div>

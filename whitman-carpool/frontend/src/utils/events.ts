@@ -99,10 +99,11 @@ export const milesFromCampus = (venue: Pick<EventVenue, 'lat' | 'lng'>) => miles
 
 /** Far enough that most people would want a car. */
 export const RIDE_MILES = 1.5;
-export const needsRide = (venue: EventVenue) => !venue.onCampus && milesFromCampus(venue) >= RIDE_MILES;
+export const needsRide = (venue: EventVenue) => !venue.virtual && !venue.onCampus && milesFromCampus(venue) >= RIDE_MILES;
 
 /** "On campus", "12 min walk", or "23 mi away". Straight-line, so a little generous. */
 export function distanceLabel(venue: EventVenue): string {
+  if (venue.virtual) return 'Online';
   if (venue.onCampus) return 'On campus';
   const miles = milesFromCampus(venue);
   if (miles < RIDE_MILES) return `${Math.max(5, Math.round((miles * 1.25 * 60) / 3 / 5) * 5)} min walk`;
@@ -162,7 +163,10 @@ export function directionsUrl(venue: EventVenue): string {
 }
 
 const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-const placeOf = (event: CampusEvent) => [event.venue.name, event.venue.room, event.venue.address].filter(Boolean).join(', ');
+const placeOf = (event: CampusEvent) =>
+  event.venue.virtual
+    ? event.venue.link || event.venue.name
+    : [event.venue.name, event.venue.room, event.venue.address].filter(Boolean).join(', ');
 
 /** A Google Calendar "new event" page, filled in with this event. */
 function googleCalendarUrl(event: CampusEvent): string {
@@ -223,6 +227,11 @@ export const CAMPUS_VENUES: EventVenue[] = [
   { name: 'Sherwood Center', lat: 46.069, lng: -118.327, onCampus: true },
   { name: 'Memorial Building', lat: 46.0709, lng: -118.3303, onCampus: true },
 ];
+
+/** The venue for an online event; it sits at Whitman so distance math stays sane, but is never pinned. */
+export function virtualVenue(name: string, link: string | null): EventVenue {
+  return { name: name || 'Online', link, lat: WHITMAN.lat, lng: WHITMAN.lng, onCampus: false, virtual: true };
+}
 
 /** Rough campus boundary, used to decide whether a dropped pin is on campus. */
 export function looksOnCampus(point: { lat: number; lng: number }): boolean {

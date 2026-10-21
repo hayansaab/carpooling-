@@ -13,6 +13,7 @@ import {
   Trophy,
   Utensils,
   MapPin,
+  Video,
 } from 'lucide-react';
 import { CampusEvent, EventCategory } from '../types';
 import { directionsUrl, distanceLabel, isLive, needsRide, rideLink, timeRange, venueLine, whenLine, whenOf } from '../utils/events';
@@ -147,7 +148,11 @@ export default function EventCard({ event, now, selected, onHover, style }: Even
           </Link>
         </h3>
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-ink-soft">
-          <MapPin size={14} className="shrink-0" aria-hidden="true" />
+          {event.venue.virtual ? (
+            <Video size={14} className="shrink-0" aria-hidden="true" />
+          ) : (
+            <MapPin size={14} className="shrink-0" aria-hidden="true" />
+          )}
           <span className="truncate">{venueLine(event.venue)}</span>
           <span aria-hidden="true">·</span>
           <span className={`shrink-0 ${event.venue.onCampus ? '' : 'font-semibold text-ink'}`}>{distanceLabel(event.venue)}</span>
@@ -165,16 +170,31 @@ export default function EventCard({ event, now, selected, onHover, style }: Even
             </span>
           </div>
           <div className="relative z-10 flex items-center gap-1">
-            <a
-              href={directionsUrl(event.venue)}
-              target="_blank"
-              rel="noreferrer"
-              className="btn-ghost min-h-[36px] px-2.5 text-sm"
-              aria-label={`Directions to ${venueLine(event.venue)}`}
-            >
-              <MapPin size={15} aria-hidden="true" />
-              Map
-            </a>
+            {event.venue.virtual ? (
+              event.venue.link && (
+                <a
+                  href={event.venue.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-ghost min-h-[36px] px-2.5 text-sm"
+                  aria-label={`Join ${event.title} online`}
+                >
+                  <Video size={15} aria-hidden="true" />
+                  Join
+                </a>
+              )
+            ) : (
+              <a
+                href={directionsUrl(event.venue)}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-ghost min-h-[36px] px-2.5 text-sm"
+                aria-label={`Directions to ${venueLine(event.venue)}`}
+              >
+                <MapPin size={15} aria-hidden="true" />
+                Map
+              </a>
+            )}
             {ride && (
               <Link to={rideLink(event)} className="btn-secondary min-h-[36px] px-3 text-sm">
                 <Car size={15} aria-hidden="true" />

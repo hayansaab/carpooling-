@@ -3,7 +3,7 @@
 // replacing this module, not the pages. Times are generated relative to when
 // the app loads so "Now" and "Tonight" always have something in them.
 import { CampusEvent, EventForm, EventHost, EventVenue, RsvpStatus, User } from '../types';
-import { CAMPUS_VENUES } from '../utils/events';
+import { CAMPUS_VENUES, virtualVenue } from '../utils/events';
 
 type Mini = Pick<User, 'id' | 'name' | 'avatarUrl'>;
 
@@ -170,6 +170,18 @@ let store: CampusEvent[] = [
     goingCount: 41,
     interestedCount: 27,
     attendees: [2, 10, 0],
+  }),
+  make({
+    title: 'Study abroad info session',
+    description: 'Returning students talk through applying, budgeting, and what they wish they’d known. Cameras optional; questions in the chat welcome.',
+    category: 'TALK',
+    startsAt: at(2, 16),
+    endsAt: at(2, 17),
+    venue: virtualVenue('Zoom', 'https://zoom.us/j/0000000000'),
+    host: host('h20', 'Off-Campus Studies', 'OFFICE'),
+    goingCount: 17,
+    interestedCount: 23,
+    attendees: [6, 11],
   }),
   make({
     title: 'KWCW basement show',

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarPlus, Car, Check, Clock, ExternalLink, MapPin, Star, Ticket, Users } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, Car, Check, Clock, ExternalLink, MapPin, Star, Ticket, Users, Video } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { eventsApi } from '../data/events';
 import { CampusEvent, RsvpStatus } from '../types';
@@ -193,7 +193,11 @@ export default function EventDetailsPage() {
               </span>
             </p>
             <p className="mt-1.5 flex items-center gap-2 text-white/90">
-              <MapPin size={16} className="shrink-0" aria-hidden="true" />
+              {event.venue.virtual ? (
+                <Video size={16} className="shrink-0" aria-hidden="true" />
+              ) : (
+                <MapPin size={16} className="shrink-0" aria-hidden="true" />
+              )}
               <span>
                 {venueLine(event.venue)} · <span className="font-semibold text-white">{distanceLabel(event.venue)}</span>
               </span>
@@ -223,22 +227,41 @@ export default function EventDetailsPage() {
             <h2 id="where-heading" className="mb-3 text-base font-bold">
               Where
             </h2>
-            {mapsEnabled && (
-              <Suspense fallback={<div className="mb-4 h-64 rounded-control bg-primary-50" />}>
-                <RouteMap pin={event.venue} className="mb-4 h-64" />
-              </Suspense>
-            )}
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <p className="font-semibold text-ink">{venueLine(event.venue)}</p>
-                {event.venue.address && <p className="text-sm text-ink-soft">{event.venue.address}</p>}
-                <p className="mt-1 text-sm text-ink-soft">{distanceLabel(event.venue)}{event.venue.onCampus ? '' : ' from campus'}</p>
+            {event.venue.virtual ? (
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink">Online · {event.venue.name}</p>
+                  <p className="mt-1 break-all text-sm text-ink-soft">
+                    {event.venue.link ?? 'The host will share how to join.'}
+                  </p>
+                </div>
+                {event.venue.link && (
+                  <a href={event.venue.link} target="_blank" rel="noreferrer" className="btn-secondary text-sm">
+                    <Video size={15} aria-hidden="true" />
+                    Join online
+                  </a>
+                )}
               </div>
-              <a href={directionsUrl(event.venue)} target="_blank" rel="noreferrer" className="btn-secondary text-sm">
-                <ExternalLink size={15} aria-hidden="true" />
-                Directions
-              </a>
-            </div>
+            ) : (
+              <>
+                {mapsEnabled && (
+                  <Suspense fallback={<div className="mb-4 h-64 rounded-control bg-primary-50" />}>
+                    <RouteMap pin={event.venue} className="mb-4 h-64" />
+                  </Suspense>
+                )}
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className="font-semibold text-ink">{venueLine(event.venue)}</p>
+                    {event.venue.address && <p className="text-sm text-ink-soft">{event.venue.address}</p>}
+                    <p className="mt-1 text-sm text-ink-soft">{distanceLabel(event.venue)}{event.venue.onCampus ? '' : ' from campus'}</p>
+                  </div>
+                  <a href={directionsUrl(event.venue)} target="_blank" rel="noreferrer" className="btn-secondary text-sm">
+                    <ExternalLink size={15} aria-hidden="true" />
+                    Directions
+                  </a>
+                </div>
+              </>
+            )}
           </section>
 
           <section className="border-t border-line px-6 py-6 sm:px-8">

@@ -189,7 +189,8 @@ LOST & FOUND (/lost-found)
 EVENTS (/events)
 - "What's happening" lists events with filters for when (Now, Tonight, This week, Later) and category (Music, Talks, Sports, Social, Arts, Outdoors, Food, Career), plus a map.
 - An event page shows time, place, host, cost, spots and who's going, with "I'm going" (shows "Full" at capacity), "Interested" (the star), "Directions", "Add to calendar" and, for off-campus events more than about 1.5 miles away, "Get a ride". That opens Rides filtered to rides heading there that day, with a ride request ready to post.
-- "Post an event" takes a name, kind of event, on or off campus and the place, date, start and end time, and optional room, details, capacity, cost and club. You're marked as going.
+- "Post an event" takes a name, kind of event, where (On campus, Off campus or Online) and the place, date, start and end time, and optional room, details, capacity, cost and club. You're marked as going.
+- Online events take an optional platform (Zoom, Google Meet…) and join link instead of a place. They show "Online" with a "Join" button instead of a map pin, directions or "Get a ride", and don't appear on the events map.
 - My events (/events/going) lists events you're going to or starred.
 - Important: Events is still a preview with sample events. RSVPs, stars and events you post aren't saved; they reset when the page reloads, and other students can't see them.
 
