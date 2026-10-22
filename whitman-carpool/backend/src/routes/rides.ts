@@ -5,7 +5,7 @@ import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { participantRange, placeMatches, routePoints, seatsFree, segmentPrice } from '../services/segments.js';
 import { consume } from '../services/rateLimit.js';
 import { notify, rideLabel } from '../services/notifications.js';
-import { dateQuery, dateString } from '../services/validation.js';
+import { dateQuery, postDate } from '../services/validation.js';
 
 const router = Router();
 
@@ -30,7 +30,7 @@ const createRideSchema = z
   .object({
     origin: z.string().min(2).max(200),
     destination: z.string().min(2).max(200),
-    departureDate: dateString,
+    departureDate: postDate,
     departureTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
     totalSeats: z.number().int().min(1).max(MAX_SEATS),
     contributionAmount: z.number().min(0).optional(),

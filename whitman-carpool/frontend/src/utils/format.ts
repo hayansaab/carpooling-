@@ -2,6 +2,10 @@
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
+/** Latest date a post can use, as YYYY-MM-DD: the end of next year. */
+export const latestPostDate = () => `${new Date().getFullYear() + 1}-12-31`;
+export const TOO_FAR_AHEAD = 'Pick a date no later than next year.';
+
 /** "14:00" → "2:00 PM". Returns the input unchanged if it isn't HH:MM. */
 export function formatTime(time: string): string {
   const match = /^(\d{1,2}):(\d{2})/.exec(time);

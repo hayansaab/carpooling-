@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { HousingType, Listing, ListingForm } from '../types';
 import { LatLng, mapsEnabled, milesBetween, WHITMAN } from '../utils/mapbox';
 import { parseMoney } from '../utils/pricing';
+import { latestPostDate, TOO_FAR_AHEAD } from '../utils/format';
 import PhotoPicker from '../components/PhotoPicker';
 import PlaceInput from '../components/PlaceInput';
 import ListingCard from '../components/ListingCard';
@@ -108,6 +109,7 @@ export default function PostListingPage({ embedded = false, kind, onPosted, onCa
   if (!availableFrom) errors.push(wanted ? 'Add when you need to move in.' : 'Add when it’s available from.');
   if (availableTo && availableFrom && availableTo <= availableFrom) errors.push('The end date must be after the start date.');
   if (type === 'SUBLET' && !availableTo) errors.push('Sublets need an end date.');
+  if ((availableFrom && availableFrom > latestPostDate()) || (availableTo && availableTo > latestPostDate())) errors.push(TOO_FAR_AHEAD);
   if (rentValue == null) errors.push(wanted ? 'Add your monthly budget.' : 'Add the monthly rent.');
   else if (Number.isNaN(rentValue) || !Number.isInteger(rentValue)) errors.push('Rent must be a whole dollar amount, like 650.');
   else if (rentValue > 10000) errors.push('That rent looks too high. Enter the monthly amount per person.');
@@ -369,6 +371,7 @@ export default function PostListingPage({ embedded = false, kind, onPosted, onCa
                   type="date"
                   value={availableFrom}
                   min={editing ? undefined : today}
+                  max={latestPostDate()}
                   onChange={(e) => setAvailableFrom(e.target.value)}
                   className="input"
                   required
@@ -384,6 +387,7 @@ export default function PostListingPage({ embedded = false, kind, onPosted, onCa
                   type="date"
                   value={availableTo}
                   min={availableFrom || today}
+                  max={latestPostDate()}
                   onChange={(e) => setAvailableTo(e.target.value)}
                   className="input"
                   required={type === 'SUBLET'}

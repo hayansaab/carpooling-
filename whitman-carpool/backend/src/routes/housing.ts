@@ -25,6 +25,7 @@ import {
   startOfToday,
 } from '../services/housing.js';
 import { notify } from '../services/notifications.js';
+import { TOO_FAR_AHEAD, withinPostingWindow } from '../services/validation.js';
 
 const router = Router();
 
@@ -36,6 +37,7 @@ const dateString = z
   .string()
   .refine((s) => !isNaN(Date.parse(s)), 'Invalid date')
   .transform((s) => new Date(s));
+const listingDate = dateString.refine(withinPostingWindow, TOO_FAR_AHEAD);
 
 const listingFields = z.object({
   type: z.nativeEnum(HousingType),
@@ -47,8 +49,8 @@ const listingFields = z.object({
   neighborhood: z.string().trim().max(100).nullish(),
   lat: z.number().min(-90).max(90).nullish(),
   lng: z.number().min(-180).max(180).nullish(),
-  availableFrom: dateString,
-  availableTo: dateString.nullish(),
+  availableFrom: listingDate,
+  availableTo: listingDate.nullish(),
   bedrooms: z.number().int().min(0).max(20).nullish(),
   bathrooms: z.number().min(0).max(10).multipleOf(0.5).nullish(),
   roomsAvailable: z.number().int().min(1).max(20).default(1),

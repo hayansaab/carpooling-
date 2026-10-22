@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../utils/api';
+import { latestPostDate } from '../utils/format';
 import { Alert, Spinner } from './ui';
 
 export interface RequestPrefill {
@@ -107,6 +108,7 @@ export default function RequestRideForm({
           value={preferredDate}
           onChange={(e) => setPreferredDate(e.target.value)}
           min={today}
+          max={latestPostDate()}
           className="input"
           required
         />

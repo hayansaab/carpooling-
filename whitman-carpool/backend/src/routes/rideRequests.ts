@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import { OfferStatus, ParticipantStatus, Prisma, PrismaClient, RequestStatus, RideStatus } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
-import { dateQuery, dateString } from '../services/validation.js';
+import { dateQuery, postDate } from '../services/validation.js';
 import { notify, rideLabel } from '../services/notifications.js';
 import { routePoints, seatsFree, segmentPrice } from '../services/segments.js';
 
@@ -15,7 +15,7 @@ router.use(authMiddleware);
 const createRequestSchema = z.object({
   origin: z.string().min(2).max(200),
   destination: z.string().min(2).max(200),
-  preferredDate: dateString,
+  preferredDate: postDate,
   flexibleDates: z.string().max(200).optional(),
   notes: z.string().max(500).optional(),
 });

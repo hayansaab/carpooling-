@@ -7,6 +7,16 @@ export const dateString = z
   .refine((s) => !Number.isNaN(Date.parse(s)), 'Invalid date')
   .transform((s) => new Date(s));
 
+// Posts can be dated at most through the end of next year. A day of slack
+// covers dates sent from time zones already past midnight on Jan 1.
+export const TOO_FAR_AHEAD = 'Pick a date no later than next year';
+export function withinPostingWindow(date: Date): boolean {
+  return date.getTime() < Date.UTC(new Date().getUTCFullYear() + 2, 0, 2);
+}
+
+// A date on a ride, request or listing
+export const postDate = dateString.refine(withinPostingWindow, TOO_FAR_AHEAD);
+
 // A date from the query string: undefined when absent, null when it doesn't parse
 export function dateQuery(value: unknown): Date | undefined | null {
   if (value === undefined || value === '') return undefined;

@@ -5,6 +5,7 @@ import { CampusEvent, EventCategory, EventVenue } from '../types';
 import { eventsApi } from '../data/events';
 import { LatLng, mapsEnabled, milesBetween, placeAt } from '../utils/mapbox';
 import { CAMPUS_VENUES, distanceLabel, isoDay, looksOnCampus, needsRide, virtualVenue } from '../utils/events';
+import { latestPostDate, TOO_FAR_AHEAD } from '../utils/format';
 import PlaceInput from './PlaceInput';
 import { CATEGORY_META, EVENT_CATEGORIES } from './EventCard';
 import { Alert, MoneyInput, Spinner } from './ui';
@@ -106,6 +107,7 @@ export default function PostEventForm({
 
     if (title.trim().length < 3) return setError('Give the event a name.');
     if (endsAt.getTime() < Date.now()) return setError('That time has already passed.');
+    if (date > latestPostDate()) return setError(TOO_FAR_AHEAD);
 
     let venue: EventVenue;
     if (where === 'campus') {
@@ -228,7 +230,7 @@ export default function PostEventForm({
           <label className="label" htmlFor="ev-date">
             Date
           </label>
-          <input id="ev-date" type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} className="input" required />
+          <input id="ev-date" type="date" value={date} min={today} max={latestPostDate()} onChange={(e) => setDate(e.target.value)} className="input" required />
         </div>
         <div>
           <label className="label" htmlFor="ev-start">

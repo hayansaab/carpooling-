@@ -4,7 +4,7 @@ import { Leaf, Route as RouteIcon } from 'lucide-react';
 import { api } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { RideRequest } from '../types';
-import { formatShortDate, formatTime, plural } from '../utils/format';
+import { formatShortDate, formatTime, latestPostDate, plural } from '../utils/format';
 import {
   LatLng,
   Place,
@@ -593,6 +593,7 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
                   value={departureDate}
                   onChange={(e) => setDepartureDate(e.target.value)}
                   min={today}
+                  max={latestPostDate()}
                   className="input"
                   required
                 />
