@@ -97,13 +97,13 @@ Offering a ride
 1. On Home with "Rides" selected, press "Add ride" (or open /post-ride, or "Offer a ride" in My rides).
 2. Route: Leaving from (starts as Whitman College) and Going to. Pick a suggestion so Quack can map the best route; otherwise press "find a route for what you typed".
 3. When: Date (today or later) and Departure time, both required.
-4. Seats and cost: Seats to offer (1 to 65, required). Suggested contribution (optional) is per passenger for the whole trip. Minimum for shorter trips (optional) is the least anyone riding part of the way pays; it can't be more than the full contribution. It only appears once the route has stops and a suggested contribution is filled in.
-5. Stops along the way: once a route is found, towns on it are listed and those with 30,000+ people start ticked. Tick the towns where riders may get on or off. Each stop's price is a share of the full contribution by distance unless you type one. Prices must not go down from one stop to the next and can't exceed the full trip.
+4. Seats and cost: Seats to offer (1 to 65, required). Total trip cost (optional) is what the whole trip costs the driver, like gas; it's split evenly across the seats offered, so $300 with 3 seats is $100 per person for the whole trip. Every price on a ride is per person and an estimate that assumes every seat is filled. Minimum per person for shorter trips (optional) is the least anyone riding part of the way pays; it can't be more than the full per-person share. It only appears once the route has stops and a suggested contribution is filled in.
+5. Stops along the way: once a route is found, towns on it are listed and those with 30,000+ people start ticked. Tick the towns where riders may get on or off. Each stop's price is per person: a share of the full per-person amount by distance unless you type one. Prices must not go down from one stop to the next and can't exceed the full trip.
 6. Notes for passengers (optional, up to 500 characters), then "Post ride".
 - Rides can't be edited after posting. To change one, cancel it and post a new one.
 
 Getting a seat
-1. Open a ride and look at "Want a seat?". If the ride has stops, choose "Get on at" and "Get off at"; the box shows Your contribution and Seats open for that stretch.
+1. Open a ride and look at "Want a seat?". If the ride has stops, choose "Get on at" and "Get off at"; the box shows Your contribution, per person, and Seats open for that stretch.
 2. Press "Request a seat". It's always one seat, and the driver must accept.
 3. The panel then says "Waiting for the driver", "Your seat is confirmed" or "Request not accepted". You get a notification either way.
 - "Cancel my request" works while pending or confirmed and tells the driver. A declined request can't be sent again for that ride.
@@ -341,7 +341,7 @@ async function askModel(
 const FAQ: { keywords: string[]; answer: string }[] = [
   {
     keywords: ['offer a ride', 'post a ride', 'add a ride', 'driving', 'drive', 'driver'],
-    answer: 'To offer a ride: open Rides, press "Add ride" on Home (or go to /post-ride), then fill in where you\'re going, the date and time, how many seats and an optional suggested contribution, and press "Post ride". Students heading the same way can request a seat, and you accept or decline each one on the ride page.',
+    answer: 'To offer a ride: open Rides, press "Add ride" on Home (or go to /post-ride), then fill in where you\'re going, the date and time, how many seats and an optional total trip cost (split evenly across the seats), and press "Post ride". Students heading the same way can request a seat, and you accept or decline each one on the ride page.',
   },
   {
     keywords: ['seat', 'get a ride', 'join', 'need a ride', 'find a ride', 'ride to'],

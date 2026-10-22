@@ -255,8 +255,11 @@ export default function RideDetailsPage() {
             <div>
               <dt className="text-sm text-ink-soft">Suggested contribution</dt>
               <dd className="mt-1 font-semibold">
-                {ride.contributionAmount ? `${formatMoney(ride.contributionAmount)} per passenger for the whole trip` : 'None set'}
+                {ride.contributionAmount ? `${formatMoney(ride.contributionAmount)} per person for the whole trip` : 'None set'}
               </dd>
+              {ride.contributionAmount ? (
+                <dd className="mt-0.5 text-sm text-ink-soft">An estimate that assumes every seat is filled</dd>
+              ) : null}
               {hasStops && ride.minContribution ? (
                 <dd className="mt-0.5 text-sm text-ink-soft">At least {formatMoney(ride.minContribution)} for part of the way</dd>
               ) : null}
@@ -298,7 +301,7 @@ export default function RideDetailsPage() {
                         <span className="ml-2 text-ink-soft">{Math.round(pt.miles)} mi</span>
                       </span>
                       {pt.price != null && i > 0 && (
-                        <span className="shrink-0 text-ink-soft">{formatMoney(pt.price)} from start</span>
+                        <span className="shrink-0 text-ink-soft">{formatMoney(pt.price)} per person from start</span>
                       )}
                     </li>
                   ))}
@@ -423,7 +426,7 @@ export default function RideDetailsPage() {
                   )}
                   <dl className="mt-5 flex justify-between gap-4 rounded-control bg-primary-50 px-4 py-3 text-sm" aria-live="polite">
                     <div>
-                      <dt className="text-ink-soft">Your contribution</dt>
+                      <dt className="text-ink-soft">Your contribution, per person</dt>
                       <dd className="text-base font-bold text-ink">{tripPrice != null ? formatMoney(tripPrice) : 'None set'}</dd>
                     </div>
                     <div className="text-right">
@@ -433,6 +436,9 @@ export default function RideDetailsPage() {
                       </dd>
                     </div>
                   </dl>
+                  {tripPrice != null && (
+                    <p className="mt-2 text-xs text-ink-soft">An estimate that assumes every seat is filled.</p>
+                  )}
                   <button
                     type="button"
                     onClick={handleClaimSeat}

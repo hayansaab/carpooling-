@@ -30,7 +30,7 @@ export default function RideCard({ ride, style }: { ride: Ride; style?: CSSPrope
         </p>
         {price ? (
           <p className="text-sm text-ink-soft">
-            <span className="text-base font-bold text-ink">{formatMoney(price)}</span> suggested
+            <span className="text-base font-bold text-ink">{formatMoney(price)}</span> per person
           </p>
         ) : (
           <p className="text-sm text-ink-soft">No contribution set</p>

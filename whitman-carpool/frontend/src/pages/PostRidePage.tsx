@@ -294,7 +294,13 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
           : null;
 
   const seatError = seatCountError(seats);
-  const full = parseMoney(contributionAmount);
+  // The driver enters the whole trip's cost; each passenger's share assumes
+  // every seat is filled.
+  const tripCost = parseMoney(contributionAmount);
+  const full =
+    tripCost != null && !Number.isNaN(tripCost) && !seatError
+      ? Math.round((tripCost / Number(seats.trim())) * 100) / 100
+      : tripCost;
   const minimum = parseMoney(minContribution);
   const routeMiles = route ? Math.round(route.miles) : 0;
   const chosenTowns = stopList.filter((t) => !isSkipped(t.name));
@@ -309,7 +315,7 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
   });
 
   const pricingErrors: string[] = [];
-  if (Number.isNaN(full)) pricingErrors.push('Enter the contribution as a dollar amount, like 25.');
+  if (Number.isNaN(full)) pricingErrors.push('Enter the trip cost as a dollar amount, like 300.');
   if (Number.isNaN(minimum)) pricingErrors.push('Enter the minimum as a dollar amount, like 5.');
   if (full != null && minimum != null && minimum > full) pricingErrors.push('The minimum can’t be more than the full trip.');
   let lastPrice = 0;
@@ -628,17 +634,19 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
             <div className={pairGrid}>
               <div>
                 <label className="label" htmlFor="contribution">
-                  Suggested contribution <span className="font-normal text-ink-soft">(optional)</span>
+                  Total trip cost <span className="font-normal text-ink-soft">(optional)</span>
                 </label>
                 <MoneyInput id="contribution" value={contributionAmount} onChange={setContributionAmount} invalid={Number.isNaN(full)} describedBy="contribution-hint" />
                 <p id="contribution-hint" className="hint">
-                  Per passenger for the whole trip, to help cover gas.
+                  {full != null && !Number.isNaN(full) && !seatError
+                    ? `${formatMoney(full)} per person for the whole trip, split across ${plural(Number(seats.trim()), 'seat')}. An estimate that assumes every seat is filled.`
+                    : 'What the whole trip costs you, like gas. It’s split evenly across your seats.'}
                 </p>
               </div>
               {stopList.length > 0 && full != null && (
                 <div className="animate-pop">
                   <label className="label" htmlFor="min-contribution">
-                    Minimum for shorter trips <span className="font-normal text-ink-soft">(optional)</span>
+                    Minimum per person for shorter trips <span className="font-normal text-ink-soft">(optional)</span>
                   </label>
                   <MoneyInput
                     id="min-contribution"
@@ -662,7 +670,7 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
                   Stops along the way
                 </h2>
                 <p className="mt-1 text-sm text-ink-soft">
-                  Students can get on or off at the stops you keep. Each price is what someone pays from{' '}
+                  Students can get on or off at the stops you keep. Each price is per person, for riding from{' '}
                   {origin || 'the start'} to that stop; between two stops they pay the difference
                   {minimum != null && !Number.isNaN(minimum) ? `, at least ${formatMoney(minimum)}` : ''}. Towns of
                   30,000 or more people are ticked to start.
@@ -697,7 +705,7 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
                       {kept && full != null && !Number.isNaN(full) && (
                         <div className="w-28">
                           <label className="sr-only" htmlFor={inputId}>
-                            Price to {town.name}
+                            Price per person to {town.name}
                           </label>
                           <MoneyInput
                             id={inputId}
@@ -720,7 +728,7 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
                 })}
               </ul>
               {full != null && !Number.isNaN(full) && (
-                <p className="hint">Leave a price blank to use the suggested share by distance.</p>
+                <p className="hint">Leave a price blank to use the suggested share by distance. All prices assume every seat is filled.</p>
               )}
             </section>
           )}
@@ -822,7 +830,7 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
                     {seatCount ? `${plural(seatCount, 'seat')} open` : 'Seats needed'}
                   </p>
                   <p className="text-xs text-ink-soft">
-                    {full != null && !Number.isNaN(full) ? `${formatMoney(full)} suggested` : 'No contribution set'}
+                    {full != null && !Number.isNaN(full) ? `${formatMoney(full)} per person` : 'No contribution set'}
                   </p>
                 </div>
               </div>
