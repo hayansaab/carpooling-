@@ -254,10 +254,10 @@ export default function ProfilePage() {
         <Mail size={20} className="shrink-0 text-ink-soft" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p id="email-pref-label" className="font-semibold text-ink">
-            Email me about activity and messages
+            Email me about activity
           </p>
           <p id="email-pref-hint" className="text-sm text-ink-soft">
-            New messages, seat requests, marketplace offers, housing inquiries, and answers to yours. You’ll always see them in the app too.
+            Seat requests, marketplace offers, housing inquiries, and answers to yours. You’ll always see them in the app too.
           </p>
         </div>
         <button

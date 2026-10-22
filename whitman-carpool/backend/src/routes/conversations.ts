@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { Conversation, ConversationSubject, HousingStatus, LostFoundStatus, MarketItemStatus, PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { consume, tooMany, LIMITS } from '../services/rateLimit.js';
-import { sendMessageEmail } from '../services/email.js';
 import { rideLabel } from '../services/notifications.js';
 
 const router = Router();
@@ -217,9 +216,6 @@ router.post('/:id/messages', async (req: AuthenticatedRequest, res: Response) =>
     if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
 
     const isOwner = conversation.ownerId === userId;
-    const recipientId = isOwner ? conversation.memberId : conversation.ownerId;
-    // Email only on the first message the recipient hasn't seen, not on every one in a burst
-    const recipientCaughtUp = !isUnreadFor(conversation, recipientId);
 
     const now = new Date();
     const [message] = await prisma.$transaction([
@@ -232,26 +228,6 @@ router.post('/:id/messages', async (req: AuthenticatedRequest, res: Response) =>
         data: { lastMessageAt: now, lastSenderId: userId, ...(isOwner ? { ownerReadAt: now } : { memberReadAt: now }) },
       }),
     ]);
-
-    if (recipientCaughtUp) {
-      try {
-        const recipient = await prisma.user.findUnique({
-          where: { id: recipientId },
-          select: { email: true, emailNotifications: true },
-        });
-        if (recipient?.emailNotifications) {
-          await sendMessageEmail(recipient.email, {
-            senderName: req.user!.name,
-            subjectTitle: conversation.subjectTitle,
-            body: message.body,
-            conversationId: conversation.id,
-          });
-        }
-      } catch (emailError) {
-        // A failed email must not fail the message
-        console.error('Message email error:', emailError);
-      }
-    }
 
     res.status(201).json({ message });
   } catch (error) {

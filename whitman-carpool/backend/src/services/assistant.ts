@@ -83,7 +83,7 @@ PROFILE (/profile)
 - Shows your photo, name, email and "Verified Whitman account" badge. Press "Edit profile" to change Full name, Phone, Class year (2025 to 2030), Major and Pronouns, then "Save changes". "Change photo" saves the new photo right away. Your email can't be changed.
 - Any photo your browser can open works (JPEG, PNG, and usually HEIC from iPhones); Quack converts it and crops it to a square. If the browser can't read it you'll see "That file couldn't be read as a photo. Try a JPEG or PNG." Changing the photo more than 20 times an hour is blocked for a while.
 - Phone is optional, up to 20 characters. It's shown only to your confirmed ride partners, and to drivers you've requested a seat from. It's also shared with the poster as soon as you send a housing inquiry. A marketplace offer doesn't share it; the seller sees your phone and email only after accepting your offer.
-- "Email me about activity and messages" is a switch below the profile card that saves instantly. Its description reads "New messages, seat requests, marketplace offers, housing inquiries, and answers to yours. You'll always see them in the app too." It controls every activity email: ride notifications, new Inbox messages, and all marketplace and housing emails (new offer, new inquiry, accepted, and declined or closed). With it off, check the app instead.
+- "Email me about activity" is a switch below the profile card that saves instantly. Its description reads "Seat requests, marketplace offers, housing inquiries, and answers to yours. You'll always see them in the app too." It controls every activity email: ride notifications and all marketplace and housing emails (new offer, new inquiry, accepted, and declined or closed). With it off, check the app instead. New Inbox messages never send an email or a bell notification; they only show in the Inbox.
 
 RIDES / CARPOOL (/rides)
 
@@ -147,7 +147,7 @@ Looking for a place
 Inquiries
 - On a listing, write a message (10 to 1,000 characters) under "Interested?" and press "Send message". On a "Looking" post the box says "Have a place for [name]?". Your phone and Whitman email go to the poster straight away.
 - The poster is emailed (if their email switch is on) and sees it under Inquiries on the listing and in My housing ("Review N new"). Accept shares the poster's contact details and exact address with you and emails you; Decline is final and also emails you.
-- You can withdraw a pending or accepted inquiry. Only one inquiry per listing at a time; after withdrawing you can send a new one. Inquiries don't show in the bell; check the listing, My housing or your email.
+- You can withdraw a pending or accepted inquiry. Only one inquiry per listing at a time; after withdrawing you can send a new one. You're notified in the bell (and by email if it's on) when an inquiry arrives or is answered.
 
 Managing your listing
 - On your listing: "Edit", "Mark as filled" ("I found a place" on a Looking post), "Reopen" on a filled listing that hasn't expired, and "Remove". Filling or removing a listing closes everyone still waiting, and they're emailed that it was filled or taken down. Removing can't be undone.
@@ -169,8 +169,8 @@ Selling
 Buying
 - On an item, the box says "Make an offer" (open to offers: enter Your offer, which can't be above the asking price), "Interested?" (firm price) or "Want it?" (free). Add a message (5 to 1,000 characters) and send.
 - One offer per person per item. To change it, press "Withdraw" and send a new one. The seller is emailed and sees your name, offer and message, but not your phone or email.
-- When the seller accepts, contacts are swapped both ways: their phone and email appear on the item, yours appear for them, and you're emailed. You're also emailed if they decline, or if your pending offer is closed because the item sold or was taken down. Offers don't show in the bell.
-- All marketplace and housing emails follow the "Email me about activity and messages" switch on your Profile.
+- When the seller accepts, contacts are swapped both ways: their phone and email appear on the item, yours appear for them, and you're emailed. You're also emailed if they decline, or if your pending offer is closed because the item sold or was taken down. These also show in the bell.
+- All marketplace and housing emails follow the "Email me about activity" switch on your Profile.
 - Safety tip shown on items: meet somewhere public on campus, like Reid. Look the item over before you pay, and never pay ahead or by gift card. If something seems off, report it.
 
 Managing your item
@@ -198,12 +198,12 @@ INBOX AND MESSAGES (/inbox)
 - The "Message [name]" button on a ride, housing listing, marketplace item or lost & found post opens a private conversation with the driver, poster or seller. You can't message yourself or a post an admin removed.
 - Only the person reaching out can start a conversation. The poster sees it once the first message is sent, and replies there.
 - Enter sends, Shift+Enter starts a new line. Messages can be up to 2,000 characters; sending over 200 messages an hour is blocked for a while.
-- The red badge on the Inbox icon counts conversations with unread messages. With email on, you're emailed the first new message after you've caught up, not every one.
+- The red badge on the Inbox icon counts conversations with unread messages. That badge is the only alert for messages: they never send an email or appear in the bell.
 
 NOTIFICATIONS (bell)
-- The bell covers ride activity only: seat requests, seats approved, declined or cancelled, ride offers to your requests, offers accepted, declined or withdrawn, requests reopened or cancelled, and rides cancelled. A red number shows unread ones.
+- The bell covers ride, housing and marketplace activity. Rides: seat requests, seats approved, declined or cancelled, ride offers to your requests, offers accepted, declined or withdrawn, requests reopened or cancelled, and rides cancelled. Housing: new inquiries on your listing, and your inquiry accepted, declined, or closed because the listing was filled or taken down. Marketplace: new offers on your item, and your offer accepted, declined, or closed because the item sold or was taken down. A red number shows unread ones.
 - Click one to open the related page. "Mark all read" clears them. The latest 30 are shown.
-- Housing inquiries, marketplace offers and messages don't show in the bell; they appear on the listing, item or Inbox, and come by email if the Profile email switch is on.
+- Messages don't show in the bell; check the Inbox badge. Bell activity is also emailed if the Profile email switch is on.
 
 REPORTING AND SAFETY
 - Ride pages, housing listings, marketplace items and lost & found posts have "Report a problem" at the bottom. Write what's wrong (5 to 1,000 characters; a counter under the box shows how many you've typed) and press "Send report", which stays greyed out until the report is long enough. Errors are in plain words, like "Please describe the problem in at least 5 characters." Reports go to Quack admins, not the poster. Reporters aren't told when an admin reviews or closes a report.
@@ -377,7 +377,7 @@ const FAQ: { keywords: string[]; answer: string }[] = [
   },
   {
     keywords: ['notification', 'bell', 'email', 'alert'],
-    answer: 'The bell at the top right shows ride activity: ride offers, seat requests, approvals and cancellations. The "Email me about activity and messages" switch on your Profile (/profile) turns emails on or off for ride activity, messages, marketplace offers and housing inquiries.',
+    answer: 'The bell at the top right shows ride, housing and marketplace activity: ride offers, seat requests, approvals and cancellations, housing inquiries and marketplace offers. The "Email me about activity" switch on your Profile (/profile) turns emails on or off for that same activity. New messages don\'t notify you; they show as a red badge on the Inbox icon.',
   },
   {
     keywords: ['profile', 'photo', 'avatar', 'name', 'phone', 'pronouns', 'major', 'account'],
