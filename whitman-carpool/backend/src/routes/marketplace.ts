@@ -22,6 +22,7 @@ import {
   sellerSelect,
   staleCutoff,
 } from '../services/marketplace.js';
+import { notify } from '../services/notifications.js';
 
 const router = Router();
 
@@ -112,8 +113,8 @@ function hideBuyerContact<O extends { status: InquiryStatus; buyer: { phone: str
   });
 }
 
-// Who to tell when their offer is closed, honouring the email setting.
-const notifySelect = { email: true, emailNotifications: true };
+// Who to tell about an offer, honouring the email setting.
+const notifySelect = { id: true, email: true, emailNotifications: true };
 
 const pendingOffersOf = (prisma: PrismaClient | Prisma.TransactionClient, itemId: string) =>
   prisma.marketOffer.findMany({
@@ -121,12 +122,31 @@ const pendingOffersOf = (prisma: PrismaClient | Prisma.TransactionClient, itemId
     select: { buyer: { select: notifySelect } },
   });
 
-// Awaited so the function isn't frozen mid-send, but a failed email never
-// fails the request.
-async function emailDeclined(
-  offers: { buyer: { email: string; emailNotifications: boolean } }[],
+// Awaited so the function isn't frozen mid-send, but a failed notification
+// never fails the request.
+async function notifyDeclined(
+  prisma: PrismaClient,
+  actorId: string,
+  offers: { buyer: { id: string; email: string; emailNotifications: boolean } }[],
   p: { sellerName: string; itemTitle: string; itemId: string; reason: OfferDeclineReason }
 ) {
+  const title = `"${p.itemTitle}"`;
+  await notify(
+    prisma,
+    actorId,
+    offers.map((o) => ({
+      userId: o.buyer.id,
+      type: 'MARKET_OFFER_CLOSED' as const,
+      message:
+        p.reason === 'declined'
+          ? `${p.sellerName} declined your offer on ${title}`
+          : p.reason === 'sold'
+            ? `${title} went to someone else, so your offer was closed`
+            : `${title} was taken down, so your offer was closed`,
+      link: p.reason === 'removed' ? '/marketplace' : `/marketplace/${p.itemId}`,
+    })),
+    { email: false }
+  );
   await Promise.all(
     offers
       .filter((o) => o.buyer.emailNotifications)
@@ -417,7 +437,7 @@ router.patch('/:id', async (req: AuthenticatedRequest, res: Response) => {
       await deletePhotos(item.photoUrls.filter((url) => !data.photoUrls!.includes(url)));
     }
 
-    await emailDeclined(closed, { sellerName: req.user!.name, itemTitle: item.title, itemId: item.id, reason: 'sold' });
+    await notifyDeclined(prisma, req.user!.id, closed, { sellerName: req.user!.name, itemTitle: item.title, itemId: item.id, reason: 'sold' });
 
     res.json({ item: updated });
   } catch (error) {
@@ -455,7 +475,7 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
       }),
     ]);
 
-    await emailDeclined(closed, { sellerName: req.user!.name, itemTitle: item.title, itemId: item.id, reason: 'removed' });
+    await notifyDeclined(prisma, req.user!.id, closed, { sellerName: req.user!.name, itemTitle: item.title, itemId: item.id, reason: 'removed' });
 
     res.json({ message: 'Item removed' });
   } catch (error) {
@@ -508,6 +528,19 @@ router.post('/:id/offers', async (req: AuthenticatedRequest, res: Response) => {
       }
       throw error;
     }
+
+    const what =
+      offeredPrice != null
+        ? `offered $${offeredPrice} for`
+        : item.price === 0
+          ? 'would like'
+          : 'is interested in';
+    await notify(prisma, buyerId, [{
+      userId: item.sellerId,
+      type: 'MARKET_OFFER_RECEIVED',
+      message: `${req.user!.name} ${what} "${item.title}"`,
+      link: `/marketplace/${item.id}`,
+    }], { email: false });
 
     // Awaited so the function isn't frozen mid-send, but a failed email never
     // fails the offer.
@@ -570,6 +603,12 @@ router.patch('/:id/offers/:offerId', async (req: AuthenticatedRequest, res: Resp
     await prisma.marketOffer.update({ where: { id: offerId }, data: { status } });
 
     if (status === InquiryStatus.ACCEPTED) {
+      await notify(prisma, req.user!.id, [{
+        userId: offer.buyerId,
+        type: 'MARKET_OFFER_ACCEPTED',
+        message: `${req.user!.name} accepted your offer on "${item.title}"`,
+        link: `/marketplace/${itemId}`,
+      }], { email: false });
       if (offer.buyer.emailNotifications) {
         try {
           await sendMarketOfferAcceptedEmail(offer.buyer.email, {
@@ -582,7 +621,7 @@ router.patch('/:id/offers/:offerId', async (req: AuthenticatedRequest, res: Resp
         }
       }
     } else {
-      await emailDeclined([offer], { sellerName: req.user!.name, itemTitle: item.title, itemId, reason: 'declined' });
+      await notifyDeclined(prisma, req.user!.id, [offer], { sellerName: req.user!.name, itemTitle: item.title, itemId, reason: 'declined' });
     }
 
     res.json({ message: status === InquiryStatus.ACCEPTED ? 'Offer accepted' : 'Offer declined' });

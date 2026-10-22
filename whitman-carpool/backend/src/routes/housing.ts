@@ -24,6 +24,7 @@ import {
   ownerSelect,
   startOfToday,
 } from '../services/housing.js';
+import { notify } from '../services/notifications.js';
 
 const router = Router();
 
@@ -120,8 +121,8 @@ async function hasProfilePhoto(prisma: PrismaClient, userId: string): Promise<bo
   return !!user?.avatarUrl;
 }
 
-// Who to tell when their inquiry is closed, honouring the email setting.
-const notifySelect = { email: true, emailNotifications: true };
+// Who to tell about an inquiry, honouring the email setting.
+const notifySelect = { id: true, email: true, emailNotifications: true };
 
 const pendingInquiriesOf = (prisma: PrismaClient | Prisma.TransactionClient, listingId: string) =>
   prisma.housingInquiry.findMany({
@@ -129,12 +130,31 @@ const pendingInquiriesOf = (prisma: PrismaClient | Prisma.TransactionClient, lis
     select: { inquirer: { select: notifySelect } },
   });
 
-// Awaited so the function isn't frozen mid-send, but a failed email never
-// fails the request.
-async function emailDeclined(
-  inquiries: { inquirer: { email: string; emailNotifications: boolean } }[],
+// Awaited so the function isn't frozen mid-send, but a failed notification
+// never fails the request.
+async function notifyDeclined(
+  prisma: PrismaClient,
+  actorId: string,
+  inquiries: { inquirer: { id: string; email: string; emailNotifications: boolean } }[],
   p: { ownerName: string; listingTitle: string; listingId: string; reason: InquiryDeclineReason }
 ) {
+  const title = `"${p.listingTitle}"`;
+  await notify(
+    prisma,
+    actorId,
+    inquiries.map((i) => ({
+      userId: i.inquirer.id,
+      type: 'INQUIRY_CLOSED' as const,
+      message:
+        p.reason === 'declined'
+          ? `${p.ownerName} declined your inquiry about ${title}`
+          : p.reason === 'filled'
+            ? `${title} has been filled, so your inquiry was closed`
+            : `${title} was taken down, so your inquiry was closed`,
+      link: p.reason === 'removed' ? '/housing' : `/housing/${p.listingId}`,
+    })),
+    { email: false }
+  );
   await Promise.all(
     inquiries
       .filter((i) => i.inquirer.emailNotifications)
@@ -434,7 +454,7 @@ router.patch('/:id', async (req: AuthenticatedRequest, res: Response) => {
       await deletePhotos(listing.photoUrls.filter((url) => !data.photoUrls!.includes(url)));
     }
 
-    await emailDeclined(closed, { ownerName: req.user!.name, listingTitle: listing.title, listingId: listing.id, reason: 'filled' });
+    await notifyDeclined(prisma, req.user!.id, closed, { ownerName: req.user!.name, listingTitle: listing.title, listingId: listing.id, reason: 'filled' });
 
     res.json({ listing: updated });
   } catch (error) {
@@ -472,7 +492,7 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
       }),
     ]);
 
-    await emailDeclined(closed, { ownerName: req.user!.name, listingTitle: listing.title, listingId: listing.id, reason: 'removed' });
+    await notifyDeclined(prisma, req.user!.id, closed, { ownerName: req.user!.name, listingTitle: listing.title, listingId: listing.id, reason: 'removed' });
 
     res.json({ message: 'Listing removed' });
   } catch (error) {
@@ -522,6 +542,13 @@ router.post('/:id/inquiries', async (req: AuthenticatedRequest, res: Response) =
       }
       throw error;
     }
+
+    await notify(prisma, inquirerId, [{
+      userId: listing.ownerId,
+      type: 'INQUIRY_RECEIVED',
+      message: `${req.user!.name} asked about your listing "${listing.title}"`,
+      link: `/housing/${listing.id}`,
+    }], { email: false });
 
     // Awaited so the function isn't frozen mid-send, but a failed email never
     // fails the inquiry.
@@ -582,6 +609,12 @@ router.patch('/:id/inquiries/:inquiryId', async (req: AuthenticatedRequest, res:
     await prisma.housingInquiry.update({ where: { id: inquiryId }, data: { status } });
 
     if (status === InquiryStatus.ACCEPTED) {
+      await notify(prisma, req.user!.id, [{
+        userId: inquiry.inquirerId,
+        type: 'INQUIRY_ACCEPTED',
+        message: `${req.user!.name} accepted your inquiry about "${listing.title}"`,
+        link: `/housing/${listingId}`,
+      }], { email: false });
       if (inquiry.inquirer.emailNotifications) {
         try {
           await sendInquiryAcceptedEmail(inquiry.inquirer.email, {
@@ -594,7 +627,7 @@ router.patch('/:id/inquiries/:inquiryId', async (req: AuthenticatedRequest, res:
         }
       }
     } else {
-      await emailDeclined([inquiry], { ownerName: req.user!.name, listingTitle: listing.title, listingId, reason: 'declined' });
+      await notifyDeclined(prisma, req.user!.id, [inquiry], { ownerName: req.user!.name, listingTitle: listing.title, listingId, reason: 'declined' });
     }
 
     res.json({ message: status === InquiryStatus.ACCEPTED ? 'Inquiry accepted' : 'Inquiry declined' });
