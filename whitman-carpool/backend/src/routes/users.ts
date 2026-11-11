@@ -2,6 +2,7 @@ import express, { Router, Response } from 'express';
 import { z } from 'zod';
 import { put, del } from '@vercel/blob';
 import { PrismaClient, OfferStatus, ParticipantStatus, RideStatus, RequestStatus } from '@prisma/client';
+import { timeZone } from '../services/validation.js';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { IMAGE_TYPES, imageTypeOf } from '../services/images.js';
 import { consume, tooMany, LIMITS } from '../services/rateLimit.js';
@@ -19,6 +20,7 @@ const updateProfileSchema = z.object({
   major: z.string().max(100).optional().nullable(),
   pronouns: z.string().max(50).optional().nullable(),
   emailNotifications: z.boolean().optional(),
+  timeZone: timeZone.optional(),
 });
 
 // GET /users/me - Get current user profile (full details)
@@ -40,6 +42,7 @@ router.get('/me', async (req: AuthenticatedRequest, res: Response) => {
         avatarUrl: true,
         isAdmin: true,
         emailNotifications: true,
+        timeZone: true,
         createdAt: true,
       },
     });
@@ -133,6 +136,7 @@ router.patch('/me', async (req: AuthenticatedRequest, res: Response) => {
         avatarUrl: true,
         isAdmin: true,
         emailNotifications: true,
+        timeZone: true,
       },
     });
 
@@ -232,6 +236,7 @@ router.get('/me/rides', async (req: AuthenticatedRequest, res: Response) => {
             destination: true,
             departureDate: true,
             departureTime: true,
+            timeZone: true,
           },
         },
         offers: {
@@ -244,6 +249,7 @@ router.get('/me/rides', async (req: AuthenticatedRequest, res: Response) => {
                 destination: true,
                 departureDate: true,
                 departureTime: true,
+            timeZone: true,
                 availableSeats: true,
               },
             },
@@ -275,6 +281,7 @@ router.get('/me/rides', async (req: AuthenticatedRequest, res: Response) => {
             destination: true,
             departureDate: true,
             departureTime: true,
+            timeZone: true,
           },
         },
         request: {

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { BadgeCheck, Mail, Pencil, Shield } from 'lucide-react';
+import { BadgeCheck, Clock, Mail, Pencil, Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import { Alert, Avatar, PageHeader, Spinner } from '../components/ui';
 import AvatarPicker from '../components/AvatarPicker';
 import { CLASS_YEARS } from '../utils/format';
+import { timeZoneOptions, userTimeZone, zoneLongName } from '../utils/timezone';
 
 export default function ProfilePage() {
   const { user, updateUser } = useAuth();
@@ -60,6 +61,23 @@ export default function ProfilePage() {
 
   // Saves on its own, separate from the profile form
   const [savingEmailPref, setSavingEmailPref] = useState(false);
+  const [savingZone, setSavingZone] = useState(false);
+  const [zoneSaved, setZoneSaved] = useState('');
+  const currentZone = userTimeZone(user);
+  const saveTimeZone = async (timeZone: string) => {
+    setSavingZone(true);
+    setError('');
+    setZoneSaved('');
+    try {
+      const { user: updatedUser } = await api.updateProfile({ timeZone });
+      updateUser(updatedUser);
+      setZoneSaved(`Saved. Times now show in ${zoneLongName(timeZone)}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update time zone');
+    } finally {
+      setSavingZone(false);
+    }
+  };
   const emailNotifications = user?.emailNotifications ?? true;
   const toggleEmailNotifications = async () => {
     setSavingEmailPref(true);
@@ -279,6 +297,33 @@ export default function ProfilePage() {
             }`}
           />
         </button>
+      </div>
+
+      <div className="card mt-6 flex items-start gap-4 p-6 sm:p-8">
+        <Clock size={20} className="mt-1 shrink-0 text-ink-soft" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <label htmlFor="profile-zone" className="font-semibold text-ink">
+            Time zone
+          </label>
+          <p id="profile-zone-hint" className="text-sm text-ink-soft">
+            Ride times are shown in this zone, and new rides you post start in it.
+          </p>
+          <select
+            id="profile-zone"
+            className="input mt-3"
+            value={currentZone}
+            onChange={(e) => saveTimeZone(e.target.value)}
+            disabled={savingZone}
+            aria-describedby="profile-zone-hint"
+          >
+            {timeZoneOptions([currentZone]).map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          {zoneSaved && <p role="status" className="mt-2 text-sm text-ink-soft">{zoneSaved}</p>}
+        </div>
       </div>
     </div>
   );

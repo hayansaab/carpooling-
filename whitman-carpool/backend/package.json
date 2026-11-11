@@ -13,7 +13,8 @@
     "db:studio": "prisma studio",
     "test:admin": "tsx --test tests/admin.integration.test.ts",
     "test:moderation": "tsx --test tests/moderation.integration.test.ts",
-    "test:access": "tsx --test tests/access.integration.test.ts"
+    "test:access": "tsx --test tests/access.integration.test.ts",
+    "test:timezone": "tsx --test tests/timezone.integration.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",

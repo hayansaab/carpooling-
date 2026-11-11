@@ -6,6 +6,7 @@ import { eventsApi } from '../data/events';
 import { LatLng, mapsEnabled, milesBetween, placeAt } from '../utils/mapbox';
 import { CAMPUS_VENUES, distanceLabel, isoDay, looksOnCampus, needsRide, virtualVenue } from '../utils/events';
 import { latestPostDate, TOO_FAR_AHEAD } from '../utils/format';
+import { deviceTimeZone, zoneLongName, zoneShortName } from '../utils/timezone';
 import PlaceInput from './PlaceInput';
 import { CATEGORY_META, EVENT_CATEGORIES } from './EventCard';
 import { Alert, MoneyInput, Spinner } from './ui';
@@ -234,16 +235,19 @@ export default function PostEventForm({
         </div>
         <div>
           <label className="label" htmlFor="ev-start">
-            Starts
+            Starts <span className="font-normal text-ink-soft">({zoneShortName(deviceTimeZone())})</span>
           </label>
           <input id="ev-start" type="time" value={start} onChange={(e) => setStart(e.target.value)} className="input" required />
         </div>
         <div>
           <label className="label" htmlFor="ev-end">
-            Ends
+            Ends <span className="font-normal text-ink-soft">({zoneShortName(deviceTimeZone())})</span>
           </label>
           <input id="ev-end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} className="input" required />
         </div>
+        <p className="hint col-span-2">
+          Times are in {zoneLongName(deviceTimeZone())}, this device’s time zone. People elsewhere see them in their own.
+        </p>
       </div>
 
       <fieldset className="space-y-3">

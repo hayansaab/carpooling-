@@ -16,7 +16,7 @@ import {
   Video,
 } from 'lucide-react';
 import { CampusEvent, EventCategory } from '../types';
-import { directionsUrl, distanceLabel, isLive, needsRide, rideLink, timeRange, venueLine, whenLine, whenOf } from '../utils/events';
+import { directionsUrl, distanceLabel, eventZone, isLive, needsRide, rideLink, timeRange, venueLine, whenLine, whenOf } from '../utils/events';
 import { Avatar } from './ui';
 
 export const EVENT_CATEGORIES: EventCategory[] = ['MUSIC', 'TALK', 'SPORTS', 'SOCIAL', 'ARTS', 'OUTDOORS', 'FOOD', 'CAREER'];
@@ -128,7 +128,7 @@ export default function EventCard({ event, now, selected, onHover, style, headin
         ) : (
           <>
             <span className="text-lg font-bold leading-tight text-whitman-blue">{clock}</span>
-            <span className="text-xs font-semibold text-ink-soft">{half}</span>
+            <span className="text-xs font-semibold text-ink-soft">{half} {eventZone(start)}</span>
           </>
         )}
         <span className={`mt-3 flex h-8 w-8 items-center justify-center rounded-lg ${meta.tint}`}>

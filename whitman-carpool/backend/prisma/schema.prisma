@@ -31,6 +31,7 @@ model User {
   disabledReason            String?
   blockedFeatures           String[]  @default([]) // Sections an admin turned off for this member; empty means full access
   emailNotifications        Boolean   @default(true) // Email ride activity alongside in-app notifications
+  timeZone                  String? // IANA zone the member confirmed, e.g. "America/Los_Angeles"; null until they do
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
@@ -68,7 +69,8 @@ model Ride {
   origin             String
   destination        String
   departureDate      DateTime
-  departureTime      String // e.g., "14:30"
+  departureTime      String // e.g., "14:30", a clock time in timeZone
+  timeZone           String     @default("America/Los_Angeles") // IANA zone the departure time is in
   totalSeats         Int
   availableSeats     Int
   contributionAmount Float? // Suggested cost share in dollars

@@ -3,6 +3,7 @@
 import { CampusEvent, EventVenue } from '../types';
 import { WHITMAN, milesBetween } from './mapbox';
 import { plural } from './format';
+import { deviceTimeZone, zoneShortName } from './timezone';
 
 export type When = 'now' | 'tonight' | 'week' | 'later';
 
@@ -40,14 +41,17 @@ export const isLive = (event: CampusEvent, now: Date) => whenOf(event, now) === 
 const clock = (d: Date) =>
   d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
 
-/** "7 – 9:30 PM", or "11 PM – 1 AM" when the halves differ. */
+/** The zone event times are shown in (this device's), e.g. "PT". */
+export const eventZone = (at: Date = new Date()) => zoneShortName(deviceTimeZone(), at);
+
+/** "7 – 9:30 PM PT", or "11 PM – 1 AM PT" when the halves differ. */
 export function timeRange(event: CampusEvent): string {
   const start = new Date(event.startsAt);
   const end = new Date(event.endsAt);
   const s = clock(start);
   const e = clock(end);
   const sameHalf = (start.getHours() < 12) === (end.getHours() < 12);
-  return sameHalf ? `${s.replace(/\s?[AP]M$/, '')} – ${e}` : `${s} – ${e}`;
+  return `${sameHalf ? `${s.replace(/\s?[AP]M$/, '')} – ${e}` : `${s} – ${e}`} ${eventZone(start)}`;
 }
 
 function minutesText(minutes: number): string {
@@ -68,7 +72,7 @@ export function whenLine(event: CampusEvent, now: Date): string {
   if (when === 'past') return 'Ended';
   if (when === 'now') {
     const left = Math.round((end.getTime() - now.getTime()) / 60_000);
-    return left <= 45 ? `Wrapping up · ${left} min left` : `Until ${clock(end)}`;
+    return left <= 45 ? `Wrapping up · ${left} min left` : `Until ${clock(end)} ${eventZone(end)}`;
   }
   const until = Math.round((start.getTime() - now.getTime()) / 60_000);
   if (until <= 90 || when === 'tonight') return `Starts in ${minutesText(Math.max(until, 1))}`;
@@ -77,7 +81,7 @@ export function whenLine(event: CampusEvent, now: Date): string {
       ? start.toLocaleDateString('en-US', { weekday: 'short' })
       : start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   const tomorrow = startOfDay(start).getTime() - startOfDay(now).getTime() === 24 * HOUR;
-  return `${tomorrow ? 'Tomorrow' : day} · ${clock(start)}`;
+  return `${tomorrow ? 'Tomorrow' : day} · ${clock(start)} ${eventZone(start)}`;
 }
 
 /** "Friday, October 16" */

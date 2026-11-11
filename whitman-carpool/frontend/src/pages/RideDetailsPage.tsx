@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { Ride, RideParticipant } from '../types';
-import { formatLongDate, formatTime, plural } from '../utils/format';
+import { formatLongDate, plural } from '../utils/format';
 import { formatMoney, segmentPrice, segmentSeats } from '../utils/pricing';
 import { mapsEnabled } from '../utils/mapbox';
 import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, RouteLine, Spinner } from '../components/ui';
@@ -22,6 +22,8 @@ import ReportReasonField, { reportReasonValid } from '../components/ReportReason
 import MessageButton from '../components/MessageButton';
 import ModeratorRemoveDialog from '../components/ModeratorRemoveDialog';
 import { useAuth } from '../context/AuthContext';
+import { rideTime } from '../utils/timezone';
+import { useTimeZone } from '../hooks/useTimeZone';
 
 const RouteMap = lazy(() => import('../components/RouteMap'));
 
@@ -42,6 +44,7 @@ export default function RideDetailsPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
+  const viewerZone = useTimeZone();
   const [ride, setRide] = useState<Ride | null>(null);
   // Where the passenger gets on and off, as stop ids ('' = origin / destination).
   const [pickupId, setPickupId] = useState(searchParams.get('from') ?? '');
@@ -236,7 +239,10 @@ export default function RideDetailsPage() {
           <header className="bg-whitman-fill px-6 pb-7 pt-6 text-white sm:px-8">
             <p className="mb-5 text-primary-100">
               {formatLongDate(ride.departureDate)} at{' '}
-              <span className="font-semibold text-white">{formatTime(ride.departureTime)}</span>
+              <span className="font-semibold text-white">{rideTime(ride, viewerZone).label}</span>
+              {rideTime(ride, viewerZone).local && (
+                <span className="mt-1 block text-sm">That’s {rideTime(ride, viewerZone).local}.</span>
+              )}
             </p>
             <h1 className="sr-only">
               Ride from {ride.origin} to {ride.destination}

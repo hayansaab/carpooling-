@@ -2,10 +2,12 @@ import { CSSProperties, KeyboardEvent, ReactNode, useEffect, useRef, useState } 
 import { Link, useSearchParams } from 'react-router-dom';
 import { Car, ChevronRight, Hand, Users } from 'lucide-react';
 import { api } from '../utils/api';
-import { formatShortDate, formatTime, plural, splitPlace } from '../utils/format';
+import { formatShortDate, plural, splitPlace } from '../utils/format';
 import { formatMoney } from '../utils/pricing';
 import { Alert, Avatar, ConfirmDialog, EmptyState, PageHeader, StatusBadge } from '../components/ui';
 import type { RideOffer } from '../types';
+import { rideTimeText } from '../utils/timezone';
+import { useTimeZone } from '../hooks/useTimeZone';
 
 interface MyRidesData {
   driving: any[];
@@ -90,6 +92,7 @@ function TripRow({
 }
 
 export default function MyRidesPage() {
+  const viewerZone = useTimeZone();
   const [data, setData] = useState<MyRidesData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -321,7 +324,7 @@ export default function MyRidesPage() {
                     const pending = ride.participants?.filter((p: any) => p.status === 'PENDING').length || 0;
                     const confirmed = ride.participants?.filter((p: any) => p.status === 'CONFIRMED').length || 0;
                     const meta = [
-                      formatTime(ride.departureTime),
+                      rideTimeText(ride, viewerZone),
                       pending > 0 && `${pending} waiting for you`,
                       confirmed > 0 && `${confirmed} confirmed`,
                     ]
@@ -367,7 +370,7 @@ export default function MyRidesPage() {
                       origin={ride.pickupName ?? ride.origin}
                       destination={ride.dropoffName ?? ride.destination}
                       status={ride.participationStatus}
-                      meta={`${formatTime(ride.departureTime)}, driven by ${ride.driver.name}${
+                      meta={`${rideTimeText(ride, viewerZone)}, driven by ${ride.driver.name}${
                         ride.quotedPrice != null ? `, ${formatMoney(ride.quotedPrice)}` : ''
                       }`}
                     />
@@ -419,7 +422,7 @@ export default function MyRidesPage() {
                                 </p>
                                 <p className="text-ink-soft">
                                   {offer.ride.origin} → {offer.ride.destination}, {formatShortDate(offer.ride.departureDate)} at{' '}
-                                  {formatTime(offer.ride.departureTime)}{' '}
+                                  {rideTimeText(offer.ride, viewerZone)}{' '}
                                   <Link to={`/rides/${offer.ride.id}`} className="font-semibold text-whitman-blue hover:underline">
                                     View ride
                                   </Link>

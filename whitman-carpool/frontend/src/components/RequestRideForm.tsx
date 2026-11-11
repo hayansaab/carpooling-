@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { api } from '../utils/api';
 import { latestPostDate } from '../utils/format';
+import { useTimeZone } from '../hooks/useTimeZone';
+import { zoneLongName } from '../utils/timezone';
 import { Alert, Spinner } from './ui';
 
 export interface RequestPrefill {
@@ -23,6 +25,7 @@ export default function RequestRideForm({
   onCancel?: () => void;
   prefill?: RequestPrefill | null;
 }) {
+  const viewerZone = useTimeZone();
   const [origin, setOrigin] = useState('Whitman College');
   const [destination, setDestination] = useState(prefill?.destination ?? '');
   const [preferredDate, setPreferredDate] = useState(prefill?.preferredDate ?? '');
@@ -110,8 +113,12 @@ export default function RequestRideForm({
           min={today}
           max={latestPostDate()}
           className="input"
+          aria-describedby="req-date-zone"
           required
         />
+        <p id="req-date-zone" className="hint">
+          Your time zone: {zoneLongName(viewerZone)}. Drivers see the date and agree on a time with you.
+        </p>
       </div>
 
       <div>

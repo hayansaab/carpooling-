@@ -5,7 +5,7 @@ import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { participantRange, placeMatches, routePoints, seatsFree, segmentPrice } from '../services/segments.js';
 import { consume } from '../services/rateLimit.js';
 import { notify, rideLabel } from '../services/notifications.js';
-import { dateQuery, postDate } from '../services/validation.js';
+import { dateQuery, postDate, timeZone } from '../services/validation.js';
 import { afterModeratorRemoval, removalReason } from '../services/moderation.js';
 
 const router = Router();
@@ -33,6 +33,7 @@ const createRideSchema = z
     destination: z.string().min(2).max(200),
     departureDate: postDate,
     departureTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
+    timeZone: timeZone.optional(), // Defaults to the driver's zone, then campus time
     totalSeats: z.number().int().min(1).max(MAX_SEATS),
     contributionAmount: z.number().min(0).optional(),
     minContribution: z.number().min(0).optional(),
@@ -235,6 +236,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     }
 
     const data = validation.data;
+    const driverZone = data.timeZone ? null : (await prisma.user.findUnique({ where: { id: req.user!.id }, select: { timeZone: true } }))?.timeZone;
 
     const ride = await prisma.ride.create({
       data: {
@@ -243,6 +245,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
         destination: data.destination,
         departureDate: data.departureDate,
         departureTime: data.departureTime,
+        timeZone: data.timeZone ?? driverZone ?? 'America/Los_Angeles',
         totalSeats: data.totalSeats,
         availableSeats: data.totalSeats,
         contributionAmount: data.contributionAmount,

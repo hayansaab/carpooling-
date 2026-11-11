@@ -5,6 +5,7 @@ import { api } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { RideRequest } from '../types';
 import { formatShortDate, formatTime, latestPostDate, plural } from '../utils/format';
+import { timeZoneOptions, userTimeZone, zoneLongName, zoneShortName } from '../utils/timezone';
 import {
   LatLng,
   Place,
@@ -122,6 +123,9 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
   const [destinationPlace, setDestinationPlace] = useState<LatLng | null>(null);
   const [departureDate, setDepartureDate] = useState(requestDate >= today ? requestDate : '');
   const [departureTime, setDepartureTime] = useState('');
+  // The zone the departure time is in; starts at the driver's own
+  const [timeZone, setTimeZone] = useState(() => userTimeZone(user));
+  const [pickingZone, setPickingZone] = useState(false);
   const [seats, setSeats] = useState('3');
   const [contributionAmount, setContributionAmount] = useState('');
   const [minContribution, setMinContribution] = useState('');
@@ -353,6 +357,7 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
         destination,
         departureDate,
         departureTime,
+        timeZone,
         totalSeats: Number(seats.trim()),
         contributionAmount: hasPrice ? full : undefined,
         minContribution: hasPrice && minimum != null ? minimum : undefined,
@@ -606,7 +611,7 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
               </div>
               <div>
                 <label className="label" htmlFor="time">
-                  Departure time
+                  Departure time <span className="font-normal text-ink-soft">({zoneShortName(timeZone)})</span>
                 </label>
                 <input
                   id="time"
@@ -614,8 +619,35 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
                   value={departureTime}
                   onChange={(e) => setDepartureTime(e.target.value)}
                   className="input"
+                  aria-describedby="time-zone-hint"
                   required
                 />
+              </div>
+              <div className={embedded ? '' : 'sm:col-span-2'}>
+                {pickingZone ? (
+                  <>
+                    <label className="label" htmlFor="ride-zone">
+                      Time zone for this ride
+                    </label>
+                    <select id="ride-zone" className="input" value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
+                      {timeZoneOptions([timeZone]).map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                    <p id="time-zone-hint" className="hint">
+                      Riders in other time zones also see the time converted to theirs.
+                    </p>
+                  </>
+                ) : (
+                  <p id="time-zone-hint" className="hint">
+                    Times are in <strong className="font-semibold text-ink">{zoneLongName(timeZone)}</strong>. Riders in other time zones also see it converted to theirs.{' '}
+                    <button type="button" className="link" onClick={() => setPickingZone(true)}>
+                      Change time zone
+                    </button>
+                  </p>
+                )}
               </div>
             </div>
           </section>
@@ -812,7 +844,7 @@ export default function PostRidePage({ embedded = false, forRequest, onCancel }:
             <div className="card p-5" aria-hidden="true">
               <div className="mb-4 flex items-baseline justify-between gap-3">
                 <p className="text-subhead font-bold text-whitman-blue">
-                  {departureTime ? formatTime(departureTime) : '--:--'}
+                  {departureTime ? `${formatTime(departureTime)} ${zoneShortName(timeZone)}` : '--:--'}
                 </p>
                 <p className="text-sm text-ink-soft">{previewDate}</p>
               </div>

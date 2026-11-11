@@ -281,6 +281,7 @@ router.post('/login', async (req: Request, res: Response) => {
         isVerified: user.isVerified,
         avatarUrl: user.avatarUrl,
         isAdmin: user.isAdmin,
+        timeZone: user.timeZone,
       },
     });
   } catch (error) {
@@ -356,6 +357,7 @@ router.post('/verify', async (req: Request, res: Response) => {
         isVerified: updatedUser.isVerified,
         avatarUrl: updatedUser.avatarUrl,
         isAdmin: updatedUser.isAdmin,
+        timeZone: updatedUser.timeZone,
       },
     });
   } catch (error) {
@@ -475,6 +477,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
         isVerified: updatedUser.isVerified,
         avatarUrl: updatedUser.avatarUrl,
         isAdmin: updatedUser.isAdmin,
+        timeZone: updatedUser.timeZone,
       },
     });
   } catch (error) {
@@ -502,6 +505,7 @@ router.get('/me', authMiddleware, async (req: AuthenticatedRequest, res: Respons
         avatarUrl: true,
         isAdmin: true,
         emailNotifications: true,
+        timeZone: true,
         createdAt: true,
       },
     });

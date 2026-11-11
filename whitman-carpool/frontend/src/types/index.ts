@@ -11,6 +11,7 @@ export interface User {
   isVerified: boolean;
   isAdmin: boolean;
   emailNotifications?: boolean;
+  timeZone?: string | null; // IANA zone the member confirmed; null until they do
   createdAt?: string;
 }
 
@@ -28,6 +29,7 @@ export interface Ride {
   destination: string;
   departureDate: string;
   departureTime: string;
+  timeZone?: string; // IANA zone departureTime is in
   totalSeats: number;
   availableSeats: number;
   contributionAmount?: number | null;
@@ -112,7 +114,7 @@ export interface RideRequest {
   fulfilledByRideId?: string | null;
   createdAt: string;
   requester: Pick<User, 'id' | 'name' | 'classYear' | 'isVerified' | 'avatarUrl'>;
-  fulfilledByRide?: Pick<Ride, 'id' | 'origin' | 'destination' | 'departureDate' | 'departureTime'> | null;
+  fulfilledByRide?: Pick<Ride, 'id' | 'origin' | 'destination' | 'departureDate' | 'departureTime' | 'timeZone'> | null;
   offers?: RideOffer[];
 }
 
@@ -126,7 +128,7 @@ export interface RideOffer {
   driverId: string;
   status: OfferStatus;
   createdAt: string;
-  ride: Pick<Ride, 'id' | 'origin' | 'destination' | 'departureDate' | 'departureTime'> & { availableSeats?: number };
+  ride: Pick<Ride, 'id' | 'origin' | 'destination' | 'departureDate' | 'departureTime' | 'timeZone'> & { availableSeats?: number };
   driver?: Pick<User, 'id' | 'name' | 'isVerified' | 'avatarUrl'>;
   request?: Pick<RideRequest, 'id' | 'origin' | 'destination' | 'preferredDate'> & {
     requester: Pick<User, 'id' | 'name' | 'isVerified' | 'avatarUrl'>;
@@ -457,6 +459,7 @@ export interface CreateRideForm {
   destination: string;
   departureDate: string;
   departureTime: string;
+  timeZone?: string;
   totalSeats: number;
   contributionAmount?: number;
   minContribution?: number;

@@ -194,6 +194,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
             destination: true,
             departureDate: true,
             departureTime: true,
+            timeZone: true,
           },
         },
       },

@@ -6,6 +6,7 @@ import { BarChart3, Bell, MessageCircle, CalendarCheck, CalendarDays, Car, Check
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Wordmark } from './ui';
 import DuckAssistant from './DuckAssistant';
+import TimeZonePrompt from './TimeZonePrompt';
 import { useTheme } from '../hooks/useTheme';
 import { api } from '../utils/api';
 import { formatRelative } from '../utils/format';
@@ -570,6 +571,7 @@ export default function Layout() {
             : `mx-auto w-full flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-10 md:pb-16 ${fullWidth ? 'lg:pl-8 lg:pr-4' : 'max-w-6xl lg:px-8'}`
         }
       >
+        {!isAdmin && <TimeZonePrompt className={isHub ? 'mx-4 mt-6 sm:mx-auto sm:max-w-3xl' : ''} />}
         <div key={pathname} className="route-enter">
           {pageFeature && !features ? <div className="card p-6" role="status">{settingsError || 'Loading website settings…'}{settingsError && <button className="btn-secondary ml-3" onClick={refreshSettings}>Retry</button>}</div> : unavailable ? <section className="card p-8">{blocked.includes(pageFeature) ? <><h1 className="text-heading">You don’t have access to {FEATURE_LABELS[pageFeature]}</h1><p className="mt-3 text-ink-soft">A Quack admin has limited which sections your account can use. Contact an admin if you think this is a mistake.</p></> : <><h1 className="text-heading">{FEATURE_LABELS[pageFeature]} is currently turned off</h1><p className="mt-3 text-ink-soft">This section is unavailable. Please check back later.</p></>}<Link to="/" className="btn-primary mt-6">Back to home</Link></section> : <Outlet />}
         </div>

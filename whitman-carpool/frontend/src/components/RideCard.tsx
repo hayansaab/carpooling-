@@ -2,12 +2,14 @@ import { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { BadgeCheck } from 'lucide-react';
 import { Ride } from '../types';
-import { formatTime } from '../utils/format';
 import { formatMoney } from '../utils/pricing';
 import { Avatar, RouteLine } from './ui';
+import { rideTime } from '../utils/timezone';
+import { useTimeZone } from '../hooks/useTimeZone';
 
 export default function RideCard({ ride, style }: { ride: Ride; style?: CSSProperties }) {
   // When a search matched part of the route, show that part: its seats and price.
+  const when = rideTime(ride, useTimeZone());
   const segment = ride.segment;
   const open = segment ? segment.seatsAvailable : ride.availableSeats;
   const price = segment ? segment.price : ride.contributionAmount;
@@ -26,7 +28,8 @@ export default function RideCard({ ride, style }: { ride: Ride; style?: CSSPrope
       <div className="mb-4 flex items-baseline justify-between gap-3">
         <p className="text-subhead font-bold text-whitman-blue">
           <span className="sr-only">Leaves at </span>
-          {formatTime(ride.departureTime)}
+          {when.label}
+          {when.local && <span className="block text-xs font-medium text-ink-soft">{when.local}</span>}
         </p>
         {price ? (
           <p className="text-sm text-ink-soft">
