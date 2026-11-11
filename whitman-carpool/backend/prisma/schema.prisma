@@ -26,6 +26,9 @@ model User {
   verificationAttempts      Int       @default(0) // Wrong guesses against the current code
   tokenVersion              Int       @default(0) // Bumped to sign out every session (e.g. on password reset)
   isAdmin                   Boolean   @default(false)
+  externalAccessAllowed     Boolean   @default(false) // Explicit admin exception to Whitman-only access
+  disabledAt                DateTime?
+  disabledReason            String?
   emailNotifications        Boolean   @default(true) // Email ride activity alongside in-app notifications
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
@@ -49,6 +52,13 @@ model User {
   feedback             Feedback[]
 
   @@index([email])
+}
+
+// One row per service; missing rows are enabled for existing installations.
+model SiteFeature {
+  key       String   @id
+  enabled   Boolean  @default(true)
+  updatedAt DateTime @updatedAt
 }
 
 model Ride {
@@ -156,6 +166,7 @@ model RideRequest {
   requester       User        @relation(fields: [requesterId], references: [id])
   fulfilledByRide Ride?       @relation("FulfilledRequests", fields: [fulfilledByRideId], references: [id])
   offers          RideOffer[]
+  reports         Report[]
 
   @@index([preferredDate])
   @@index([status])
@@ -228,6 +239,7 @@ enum NotificationType {
   MARKET_OFFER_RECEIVED
   MARKET_OFFER_ACCEPTED
   MARKET_OFFER_CLOSED
+  CONTENT_REMOVED // A moderator took down something the user posted
 }
 
 model Report {
@@ -238,6 +250,7 @@ model Report {
   reportedListingId String?
   reportedItemId    String?
   reportedPostId    String? // A lost & found post
+  reportedRequestId String? // A ride request
   reason            String
   description       String?
   status            ReportStatus @default(PENDING)
@@ -251,6 +264,7 @@ model Report {
   reportedListing HousingListing? @relation(fields: [reportedListingId], references: [id], onDelete: SetNull)
   reportedItem    MarketItem?     @relation(fields: [reportedItemId], references: [id], onDelete: SetNull)
   reportedPost    LostFoundPost?  @relation(fields: [reportedPostId], references: [id], onDelete: SetNull)
+  reportedRequest RideRequest?    @relation(fields: [reportedRequestId], references: [id], onDelete: SetNull)
 
   @@index([status])
 }

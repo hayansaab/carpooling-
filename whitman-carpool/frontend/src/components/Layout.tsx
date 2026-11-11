@@ -1,3 +1,5 @@
+import AdminNavigation from './admin/AdminNavigation';
+import { useSiteSettings, featureForPath, FEATURE_LABELS } from '../context/SiteSettingsContext';
 import { RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Bell, MessageCircle, CalendarCheck, CalendarDays, Car, Check, ChevronDown, ChevronRight, Home, House, ListChecks, LogOut, Menu, Moon, PackageSearch, Store, Sun, User } from 'lucide-react';
@@ -97,6 +99,7 @@ function useDismiss(
 }
 
 function ServicesMenu({ current }: { current: Section }) {
+  const { features } = useSiteSettings();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -125,7 +128,7 @@ function ServicesMenu({ current }: { current: Section }) {
           <p className="px-3 pb-2 pt-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-soft">
             Quack
           </p>
-          {SERVICES.map(({ key, label, description, icon: Icon, to }) => {
+          {SERVICES.filter((service) => { const key = featureForPath(service.to || ''); return key && features?.[key]; }).map(({ key, label, description, icon: Icon, to }) => {
             const isCurrent = key === current;
             const body = (
               <>
@@ -449,17 +452,54 @@ function ThemeToggle() {
 export default function Layout() {
   const { pathname } = useLocation();
   const isHub = pathname === '/';
+  const isAdmin = pathname === '/admin';
+  const { features, error: settingsError, refresh: refreshSettings } = useSiteSettings();
+  const pageFeature = featureForPath(pathname);
+  const unavailable = pageFeature && features?.[pageFeature] === false;
   const section = sectionFor(pathname) ?? rememberedSection();
   // The hub belongs to no service, so it shows no service nav.
-  const nav = isHub ? [] : NAVS[section];
+  const sectionFeature = section === 'carpool' ? 'rides' : section === 'lostfound' ? 'lostFound' : section;
+  const nav = isHub || isAdmin || !features?.[sectionFeature] ? [] : NAVS[section];
   // Browse pages span the whole window so their side panel sits at the right edge.
   const fullWidth = pathname === '/rides' || pathname === '/housing' || pathname === '/marketplace' || pathname === '/lost-found' || pathname === '/events';
   const active = (isActive: boolean, alsoActiveOn: string[]) => isActive || alsoActiveOn.includes(pathname);
 
-  // Keep each new page starting at the top.
+  // Keep each new page starting at the top, and tell screen readers a new page
+  // loaded: an SPA route change is silent otherwise. Focus moves to the page's
+  // heading (or the main region while it loads) and the tab title follows it.
+  const firstRender = useRef(true);
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    const t = window.setTimeout(() => {
+      const main = document.getElementById('main');
+      if (!main || main.contains(document.activeElement)) return;
+      const heading = main.querySelector<HTMLElement>('h1');
+      const target = heading ?? main;
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    }, 50);
+    return () => window.clearTimeout(t);
   }, [pathname]);
+
+  // Name the browser tab after the page so it's announced and findable.
+  // Watches the heading, since detail pages only render it once data arrives.
+  useEffect(() => {
+    const main = document.getElementById('main');
+    if (!main) return;
+    const sync = () => {
+      const heading = main.querySelector('h1')?.textContent?.trim();
+      const title = heading ? `${heading} · Quack` : 'Quack';
+      if (document.title !== title) document.title = title;
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(main, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     try {
@@ -481,9 +521,9 @@ export default function Layout() {
       <header className="sticky top-0 z-50 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center gap-6 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
-            <ServicesMenu current={section} />
+            {isAdmin ? <AdminNavigation /> : <ServicesMenu current={section} />}
             <Link to="/" className="rounded-control" aria-label="Quack, home">
-              <Wordmark product={isHub ? undefined : PRODUCT[section]} />
+              <Wordmark product={isAdmin ? 'Admin' : isHub ? undefined : PRODUCT[section]} />
             </Link>
           </div>
 
@@ -515,8 +555,7 @@ export default function Layout() {
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
-            <InboxButton />
-            <NotificationBell />
+            {!isAdmin && <><InboxButton /><NotificationBell /></>}
             <ThemeToggle />
             <AccountMenu />
           </div>
@@ -532,12 +571,12 @@ export default function Layout() {
         }
       >
         <div key={pathname} className="route-enter">
-          <Outlet />
+          {pageFeature && !features ? <div className="card p-6" role="status">{settingsError || 'Loading website settings…'}{settingsError && <button className="btn-secondary ml-3" onClick={refreshSettings}>Retry</button>}</div> : unavailable ? <section className="card p-8"><h1 className="text-heading">{FEATURE_LABELS[pageFeature]} is currently turned off</h1><p className="mt-3 text-ink-soft">This section is unavailable. Please check back later.</p><Link to="/" className="btn-primary mt-6">Back to home</Link></section> : <Outlet />}
         </div>
       </main>
 
       {/* Thumb-reach navigation on phones */}
-      {!isHub && (
+      {nav.length > 0 && (
         <nav
           aria-label="Main"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
@@ -572,7 +611,7 @@ export default function Layout() {
         </nav>
       )}
 
-      <DuckAssistant raised={!isHub} />
+      {!isAdmin && <DuckAssistant raised={nav.length > 0} />}
     </div>
   );
 }

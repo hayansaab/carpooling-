@@ -20,6 +20,8 @@ import { mapsEnabled } from '../utils/mapbox';
 import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, RouteLine, Spinner } from '../components/ui';
 import ReportReasonField, { reportReasonValid } from '../components/ReportReasonField';
 import MessageButton from '../components/MessageButton';
+import ModeratorRemoveDialog from '../components/ModeratorRemoveDialog';
+import { useAuth } from '../context/AuthContext';
 
 const RouteMap = lazy(() => import('../components/RouteMap'));
 
@@ -39,6 +41,7 @@ export default function RideDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { user } = useAuth();
   const [ride, setRide] = useState<Ride | null>(null);
   // Where the passenger gets on and off, as stop ids ('' = origin / destination).
   const [pickupId, setPickupId] = useState(searchParams.get('from') ?? '');
@@ -105,11 +108,11 @@ export default function RideDetailsPage() {
     if (ok) await fetchRide(false);
   };
 
-  const handleCancelRide = async () => {
+  const handleCancelRide = async (reason?: string) => {
     if (!id) return;
-    const ok = await runAction('cancel', () => api.cancelRide(id), 'Failed to cancel ride');
+    const ok = await runAction('cancel', () => api.cancelRide(id, reason), 'Failed to cancel ride');
     setConfirming(null);
-    if (ok) navigate('/my-rides');
+    if (ok) navigate(reason ? '/rides' : '/my-rides');
   };
 
   const handleCancelSeatClaim = async () => {
@@ -355,14 +358,14 @@ export default function RideDetailsPage() {
               <Flag size={15} aria-hidden="true" />
               Report a problem
             </button>
-            {isDriver && ride.status === 'ACTIVE' && (
+            {(isDriver || user?.isAdmin) && ride.status === 'ACTIVE' && (
               <button
                 type="button"
                 onClick={() => setConfirming('cancel-ride')}
                 className="btn-ghost text-sm text-red-700 hover:bg-red-50 hover:text-red-800"
               >
                 <XCircle size={15} aria-hidden="true" />
-                Cancel this ride
+                {isDriver ? 'Cancel this ride' : 'Cancel as admin'}
               </button>
             )}
           </footer>
@@ -583,15 +586,27 @@ export default function RideDetailsPage() {
         </div>
       )}
 
-      <ConfirmDialog
-        open={confirming === 'cancel-ride'}
-        title="Cancel this ride?"
-        description="Passengers who requested seats will no longer see it. This can’t be undone."
-        confirmLabel="Cancel ride"
-        busy={actionLoading === 'cancel'}
-        onConfirm={handleCancelRide}
-        onCancel={() => setConfirming(null)}
-      />
+      {isDriver ? (
+        <ConfirmDialog
+          open={confirming === 'cancel-ride'}
+          title="Cancel this ride?"
+          description="Passengers who requested seats will no longer see it. This can’t be undone."
+          confirmLabel="Cancel ride"
+          busy={actionLoading === 'cancel'}
+          onConfirm={() => handleCancelRide()}
+          onCancel={() => setConfirming(null)}
+        />
+      ) : (
+        <ModeratorRemoveDialog
+          open={confirming === 'cancel-ride'}
+          title="Cancel this ride?"
+          description="This cancels the ride for everyone and tells passengers. The driver is notified with your reason."
+          confirmLabel="Cancel ride"
+          busy={actionLoading === 'cancel'}
+          onConfirm={handleCancelRide}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
       <ConfirmDialog
         open={confirming === 'cancel-claim'}
         title="Cancel your seat request?"

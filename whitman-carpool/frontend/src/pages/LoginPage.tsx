@@ -66,7 +66,7 @@ export default function LoginPage() {
       {!requiresVerification ? (
         <>
           <h1 className="text-heading">Sign in</h1>
-          <p className="mt-1.5 text-ink-soft">Use your Whitman email and password.</p>
+          <p className="mt-1.5 text-ink-soft">Use your Whitman or admin-invited email and password.</p>
 
           {error && (
             <Alert className="mt-6">
@@ -159,6 +159,8 @@ export default function LoginPage() {
                 required
                 pattern="\d{6}"
                 maxLength={6}
+                // The email step just unmounted, so focus would otherwise fall to <body>.
+                // eslint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus
               />
             </div>

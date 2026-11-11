@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
+import { accountAllowed } from '../services/access.js';
 
 export interface AuthenticatedRequest extends Request {
   user?: {
@@ -39,6 +40,8 @@ export const authMiddleware = async (
         isVerified: true,
         avatarUrl: true,
         tokenVersion: true,
+        externalAccessAllowed: true,
+        disabledAt: true,
       },
     });
 
@@ -47,7 +50,7 @@ export const authMiddleware = async (
     }
 
     // Tokens from before tokenVersion existed carry no tv and count as version 0
-    if (!user.isVerified || (decoded.tv ?? 0) !== user.tokenVersion) {
+    if (!accountAllowed(user) || !user.isVerified || (decoded.tv ?? 0) !== user.tokenVersion) {
       return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
     }
 

@@ -1,0 +1,262 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1180" viewBox="0 0 1800 1180" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+    <style>
+      .t  { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .h  { font-size: 17px; font-weight: 700; fill: #0f172a; }
+      .s  { font-size: 13px; fill: #334155; }
+      .m  { font-size: 12px; fill: #475569; font-family: Menlo, monospace; }
+      .lab{ font-size: 12.5px; fill: #1e293b; font-weight: 600; }
+      .sub{ font-size: 12px; fill: #64748b; }
+      .ln { stroke: #475569; stroke-width: 2; fill: none; marker-end: url(#a); }
+      .dl { stroke: #94a3b8; stroke-width: 2; fill: none; stroke-dasharray: 6 5; marker-end: url(#ad); }
+    </style>
+  </defs>
+
+  <rect width="1800" height="1180" fill="#ffffff"/>
+  <text x="40" y="48" class="t" font-size="28">Quack (Whitman Carpool) — System Architecture</text>
+  <text x="40" y="74" class="sub" font-size="14">Boxes = components and what they do. Solid arrows = runtime requests. Dashed arrows = build / deploy.</text>
+
+  <!-- ============ CLIENTS ============ -->
+  <rect x="30" y="110" width="300" height="560" rx="14" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="50" y="140" class="h">USERS / CLIENTS</text>
+
+  <rect x="50" y="160" width="260" height="140" rx="10" fill="#fff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="66" y="188" class="h">Web browser</text>
+  <text x="66" y="212" class="s">Students (@whitman.edu) and</text>
+  <text x="66" y="230" class="s">admins open the site on</text>
+  <text x="66" y="248" class="s">phone or desktop.</text>
+  <text x="66" y="276" class="m">https://&lt;app&gt;.vercel.app</text>
+
+  <rect x="50" y="320" width="260" height="170" rx="10" fill="#fff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="66" y="348" class="h">iOS app (Capacitor)</text>
+  <text x="66" y="372" class="s">Native shell in ios/App that</text>
+  <text x="66" y="390" class="s">wraps the same React build.</text>
+  <text x="66" y="408" class="s">native.ts adds status bar</text>
+  <text x="66" y="426" class="s">and platform tweaks.</text>
+  <text x="66" y="454" class="m">capacitor.config.ts</text>
+  <text x="66" y="472" class="sub">(not yet built: needs Xcode)</text>
+
+  <rect x="50" y="510" width="260" height="140" rx="10" fill="#fff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="66" y="538" class="h">Admin staff</text>
+  <text x="66" y="562" class="s">Users with isAdmin = true.</text>
+  <text x="66" y="580" class="s">Review reports and feedback,</text>
+  <text x="66" y="598" class="s">see ride and sustainability</text>
+  <text x="66" y="616" class="s">metrics (miles, CO₂ saved).</text>
+
+  <!-- ============ VERCEL ============ -->
+  <rect x="370" y="110" width="1040" height="1040" rx="14" fill="#f8fafc" stroke="#0f172a" stroke-width="1.5" stroke-dasharray="2 0"/>
+  <text x="390" y="140" class="h">VERCEL PROJECT (one deployment, two services — vercel.json)</text>
+
+  <!-- Edge router -->
+  <rect x="390" y="160" width="1000" height="90" rx="10" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>
+  <text x="410" y="188" class="h">Vercel edge: routing + security headers</text>
+  <text x="410" y="212" class="s">Rewrites  <tspan class="m">/api/*</tspan> → backend service,  everything else → frontend service (SPA fallback to index.html).</text>
+  <text x="410" y="232" class="s">Adds HSTS, CSP (only self, Mapbox, Blob images, Google Fonts), X-Frame-Options DENY, nosniff.</text>
+
+  <!-- Frontend service -->
+  <rect x="390" y="290" width="470" height="600" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="410" y="320" class="h" fill="#1d4ed8">Frontend service — React 18 SPA</text>
+  <text x="410" y="340" class="sub">Vite + TypeScript + Tailwind, static files · whitman-carpool/frontend</text>
+
+  <rect x="410" y="356" width="430" height="300" rx="8" fill="#fff" stroke="#93c5fd"/>
+  <text x="426" y="380" class="lab">Pages (react-router) — what users do</text>
+  <text x="426" y="404" class="s"><tspan font-weight="700">Rides</tspan> — browse, post a ride (driver splits trip cost),</text>
+  <text x="438" y="421" class="s">request a seat, ride requests &amp; offers, My Rides</text>
+  <text x="426" y="445" class="s"><tspan font-weight="700">Housing</tspan> — sublet/room listings on a map, inquiries</text>
+  <text x="426" y="469" class="s"><tspan font-weight="700">Marketplace</tspan> — sell items with photos, offers</text>
+  <text x="426" y="493" class="s"><tspan font-weight="700">Lost &amp; Found</tspan> — post lost or found items</text>
+  <text x="426" y="517" class="s"><tspan font-weight="700">Events</tspan> — campus events + map (mock data in</text>
+  <text x="438" y="534" class="s">data/events.ts, not yet backed by the API)</text>
+  <text x="426" y="558" class="s"><tspan font-weight="700">Inbox</tspan> — 1:1 messages · <tspan font-weight="700">Bell</tspan> — notifications</text>
+  <text x="426" y="582" class="s"><tspan font-weight="700">Hub / Profile</tspan> — home, account, avatar</text>
+  <text x="426" y="606" class="s"><tspan font-weight="700">Auth</tspan> — register, email code, login, reset password</text>
+  <text x="426" y="630" class="s"><tspan font-weight="700">Admin dashboard</tspan> — reports, feedback, metrics</text>
+
+  <rect x="410" y="670" width="205" height="96" rx="8" fill="#fff" stroke="#93c5fd"/>
+  <text x="424" y="694" class="lab">Duck assistant widget</text>
+  <text x="424" y="714" class="s">Chat bubble on every</text>
+  <text x="424" y="731" class="s">page: help + file</text>
+  <text x="424" y="748" class="s">feedback.</text>
+
+  <rect x="635" y="670" width="205" height="96" rx="8" fill="#fff" stroke="#93c5fd"/>
+  <text x="649" y="694" class="lab">Maps (Leaflet)</text>
+  <text x="649" y="714" class="s">PlaceInput, RouteMap,</text>
+  <text x="649" y="731" class="s">HousingMap, EventsMap</text>
+  <text x="649" y="748" class="m">utils/mapbox.ts</text>
+
+  <rect x="410" y="780" width="430" height="92" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="426" y="804" class="lab">AuthContext + API client</text>
+  <text x="426" y="826" class="s">Holds the logged-in user and JWT; every call sends</text>
+  <text x="426" y="844" class="m">Authorization: Bearer &lt;token&gt;  →  fetch('/api/...')</text>
+  <text x="426" y="862" class="sub">Same-origin requests, so no CORS in production.</text>
+
+  <!-- Backend service -->
+  <rect x="900" y="290" width="490" height="840" rx="12" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="920" y="320" class="h" fill="#15803d">Backend service — Express API (Node, TypeScript)</text>
+  <text x="920" y="340" class="sub">Runs as a Vercel Function · whitman-carpool/backend · src/index.ts</text>
+
+  <rect x="920" y="356" width="450" height="118" rx="8" fill="#fff" stroke="#86efac"/>
+  <text x="936" y="380" class="lab">Middleware — guards every request</text>
+  <text x="936" y="402" class="s"><tspan font-weight="700">auth.ts</tspan>: verify JWT, attach user; admin-only check</text>
+  <text x="936" y="422" class="s"><tspan font-weight="700">validation.ts</tspan> (zod): reject malformed bodies</text>
+  <text x="936" y="442" class="s"><tspan font-weight="700">rateLimit.ts</tspan>: per-user/IP limits, stored in Postgres</text>
+  <text x="936" y="462" class="s">JSON body parsing, CORS (dev only), error handler</text>
+
+  <rect x="920" y="488" width="450" height="210" rx="8" fill="#fff" stroke="#86efac"/>
+  <text x="936" y="512" class="lab">Routes  /api/…  — the HTTP endpoints</text>
+  <text x="936" y="536" class="m">/auth          register, verify code, login, reset</text>
+  <text x="936" y="555" class="m">/rides         post, search, join, approve, cancel</text>
+  <text x="936" y="574" class="m">/ride-requests riders asking; drivers offer</text>
+  <text x="936" y="593" class="m">/housing       listings + inquiries</text>
+  <text x="936" y="612" class="m">/marketplace   items + offers</text>
+  <text x="936" y="631" class="m">/lost-found    lost / found posts</text>
+  <text x="936" y="650" class="m">/conversations messages between users</text>
+  <text x="936" y="669" class="m">/notifications bell feed, mark read</text>
+  <text x="936" y="688" class="m">/users /reports /admin /assistant</text>
+
+  <rect x="920" y="712" width="450" height="226" rx="8" fill="#fff" stroke="#86efac"/>
+  <text x="936" y="736" class="lab">Services — business logic</text>
+  <text x="936" y="760" class="s"><tspan font-weight="700">rideFilter / segments</tspan>: match riders to rides along</text>
+  <text x="948" y="777" class="s">a route (multi-stop rides), seat counts, cost split</text>
+  <text x="936" y="799" class="s"><tspan font-weight="700">housing / marketplace / lostFound</tspan>: listing rules</text>
+  <text x="936" y="821" class="s"><tspan font-weight="700">notifications</tspan>: create bell items on activity</text>
+  <text x="936" y="843" class="s"><tspan font-weight="700">email</tspan>: verification &amp; reset codes, ride/housing</text>
+  <text x="948" y="860" class="s">/marketplace alerts (not on new messages)</text>
+  <text x="936" y="882" class="s"><tspan font-weight="700">images + blob</tspan>: validate and upload photos</text>
+  <text x="936" y="904" class="s"><tspan font-weight="700">assistant</tspan>: FAQ knowledge + Claude call; falls</text>
+  <text x="948" y="921" class="s">back to FAQ answers if the model is unavailable</text>
+
+  <rect x="920" y="952" width="450" height="80" rx="8" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="936" y="976" class="lab">Prisma ORM client</text>
+  <text x="936" y="998" class="s">Type-safe queries generated from prisma/schema.prisma</text>
+  <text x="936" y="1018" class="m">DATABASE_URL</text>
+
+  <rect x="920" y="1046" width="450" height="70" rx="8" fill="#fff" stroke="#86efac" stroke-dasharray="5 4"/>
+  <text x="936" y="1070" class="lab">Build step (vercel.json buildCommand)</text>
+  <text x="936" y="1092" class="m">prisma generate &amp;&amp; prisma migrate deploy</text>
+
+  <!-- ============ DATA + EXTERNAL ============ -->
+  <rect x="1450" y="110" width="320" height="1040" rx="14" fill="#fffbeb" stroke="#f59e0b"/>
+  <text x="1470" y="140" class="h">DATA &amp; EXTERNAL SERVICES</text>
+
+  <rect x="1470" y="160" width="280" height="150" rx="10" fill="#fff" stroke="#d97706" stroke-width="1.5"/>
+  <text x="1486" y="188" class="h">Mapbox API</text>
+  <text x="1486" y="212" class="s">Called directly from the</text>
+  <text x="1486" y="230" class="s">browser (public token):</text>
+  <text x="1486" y="252" class="s">• Geocoding — place search</text>
+  <text x="1486" y="270" class="s">• Directions — route &amp; miles</text>
+  <text x="1486" y="288" class="s">• Map tiles (light / dark)</text>
+
+  <rect x="1470" y="350" width="280" height="380" rx="10" fill="#fff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="1486" y="378" class="h" fill="#6d28d9">PostgreSQL database</text>
+  <text x="1486" y="400" class="s">Source of truth for all app data.</text>
+  <text x="1486" y="418" class="sub">Schema changes = Prisma migrations.</text>
+  <text x="1486" y="446" class="lab">People</text>
+  <text x="1486" y="464" class="m">User</text>
+  <text x="1486" y="488" class="lab">Rides</text>
+  <text x="1486" y="506" class="m">Ride, RideStop, RideParticipant,</text>
+  <text x="1486" y="522" class="m">RideRequest, RideOffer</text>
+  <text x="1486" y="546" class="lab">Housing &amp; Marketplace</text>
+  <text x="1486" y="564" class="m">HousingListing, HousingInquiry,</text>
+  <text x="1486" y="580" class="m">MarketItem, MarketOffer,</text>
+  <text x="1486" y="596" class="m">LostFoundPost</text>
+  <text x="1486" y="620" class="lab">Messaging &amp; alerts</text>
+  <text x="1486" y="638" class="m">Conversation, Message,</text>
+  <text x="1486" y="654" class="m">Notification</text>
+  <text x="1486" y="678" class="lab">Safety &amp; ops</text>
+  <text x="1486" y="696" class="m">Report, Feedback, RateLimit</text>
+
+  <rect x="1470" y="770" width="280" height="110" rx="10" fill="#fff" stroke="#d97706" stroke-width="1.5"/>
+  <text x="1486" y="798" class="h">Vercel Blob</text>
+  <text x="1486" y="822" class="s">Stores uploaded photos (housing,</text>
+  <text x="1486" y="840" class="s">marketplace, lost &amp; found).</text>
+  <text x="1486" y="862" class="sub">Browser loads images from its CDN.</text>
+
+  <rect x="1470" y="900" width="280" height="110" rx="10" fill="#fff" stroke="#d97706" stroke-width="1.5"/>
+  <text x="1486" y="928" class="h">Resend (email)</text>
+  <text x="1486" y="952" class="s">Sends verification &amp; password</text>
+  <text x="1486" y="970" class="s">reset codes and activity emails.</text>
+  <text x="1486" y="992" class="m">RESEND_API_KEY</text>
+
+  <rect x="1470" y="1030" width="280" height="100" rx="10" fill="#fff" stroke="#d97706" stroke-width="1.5"/>
+  <text x="1486" y="1058" class="h">Anthropic Claude API</text>
+  <text x="1486" y="1082" class="s">Powers the duck assistant's</text>
+  <text x="1486" y="1100" class="s">answers and feedback filing.</text>
+  <text x="1486" y="1118" class="m">ANTHROPIC_API_KEY</text>
+
+  <!-- ============ DEPLOY PIPELINE ============ -->
+  <rect x="30" y="700" width="300" height="200" rx="14" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="50" y="730" class="h">BUILD &amp; DEPLOY</text>
+  <rect x="50" y="748" width="260" height="62" rx="10" fill="#fff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="66" y="774" class="lab">GitHub repo — main branch</text>
+  <text x="66" y="794" class="sub">Push triggers a Vercel build</text>
+  <rect x="50" y="826" width="260" height="62" rx="10" fill="#fff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="66" y="852" class="lab">Vercel build</text>
+  <text x="66" y="872" class="sub">vite build · prisma migrate</text>
+
+  <rect x="30" y="930" width="300" height="220" rx="14" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="50" y="960" class="h">LEGEND</text>
+  <line x1="50" y1="988" x2="110" y2="988" class="ln"/>
+  <text x="122" y="992" class="s">runtime request / data flow</text>
+  <line x1="50" y1="1018" x2="110" y2="1018" class="dl"/>
+  <text x="122" y="1022" class="s">build / deploy</text>
+  <rect x="50" y="1038" width="22" height="16" rx="3" fill="#eff6ff" stroke="#2563eb"/>
+  <text x="82" y="1051" class="s">frontend (runs in browser)</text>
+  <rect x="50" y="1064" width="22" height="16" rx="3" fill="#f0fdf4" stroke="#16a34a"/>
+  <text x="82" y="1077" class="s">backend (runs on Vercel)</text>
+  <rect x="50" y="1090" width="22" height="16" rx="3" fill="#fff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="82" y="1103" class="s">database</text>
+  <rect x="50" y="1116" width="22" height="16" rx="3" fill="#fffbeb" stroke="#d97706"/>
+  <text x="82" y="1129" class="s">third-party services</text>
+
+  <!-- ============ ARROWS ============ -->
+  <!-- clients -> edge -->
+  <path d="M310,230 L388,205" class="ln"/>
+  <text x="318" y="208" class="sub">HTTPS</text>
+  <path d="M310,400 C350,400 350,240 388,235" class="ln"/>
+
+  <!-- edge -> frontend / backend -->
+  <path d="M600,250 L600,288" class="ln"/>
+  <text x="608" y="276" class="lab">pages, JS, CSS</text>
+  <path d="M1140,250 L1140,288" class="ln"/>
+  <text x="1086" y="285" class="lab">/api/*</text>
+
+  <!-- api client -> backend (via edge) -->
+  <path d="M840,826 L894,826 L894,415 L918,415" class="ln"/>
+  <text x="884" y="680" class="lab" text-anchor="middle" transform="rotate(-90 884 680)">REST + JWT (JSON)</text>
+
+  <!-- layering inside backend -->
+  <path d="M1145,474 L1145,486" class="ln"/>
+  <path d="M1145,698 L1145,710" class="ln"/>
+  <path d="M1145,938 L1145,950" class="ln"/>
+
+  <!-- prisma -> postgres -->
+  <path d="M1370,992 L1380,992 L1380,600 L1468,600" class="ln"/>
+  <text x="1404" y="593" class="lab">SQL</text>
+
+  <!-- services -> blob, resend, claude -->
+  <path d="M1370,825 L1468,825" class="ln"/>
+  <text x="1404" y="818" class="sub">upload</text>
+  <path d="M1370,900 L1404,900 L1404,955 L1468,955" class="ln"/>
+  <text x="1414" y="948" class="sub">send</text>
+  <path d="M1370,925 L1392,925 L1392,1080 L1468,1080" class="ln"/>
+  <text x="1400" y="1073" class="sub">API call</text>
+
+  <!-- maps -> mapbox (browser direct, routes over top of backend) -->
+  <path d="M740,670 L740,660 L866,660 L866,268 L1430,268 L1430,235 L1468,235" class="ln" stroke="#d97706"/>
+  <text x="1160" y="285" class="lab" fill="#b45309">browser → Mapbox directly (not via backend)</text>
+
+  <!-- blob CDN -> browser images -->
+  
+
+  <!-- deploy -->
+  <path d="M180,810 L180,824" class="dl"/>
+  <path d="M310,857 C350,857 350,600 388,560" class="dl"/>
+  <path d="M310,870 C600,1170 860,1090 918,1080" class="dl"/>
+</svg>

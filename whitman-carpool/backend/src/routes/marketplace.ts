@@ -23,6 +23,7 @@ import {
   staleCutoff,
 } from '../services/marketplace.js';
 import { notify } from '../services/notifications.js';
+import { afterModeratorRemoval, removalReason } from '../services/moderation.js';
 
 const router = Router();
 
@@ -173,6 +174,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 
     const and: Prisma.MarketItemWhereInput[] = [
       { status: { in: [MarketItemStatus.ACTIVE, MarketItemStatus.RESERVED] } },
+      { seller: { disabledAt: null } },
       { renewedAt: { gte: staleCutoff() } },
     ];
     if (f.category) and.push({ category: f.category });
@@ -460,6 +462,8 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
     if (!isOwner && !req.user!.isAdmin) {
       return res.status(403).json({ error: 'Only the seller can remove this item' });
     }
+    const moderation = isOwner ? null : removalReason(req.body);
+    if (moderation && 'error' in moderation) return res.status(400).json({ error: moderation.error });
 
     // An admin removal also hides contact details from accepted buyers. Photos
     // are kept so admins can still review reports.
@@ -476,6 +480,12 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
     ]);
 
     await notifyDeclined(prisma, req.user!.id, closed, { sellerName: req.user!.name, itemTitle: item.title, itemId: item.id, reason: 'removed' });
+    if (moderation) {
+      await afterModeratorRemoval(prisma, req.user!.id, {
+        ownerId: item.sellerId, what: `marketplace item "${item.title}"`, reason: moderation.reason,
+        link: `/marketplace/${item.id}`, target: { reportedItemId: item.id },
+      });
+    }
 
     res.json({ message: 'Item removed' });
   } catch (error) {

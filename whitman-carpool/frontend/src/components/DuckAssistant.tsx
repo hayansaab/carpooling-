@@ -78,10 +78,14 @@ function Typewriter({ text, animate, onDone }: { text: string; animate: boolean;
     // onDone only matters for the text it was started with
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, animate]);
+  // Screen readers get the whole reply once instead of every few letters.
   return (
     <>
-      {text.slice(0, shown)}
-      {shown < text.length && <span aria-hidden="true" className="pixel-caret" />}
+      <span aria-hidden="true">
+        {text.slice(0, shown)}
+        {shown < text.length && <span className="pixel-caret" />}
+      </span>
+      <span className="sr-only">{text}</span>
     </>
   );
 }
@@ -242,7 +246,8 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
   const overLimit = draftWords > MAX_WORDS;
 
   return (
-    <div
+    <aside
+      aria-label="Site helper"
       className={`fixed right-3 z-[45] flex flex-col items-end gap-3 sm:right-5 ${
         raised ? 'bottom-[calc(72px+env(safe-area-inset-bottom))] md:bottom-5' : 'bottom-[calc(12px+env(safe-area-inset-bottom))] sm:bottom-5'
       }`}
@@ -254,9 +259,9 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
           aria-label="Quackers, the Quack helper"
           className="pixel-window pixel-pop flex max-h-[min(560px,calc(100dvh-180px))] w-[min(360px,calc(100vw-24px))] flex-col"
         >
-          <header className="pixel-titlebar flex items-center gap-2 px-2 py-1.5">
+          <div className="pixel-titlebar flex items-center gap-2 px-2 py-1.5">
             <PixelDuck size={22} />
-            <h2 className="font-pixel flex-1 text-[10px] leading-none tracking-wider text-[#14213d]">QUACKERS</h2>
+            <h2 className="font-pixel-title flex-1 text-[11px] leading-none tracking-wider text-[#14213d]">QUACKERS</h2>
             <button
               type="button"
               onClick={() => {
@@ -268,31 +273,56 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
             >
               X
             </button>
-          </header>
+          </div>
 
-          <div role="tablist" aria-label="Helper" className="flex gap-1 px-2 pt-2">
+          <div
+            role="tablist"
+            aria-label="Helper"
+            className="flex gap-1 px-2 pt-2"
+          >
             {(['ask', 'tell'] as const).map((t) => (
               <button
                 key={t}
+                id={`${dialogId}-tab-${t}`}
                 type="button"
                 role="tab"
                 aria-selected={tab === t}
+                aria-controls={`${dialogId}-panel`}
+                tabIndex={tab === t ? 0 : -1}
+                onKeyDown={(e) => {
+                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+                  e.preventDefault();
+                  const next = e.key === 'Home' ? 'ask' : e.key === 'End' ? 'tell' : t === 'ask' ? 'tell' : 'ask';
+                  setTab(next);
+                  setError('');
+                  document.getElementById(`${dialogId}-tab-${next}`)?.focus();
+                }}
                 onClick={() => {
                   setTab(t);
                   setError('');
                 }}
-                className={`pixel-tab font-pixel flex-1 text-[9px] ${tab === t ? 'is-active' : ''}`}
+                className={`pixel-tab font-pixel flex-1 text-[14px] font-semibold uppercase tracking-wide ${tab === t ? 'is-active' : ''}`}
               >
-                {t === 'ask' ? 'ASK ME' : 'TELL THE ADMIN'}
+                {t === 'ask' ? 'Ask me' : 'Tell the admin'}
               </button>
             ))}
           </div>
 
+          <div
+            id={`${dialogId}-panel`}
+            role="tabpanel"
+            aria-labelledby={`${dialogId}-tab-${tab}`}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+
           {tab === 'ask' ? (
             <>
-              <div ref={logRef} className="font-terminal min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 text-[19px] leading-[1.15]" aria-live="polite">
+              <div ref={logRef} className="font-pixel min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 text-[15px] leading-[1.45]" role="log" aria-label="Conversation with Quackers">
                 <div className="pixel-panel">
-                  <p className="font-pixel mb-1.5 text-[8px] text-[#ffc93c]">YOU ARE HERE &gt; {guide.title.toUpperCase()}</p>
+                  <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#ffc93c]">
+                    You are here<span aria-hidden="true"> &gt;</span>
+                    <span className="sr-only">:</span> {guide.title}
+                  </p>
                   <p>
                     Quack{firstName ? `, ${firstName}` : ''}! {guide.about}
                   </p>
@@ -312,7 +342,12 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                         <p className="pixel-bubble-duck whitespace-pre-wrap">
                           <Typewriter text={t.content} animate={!!t.animate} onDone={scrollDown} />
                         </p>
-                        {t.note && <p className="font-pixel mt-1 text-[8px] text-[#7dff9b]">* {t.note.toUpperCase()}</p>}
+                        {t.note && (
+                          <p className="mt-1 text-[12px] font-semibold uppercase tracking-wide text-[#7dff9b]">
+                            <span aria-hidden="true">* </span>
+                            {t.note}
+                          </p>
+                        )}
                       </div>
                     </div>
                   )
@@ -331,7 +366,8 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                   <div className="flex flex-wrap gap-1.5">
                     {guide.asks.map((q) => (
                       <button key={q} type="button" onClick={() => ask(q)} className="pixel-chip">
-                        &gt; {q}
+                        <span aria-hidden="true">&gt; </span>
+                        {q}
                       </button>
                     ))}
                   </div>
@@ -353,37 +389,37 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                     aria-invalid={overLimit}
                     aria-describedby={draftWords > MAX_WORDS - 20 ? `${dialogId}-count` : undefined}
                     autoComplete="off"
-                    className="pixel-input font-terminal min-w-0 flex-1 text-[19px]"
+                    className="pixel-input font-pixel min-w-0 flex-1 text-[15px]"
                   />
-                  <button type="submit" className="pixel-btn font-pixel text-[9px]" disabled={thinking || !draft.trim() || overLimit}>
-                    ASK
+                  <button type="submit" className="pixel-btn font-pixel text-[14px] font-semibold uppercase" disabled={thinking || !draft.trim() || overLimit}>
+                    Ask
                   </button>
                 </div>
                 {draftWords > MAX_WORDS - 20 && (
-                  <p id={`${dialogId}-count`} className={`font-pixel mt-1.5 text-right text-[8px] ${overLimit ? 'text-[#ff8a8a]' : 'text-[#c9d6ff]'}`}>
-                    {overLimit ? `TOO LONG: ${draftWords}/${MAX_WORDS} WORDS` : `${draftWords}/${MAX_WORDS} WORDS`}
+                  <p id={`${dialogId}-count`} className={`font-pixel mt-1.5 text-right text-[12px] font-semibold ${overLimit ? 'text-[#ffb3b3]' : 'text-[#c9d6ff]'}`}>
+                    {overLimit ? `Too long: ${draftWords} of ${MAX_WORDS} words` : `${draftWords} of ${MAX_WORDS} words`}
                   </p>
                 )}
               </form>
             </>
           ) : (
-            <form onSubmit={onTell} className="font-terminal flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[19px] leading-[1.15]">
+            <form onSubmit={onTell} className="font-pixel flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[15px] leading-[1.45]">
               {sent ? (
                 <div className="pixel-panel space-y-3 text-center">
                   <div className="flex justify-center">
                     <PixelDuck size={56} />
                   </div>
-                  <p className="font-pixel text-[10px] leading-relaxed text-[#7dff9b]">FEEDBACK SENT!</p>
+                  <p role="status" className="text-[16px] font-bold uppercase tracking-wide text-[#7dff9b]">Feedback sent!</p>
                   <p>{sent}</p>
-                  <button type="button" onClick={() => setSent('')} className="pixel-btn font-pixel text-[9px]">
-                    SEND MORE
+                  <button type="button" onClick={() => setSent('')} className="pixel-btn text-[14px] font-semibold uppercase">
+                    Send more
                   </button>
                 </div>
               ) : (
                 <>
                   <p>Found a bug or have an idea? I’ll waddle it over to the admins. They’ll see which page you were on.</p>
                   <fieldset>
-                    <legend className="font-pixel mb-2 text-[8px] text-[#ffc93c]">WHAT KIND?</legend>
+                    <legend className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[#ffc93c]">What kind?</legend>
                     <div className="flex flex-wrap gap-1.5">
                       {KINDS.map((k) => (
                         <label key={k.value} className={`pixel-chip cursor-pointer ${kind === k.value ? 'is-active' : ''}`}>
@@ -395,15 +431,15 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                             onChange={() => setKind(k.value)}
                             className="sr-only"
                           />
-                          {kind === k.value ? '> ' : ''}
+                          {kind === k.value && <span aria-hidden="true">&gt; </span>}
                           {k.label}
                         </label>
                       ))}
                     </div>
                   </fieldset>
                   <div>
-                    <label htmlFor={`${dialogId}-fb`} className="font-pixel mb-2 block text-[8px] text-[#ffc93c]">
-                      YOUR MESSAGE
+                    <label htmlFor={`${dialogId}-fb`} className="mb-2 block text-[12px] font-semibold uppercase tracking-wide text-[#ffc93c]">
+                      Your message
                     </label>
                     <textarea
                       ref={feedbackRef}
@@ -417,17 +453,18 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                     />
                   </div>
                   {error && (
-                    <p role="alert" className="text-[#ff8a8a]">
+                    <p role="alert" className="text-[#ffb3b3]">
                       {error}
                     </p>
                   )}
-                  <button type="submit" disabled={sending} className="pixel-btn font-pixel self-end text-[9px]">
-                    {sending ? 'SENDING…' : 'SEND TO ADMIN'}
+                  <button type="submit" disabled={sending} className="pixel-btn self-end text-[14px] font-semibold uppercase">
+                    {sending ? 'Sending…' : 'Send to admin'}
                   </button>
                 </>
               )}
             </form>
           )}
+          </div>
         </section>
       )}
 
@@ -452,6 +489,6 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
           </span>
         </button>
       </div>
-    </div>
+    </aside>
   );
 }

@@ -1,3 +1,4 @@
+import { getFeatures, FeatureKey } from '../services/features.js';
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import { Conversation, ConversationSubject, HousingStatus, LostFoundStatus, MarketItemStatus, PrismaClient } from '@prisma/client';
@@ -135,6 +136,10 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(400).json({ error: 'Validation failed', details: validation.error.errors });
     }
     const { subjectType, subjectId } = validation.data;
+    const feature: Record<ConversationSubject, FeatureKey> = { RIDE: 'rides', HOUSING: 'housing', MARKET: 'marketplace', LOST_FOUND: 'lostFound' };
+    if (!(await getFeatures(prisma))[feature[subjectType]]) {
+      return res.status(403).json({ error: 'This section is currently turned off.' });
+    }
 
     const subject = await findSubject(prisma, subjectType, subjectId);
     if (!subject) return res.status(404).json({ error: 'That post is no longer available' });

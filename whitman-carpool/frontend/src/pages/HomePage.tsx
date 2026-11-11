@@ -194,7 +194,7 @@ export default function HomePage() {
                   type="button"
                   onClick={() => setShowFilters((s) => !s)}
                   aria-pressed={showFilters}
-                  aria-controls="home-filters"
+                  aria-controls={showFilters ? 'home-filters' : undefined}
                   className={showFilters ? 'btn-primary' : 'btn-secondary'}
                 >
                   <Filter size={18} aria-hidden="true" />

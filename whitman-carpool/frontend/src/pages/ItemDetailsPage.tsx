@@ -24,6 +24,8 @@ import { parseMoney } from '../utils/pricing';
 import InquiryList from '../components/InquiryList';
 import { CATEGORY_LABELS, CONDITION_LABELS, ItemPhoto, Price } from '../components/ItemCard';
 import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, MoneyInput, Spinner } from '../components/ui';
+import { moveThumb } from '../utils/keyboard';
+import ModeratorRemoveDialog from '../components/ModeratorRemoveDialog';
 import ReportReasonField, { reportReasonValid } from '../components/ReportReasonField';
 import MessageButton from '../components/MessageButton';
 
@@ -136,9 +138,9 @@ export default function ItemDetailsPage() {
     }
   };
 
-  const handleRemove = async () => {
+  const handleRemove = async (reason?: string) => {
     if (!id || !item) return;
-    const ok = await runAction('remove', () => api.removeItem(id), 'Failed to remove item');
+    const ok = await runAction('remove', () => api.removeItem(id, reason), 'Failed to remove item');
     setConfirming(null);
     if (ok) navigate(item.isOwner ? '/marketplace/mine' : '/marketplace');
   };
@@ -272,16 +274,11 @@ export default function ItemDetailsPage() {
           {/* Gallery */}
           <div
             className="relative bg-primary-50"
-            onKeyDown={(e) => {
-              if (photos.length < 2) return;
-              if (e.key === 'ArrowRight') setPhotoIndex((i) => (i + 1) % photos.length);
-              if (e.key === 'ArrowLeft') setPhotoIndex((i) => (i - 1 + photos.length) % photos.length);
-            }}
           >
             <ItemPhoto
               src={photos[photoIndex]}
               category={item.category}
-              alt={photos.length ? `${item.title}, photo ${photoIndex + 1} of ${photos.length}` : ''}
+              alt={photos.length ? `${item.title}, ${photoIndex + 1} of ${photos.length}` : ''}
               className="aspect-[4/3] max-h-[560px] w-full !object-contain sm:aspect-[16/10]"
             />
             {item.status === 'SOLD' && (
@@ -291,7 +288,7 @@ export default function ItemDetailsPage() {
             )}
           </div>
           {photos.length > 1 && (
-            <div role="group" aria-label="Photos" className="flex gap-2 overflow-x-auto border-b border-line px-4 py-3 sm:px-6">
+            <div role="toolbar" aria-label="Photos" onKeyDown={(e) => moveThumb(e, setPhotoIndex)} className="flex gap-2 overflow-x-auto border-b border-line px-4 py-3 sm:px-6">
               {photos.map((src, i) => (
                 <button
                   key={src}
@@ -585,19 +582,27 @@ export default function ItemDetailsPage() {
         </div>
       )}
 
-      <ConfirmDialog
-        open={confirming === 'remove'}
-        title="Remove this item?"
-        description={
-          isOwner
-            ? 'It comes off the list and pending offers are closed. This can’t be undone.'
-            : 'As an admin, this takes the item down and hides the seller’s contact details from everyone.'
-        }
-        confirmLabel="Remove item"
-        busy={actionLoading === 'remove'}
-        onConfirm={handleRemove}
-        onCancel={() => setConfirming(null)}
-      />
+      {isOwner ? (
+        <ConfirmDialog
+          open={confirming === 'remove'}
+          title="Remove this item?"
+          description='It comes off the list and pending offers are closed. This can’t be undone.'
+          confirmLabel="Remove item"
+          busy={actionLoading === 'remove'}
+          onConfirm={() => handleRemove()}
+          onCancel={() => setConfirming(null)}
+        />
+      ) : (
+        <ModeratorRemoveDialog
+          open={confirming === 'remove'}
+          title="Remove this item?"
+          description="This takes the item down, closes pending offers, and hides the seller’s contact details. The seller is notified with your reason."
+          confirmLabel="Remove item"
+          busy={actionLoading === 'remove'}
+          onConfirm={handleRemove}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
       <ConfirmDialog
         open={confirming === 'sold'}
         title={isFree ? 'Mark as given away?' : 'Mark as sold?'}

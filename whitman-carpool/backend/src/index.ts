@@ -16,6 +16,7 @@ import marketplaceRoutes from './routes/marketplace.js';
 import lostFoundRoutes from './routes/lostFound.js';
 import notificationRoutes from './routes/notifications.js';
 import conversationRoutes from './routes/conversations.js';
+import { getFeatures, requireFeature } from './services/features.js';
 import assistantRoutes from './routes/assistant.js';
 
 dotenv.config();
@@ -60,15 +61,21 @@ app.get('/api/health', healthCheck);
 app.get('/health', healthCheck);
 
 // API Routes
+app.get('/api/settings', async (_req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store').json({ features: await getFeatures(prisma) });
+  } catch (error) { next(error); }
+});
 app.use('/api/auth', authRoutes);
-app.use('/api/rides', rideRoutes);
-app.use('/api/ride-requests', rideRequestRoutes);
+app.use('/api/rides', requireFeature('rides'), rideRoutes);
+app.use('/api/ride-requests', requireFeature('rides'), rideRequestRoutes);
+app.use('/api/users/me/rides', requireFeature('rides'));
 app.use('/api/users', userRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/reports', reportRoutes);
-app.use('/api/housing', housingRoutes);
-app.use('/api/marketplace', marketplaceRoutes);
-app.use('/api/lost-found', lostFoundRoutes);
+app.use('/api/housing', requireFeature('housing'), housingRoutes);
+app.use('/api/marketplace', requireFeature('marketplace'), marketplaceRoutes);
+app.use('/api/lost-found', requireFeature('lostFound'), lostFoundRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/conversations', conversationRoutes);
 app.use('/api/assistant', assistantRoutes);

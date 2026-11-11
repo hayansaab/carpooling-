@@ -273,3 +273,12 @@ async function sendEmail(
 
   console.log(`[RESEND] "${subject}" sent`);
 }
+
+export async function sendMemberInviteEmail(to: string): Promise<void> {
+  const url = `${FRONTEND_URL}/forgot-password?email=${encodeURIComponent(to)}&setup=1`;
+  await sendEmail(to, 'You have been invited to Quack', {
+    simulated: url,
+    text: `An administrator added you to Quack. Set up your account here: ${url}\n\nRequest an email code and choose your password to verify your account.`,
+    html: noticeHtml('Welcome to Quack', ['An administrator added you to Quack.', 'Request an email code and choose your password to verify your account.'], escapeHtml(url), 'Set up account'),
+  });
+}

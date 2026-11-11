@@ -229,6 +229,7 @@ export default function EventsPage() {
                 event={event}
                 now={now}
                 selected={event.id === selectedId}
+                headingLevel={day.heading ? 3 : 2}
                 onHover={wide ? setHoveredId : undefined}
                 style={{ '--i': i } as CSSProperties}
               />
@@ -367,7 +368,7 @@ export default function EventsPage() {
           <div className="space-y-4">
             {map('h-[56vh] min-h-[320px]')}
             {selected ? (
-              <EventCard event={selected} now={now} selected />
+              <EventCard event={selected} now={now} selected headingLevel={2} />
             ) : (
               <p className="text-center text-sm text-ink-soft">Tap a pin to see what’s there.</p>
             )}

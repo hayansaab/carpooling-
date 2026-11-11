@@ -23,6 +23,8 @@ import { mapsEnabled } from '../utils/mapbox';
 import InquiryList from '../components/InquiryList';
 import { factsLine, locationLine, Rent, TYPE_LABELS } from '../components/ListingCard';
 import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, Spinner } from '../components/ui';
+import { moveThumb } from '../utils/keyboard';
+import ModeratorRemoveDialog from '../components/ModeratorRemoveDialog';
 import ReportReasonField, { reportReasonValid } from '../components/ReportReasonField';
 import MessageButton from '../components/MessageButton';
 
@@ -111,9 +113,9 @@ export default function ListingDetailsPage() {
     }
   };
 
-  const handleRemove = async () => {
+  const handleRemove = async (reason?: string) => {
     if (!id || !listing) return;
-    const ok = await runAction('remove', () => api.removeListing(id), 'Failed to remove listing');
+    const ok = await runAction('remove', () => api.removeListing(id, reason), 'Failed to remove listing');
     setConfirming(null);
     if (ok) navigate(listing.isOwner ? '/housing/mine' : '/housing');
   };
@@ -241,20 +243,15 @@ export default function ListingDetailsPage() {
             <>
               <div
                 className="bg-primary-50"
-                onKeyDown={(e) => {
-                  if (photos.length < 2) return;
-                  if (e.key === 'ArrowRight') setPhotoIndex((shown + 1) % photos.length);
-                  if (e.key === 'ArrowLeft') setPhotoIndex((shown - 1 + photos.length) % photos.length);
-                }}
               >
                 <img
                   src={photos[shown]}
-                  alt={`${listing.title}, photo ${shown + 1} of ${photos.length}`}
+                  alt={`${listing.title}, ${shown + 1} of ${photos.length}`}
                   className="aspect-[4/3] max-h-[560px] w-full object-contain sm:aspect-[16/10]"
                 />
               </div>
               {photos.length > 1 && (
-                <div role="group" aria-label="Photos" className="flex gap-2 overflow-x-auto border-b border-line px-4 py-3 sm:px-6">
+                <div role="toolbar" aria-label="Photos" onKeyDown={(e) => moveThumb(e, setPhotoIndex)} className="flex gap-2 overflow-x-auto border-b border-line px-4 py-3 sm:px-6">
                   {photos.map((src, i) => (
                     <button
                       key={src}
@@ -535,19 +532,27 @@ export default function ListingDetailsPage() {
         </div>
       )}
 
-      <ConfirmDialog
-        open={confirming === 'remove'}
-        title="Remove this listing?"
-        description={
-          isOwner
-            ? 'It comes off the list and pending inquiries are closed. This can’t be undone.'
-            : 'As an admin, this takes the listing down and hides its address and contact details from everyone.'
-        }
-        confirmLabel="Remove listing"
-        busy={actionLoading === 'remove'}
-        onConfirm={handleRemove}
-        onCancel={() => setConfirming(null)}
-      />
+      {isOwner ? (
+        <ConfirmDialog
+          open={confirming === 'remove'}
+          title="Remove this listing?"
+          description='It comes off the list and pending inquiries are closed. This can’t be undone.'
+          confirmLabel="Remove listing"
+          busy={actionLoading === 'remove'}
+          onConfirm={() => handleRemove()}
+          onCancel={() => setConfirming(null)}
+        />
+      ) : (
+        <ModeratorRemoveDialog
+          open={confirming === 'remove'}
+          title="Remove this listing?"
+          description="This takes the listing down, closes pending inquiries, and hides its address and contact details. The lister is notified with your reason."
+          confirmLabel="Remove listing"
+          busy={actionLoading === 'remove'}
+          onConfirm={handleRemove}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
       <ConfirmDialog
         open={confirming === 'fill'}
         title={wanted ? 'Mark that you found a place?' : 'Mark as filled?'}

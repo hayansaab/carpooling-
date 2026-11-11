@@ -7,6 +7,8 @@ import { LostFoundPost } from '../types';
 import { formatLongDate, formatRelative, localDate } from '../utils/format';
 import { KIND_LABELS, LF_CATEGORY_LABELS, PostPhoto, whenText } from '../components/LostFoundCard';
 import { Alert, Avatar, ConfirmDialog, Dialog, EmptyState, Spinner } from '../components/ui';
+import { moveThumb } from '../utils/keyboard';
+import ModeratorRemoveDialog from '../components/ModeratorRemoveDialog';
 import ReportReasonField, { reportReasonValid } from '../components/ReportReasonField';
 import MessageButton from '../components/MessageButton';
 
@@ -72,9 +74,9 @@ export default function LostFoundDetailsPage() {
     }
   };
 
-  const handleRemove = async () => {
+  const handleRemove = async (reason?: string) => {
     if (!id || !post) return;
-    const ok = await runAction('remove', () => api.removeLostFoundPost(id), 'Failed to remove post');
+    const ok = await runAction('remove', () => api.removeLostFoundPost(id, reason), 'Failed to remove post');
     setConfirming(null);
     if (ok) navigate(post.isOwner ? '/lost-found/mine' : '/lost-found');
   };
@@ -194,16 +196,11 @@ export default function LostFoundDetailsPage() {
           {/* Gallery */}
           <div
             className="relative bg-primary-50"
-            onKeyDown={(e) => {
-              if (photos.length < 2) return;
-              if (e.key === 'ArrowRight') setPhotoIndex((i) => (i + 1) % photos.length);
-              if (e.key === 'ArrowLeft') setPhotoIndex((i) => (i - 1 + photos.length) % photos.length);
-            }}
           >
             <PostPhoto
               src={photos[photoIndex]}
               category={post.category}
-              alt={photos.length ? `${post.title}, photo ${photoIndex + 1} of ${photos.length}` : ''}
+              alt={photos.length ? `${post.title}, ${photoIndex + 1} of ${photos.length}` : ''}
               className="aspect-[4/3] max-h-[560px] w-full !object-contain sm:aspect-[16/10]"
             />
             {post.status === 'RESOLVED' && (
@@ -211,7 +208,7 @@ export default function LostFoundDetailsPage() {
             )}
           </div>
           {photos.length > 1 && (
-            <div role="group" aria-label="Photos" className="flex gap-2 overflow-x-auto border-b border-line px-4 py-3 sm:px-6">
+            <div role="toolbar" aria-label="Photos" onKeyDown={(e) => moveThumb(e, setPhotoIndex)} className="flex gap-2 overflow-x-auto border-b border-line px-4 py-3 sm:px-6">
               {photos.map((src, i) => (
                 <button
                   key={src}
@@ -385,15 +382,27 @@ export default function LostFoundDetailsPage() {
         </aside>
       </div>
 
-      <ConfirmDialog
-        open={confirming === 'remove'}
-        title="Remove this post?"
-        description={isOwner ? 'It comes off the list. This can’t be undone.' : 'As an admin, this takes the post down for everyone.'}
-        confirmLabel="Remove post"
-        busy={actionLoading === 'remove'}
-        onConfirm={handleRemove}
-        onCancel={() => setConfirming(null)}
-      />
+      {isOwner ? (
+        <ConfirmDialog
+          open={confirming === 'remove'}
+          title="Remove this post?"
+          description='It comes off the list. This can’t be undone.'
+          confirmLabel="Remove post"
+          busy={actionLoading === 'remove'}
+          onConfirm={() => handleRemove()}
+          onCancel={() => setConfirming(null)}
+        />
+      ) : (
+        <ModeratorRemoveDialog
+          open={confirming === 'remove'}
+          title="Remove this post?"
+          description="This takes the post down for everyone. The poster is notified with your reason."
+          confirmLabel="Remove post"
+          busy={actionLoading === 'remove'}
+          onConfirm={handleRemove}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
       <ConfirmDialog
         open={confirming === 'resolve'}
         title={isLost ? 'Got it back?' : 'Mark as returned?'}

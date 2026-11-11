@@ -16,6 +16,7 @@ import {
   posterSelect,
   staleCutoff,
 } from '../services/lostFound.js';
+import { afterModeratorRemoval, removalReason } from '../services/moderation.js';
 
 const router = Router();
 
@@ -87,6 +88,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 
     const and: Prisma.LostFoundPostWhereInput[] = [
       { status: LostFoundStatus.ACTIVE },
+      { poster: { disabledAt: null } },
       { renewedAt: { gte: staleCutoff() } },
     ];
     if (f.kind) and.push({ kind: f.kind });
@@ -279,12 +281,20 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
     if (!isOwner && !req.user!.isAdmin) {
       return res.status(403).json({ error: 'Only the poster can remove this' });
     }
+    const moderation = isOwner ? null : removalReason(req.body);
+    if (moderation && 'error' in moderation) return res.status(400).json({ error: moderation.error });
 
     // Photos are kept so admins can still review reports.
     await prisma.lostFoundPost.update({
       where: { id: post.id },
       data: { status: isOwner ? LostFoundStatus.CANCELLED : LostFoundStatus.REMOVED },
     });
+    if (moderation) {
+      await afterModeratorRemoval(prisma, req.user!.id, {
+        ownerId: post.posterId, what: `lost & found post "${post.title}"`, reason: moderation.reason,
+        link: `/lost-found/${post.id}`, target: { reportedPostId: post.id },
+      });
+    }
 
     res.json({ message: 'Post removed' });
   } catch (error) {

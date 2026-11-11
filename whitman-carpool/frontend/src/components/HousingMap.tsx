@@ -126,7 +126,7 @@ function ListingPeek({ listing, onClose }: { listing: Listing; onClose: () => vo
                 <img
                   key={url}
                   src={url}
-                  alt={`Photo ${i + 1} of ${photos.length}`}
+                  alt={`${listing.title}, ${i + 1} of ${photos.length}`}
                   loading={i === 0 ? 'eager' : 'lazy'}
                   className="h-full w-full shrink-0 snap-center object-cover"
                 />

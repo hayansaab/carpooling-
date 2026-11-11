@@ -86,6 +86,8 @@ interface EventCardProps {
   selected?: boolean;
   onHover?: (id: string | null) => void;
   style?: CSSProperties;
+  // 2 when the card isn't under a section heading, so levels don't skip.
+  headingLevel?: 2 | 3;
 }
 
 /**
@@ -93,7 +95,8 @@ interface EventCardProps {
  * what, where, and who. The whole card opens the event; "Get a ride" and the
  * Map button (directions in Google Maps) sit above that link.
  */
-export default function EventCard({ event, now, selected, onHover, style }: EventCardProps) {
+export default function EventCard({ event, now, selected, onHover, style, headingLevel = 3 }: EventCardProps) {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const live = isLive(event, now);
   const meta = CATEGORY_META[event.category];
   const Icon = meta.icon;
@@ -139,14 +142,14 @@ export default function EventCard({ event, now, selected, onHover, style }: Even
           <RsvpMark event={event} />
           {full && <span className="badge bg-slate-100 text-slate-700">Full</span>}
         </div>
-        <h3 className="mt-1 text-[1.125rem] font-bold leading-snug">
+        <Heading className="mt-1 text-[1.125rem] font-bold leading-snug">
           <Link
             to={`/events/${event.id}`}
             className="rounded-sm outline-none after:absolute after:inset-0 after:rounded-panel after:content-[''] focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-sky"
           >
             {event.title}
           </Link>
-        </h3>
+        </Heading>
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-ink-soft">
           {event.venue.virtual ? (
             <Video size={14} className="shrink-0" aria-hidden="true" />

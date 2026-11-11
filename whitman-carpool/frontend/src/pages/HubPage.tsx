@@ -1,3 +1,4 @@
+import { featureForPath, useSiteSettings } from '../context/SiteSettingsContext';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarDays, Car, House, PackageSearch, Store } from 'lucide-react';
@@ -18,6 +19,8 @@ let entranceShown = false;
 /** Landing page after sign-in and behind the logo: the road scene and one big tile per service. */
 export default function HubPage() {
   const { user } = useAuth();
+  const { features, error, refresh } = useSiteSettings();
+  const tiles = TILES.filter((tile) => { const key = featureForPath(tile.to); return key && features?.[key]; });
   const firstName = user?.name?.split(' ')[0];
   const [entrance] = useState(() => !entranceShown);
   useEffect(() => {
@@ -38,8 +41,10 @@ export default function HubPage() {
       </section>
 
       <nav aria-label="Quack services" className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+        {!features && <p role="status" className="mb-4 text-ink-soft">{error || 'Loading sections…'}{error && <button className="btn-secondary ml-3" onClick={refresh}>Retry</button>}</p>}
+        {features && tiles.length === 0 && <p className="card p-6 text-ink-soft">No sections are currently available. Please check back later.</p>}
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-5">
-          {TILES.map(({ to, label, description, icon: Icon }) => (
+          {tiles.map(({ to, label, description, icon: Icon }) => (
             <li key={to} className="last:odd:col-span-2 sm:last:odd:col-span-1">
               <Link
                 to={to}

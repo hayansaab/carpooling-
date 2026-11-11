@@ -1,3 +1,8 @@
+import { randomBytes } from 'crypto';
+import bcrypt from 'bcryptjs';
+import { getFeatures, FEATURE_KEYS } from '../services/features.js';
+import { sendMemberInviteEmail } from '../services/email.js';
+import { consume, tooMany, LIMITS } from '../services/rateLimit.js';
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import { Prisma, PrismaClient, ParticipantStatus, RideStatus, ReportStatus, FeedbackStatus, HousingStatus, MarketItemStatus, LostFoundStatus } from '@prisma/client';
@@ -234,6 +239,7 @@ router.get('/reports', async (req: AuthenticatedRequest, res: Response) => {
             origin: true,
             destination: true,
             departureDate: true,
+            status: true,
           },
         },
         reportedListing: {
@@ -258,6 +264,16 @@ router.get('/reports', async (req: AuthenticatedRequest, res: Response) => {
             title: true,
             kind: true,
             status: true,
+          },
+        },
+        reportedRequest: {
+          select: {
+            id: true,
+            origin: true,
+            destination: true,
+            preferredDate: true,
+            status: true,
+            requesterId: true,
           },
         },
       },
@@ -344,7 +360,18 @@ router.get('/users', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const prisma: PrismaClient = req.app.locals.prisma;
     
-    const users = await prisma.user.findMany({
+    const query = z.object({
+      search: z.string().trim().max(100).default(''),
+      page: z.coerce.number().int().min(1).default(1),
+    }).safeParse(req.query);
+    if (!query.success) return res.status(400).json({ error: 'Invalid search or page' });
+    const { search, page } = query.data;
+    const where: Prisma.UserWhereInput = search ? { OR: [
+      { name: { contains: search, mode: 'insensitive' } },
+      { email: { contains: search, mode: 'insensitive' } },
+    ] } : {};
+    const [users, total] = await Promise.all([prisma.user.findMany({
+      where, skip: (page - 1) * 25, take: 25,
       select: {
         id: true,
         email: true,
@@ -353,6 +380,9 @@ router.get('/users', async (req: AuthenticatedRequest, res: Response) => {
         isVerified: true,
         avatarUrl: true,
         isAdmin: true,
+        externalAccessAllowed: true,
+        disabledAt: true,
+        disabledReason: true,
         createdAt: true,
         _count: {
           select: {
@@ -368,12 +398,98 @@ router.get('/users', async (req: AuthenticatedRequest, res: Response) => {
       orderBy: {
         createdAt: 'desc',
       },
-    });
+    }), prisma.user.count({ where })]);
 
-    res.json({ users });
+    res.json({ users, total, page, pageSize: 25 });
   } catch (error) {
     console.error('Get users error:', error);
     res.status(500).json({ error: 'Failed to get users' });
+  }
+});
+
+
+// Admin-created members still prove email ownership and choose their own password.
+router.post('/users', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const prisma: PrismaClient = req.app.locals.prisma;
+    const parsed = z.object({
+      name: z.string().trim().min(2).max(100),
+      email: z.string().trim().toLowerCase().email().max(254),
+    }).strict().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Enter a valid name and email address' });
+    const budget = await consume(prisma, `admin-invite:${req.user!.id}`, LIMITS.sendCode);
+    if (!budget.allowed) return tooMany(res, budget.retryAfterSec);
+    const { email, name } = parsed.data;
+    if (await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } })) {
+      return res.status(409).json({ error: 'A member with this email already exists' });
+    }
+    const user = await prisma.user.create({
+      data: { name, email, passwordHash: await bcrypt.hash(randomBytes(32).toString('hex'), 12),
+        externalAccessAllowed: !email.endsWith('@whitman.edu') },
+      select: { id: true, name: true, email: true },
+    });
+    let invitationSent = true;
+    try { await sendMemberInviteEmail(email); } catch { invitationSent = false; }
+    res.status(201).json({ user, invitationSent });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return res.status(409).json({ error: 'A member with this email already exists' });
+    }
+    console.error('Add member error:', error);
+    res.status(500).json({ error: 'Could not add member' });
+  }
+});
+
+router.post('/users/:id/invite', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const prisma: PrismaClient = req.app.locals.prisma;
+    const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+    if (!user) return res.status(404).json({ error: 'Member not found' });
+    if (user.disabledAt || user.isVerified) return res.status(400).json({ error: 'Only pending, enabled members can be invited' });
+    const budget = await consume(prisma, `admin-invite:${req.user!.id}`, LIMITS.sendCode);
+    if (!budget.allowed) return tooMany(res, budget.retryAfterSec);
+    await sendMemberInviteEmail(user.email);
+    res.json({ message: 'Invitation sent' });
+  } catch (error) {
+    res.status(502).json({ error: 'Could not send invitation. Try again later.' });
+  }
+});
+
+router.patch('/users/:id', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const prisma: PrismaClient = req.app.locals.prisma;
+    const parsed = z.object({ disabled: z.boolean(), reason: z.string().trim().max(500).optional() }).strict().safeParse(req.body);
+    if (!parsed.success || (parsed.data.disabled && !parsed.data.reason)) {
+      return res.status(400).json({ error: 'A reason is required when disabling an account' });
+    }
+    if (req.params.id === req.user!.id) return res.status(400).json({ error: 'You cannot disable your own account' });
+    // Keep administrator accounts protected from this member moderation workflow.
+    const result = await prisma.user.updateMany({
+      where: { id: req.params.id, isAdmin: false },
+      data: {
+        disabledAt: parsed.data.disabled ? new Date() : null,
+        disabledReason: parsed.data.disabled ? parsed.data.reason : null,
+        tokenVersion: { increment: 1 },
+        verificationCode: null, verificationCodeExpiresAt: null, verificationAttempts: 0,
+      },
+    });
+    if (!result.count) return res.status(400).json({ error: 'Member not found or administrator account is protected' });
+    res.json({ message: parsed.data.disabled ? 'Account disabled and sessions revoked' : 'Account enabled' });
+  } catch (error) {
+    res.status(500).json({ error: 'Could not update member' });
+  }
+});
+
+router.patch('/settings', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const parsed = z.object({ key: z.enum(FEATURE_KEYS), enabled: z.boolean() }).strict().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid website setting' });
+    const prisma: PrismaClient = req.app.locals.prisma;
+    const { key, enabled } = parsed.data;
+    await prisma.siteFeature.upsert({ where: { key }, create: { key, enabled }, update: { enabled } });
+    res.json({ features: await getFeatures(prisma) });
+  } catch (error) {
+    res.status(500).json({ error: 'Could not save website setting' });
   }
 });
 

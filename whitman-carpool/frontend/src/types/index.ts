@@ -546,10 +546,11 @@ export interface Report {
   createdAt: string;
   reporter: Pick<User, 'id' | 'name' | 'email'>;
   reportedUser: Pick<User, 'id' | 'name' | 'email'> | null;
-  reportedRide: { id: string; origin: string; destination: string; departureDate: string } | null;
+  reportedRide: { id: string; origin: string; destination: string; departureDate: string; status: string } | null;
   reportedListing: { id: string; title: string; type: string; status: string } | null;
   reportedItem: { id: string; title: string; category: string; status: string } | null;
   reportedPost: { id: string; title: string; kind: string; status: string } | null;
+  reportedRequest: { id: string; origin: string; destination: string; preferredDate: string; status: string; requesterId: string } | null;
 }
 
 export interface AssistantTurn {

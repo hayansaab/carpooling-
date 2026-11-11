@@ -88,8 +88,10 @@ export default {
         sans: ['Overpass', 'system-ui', 'sans-serif'],
         display: ['Overpass', 'system-ui', 'sans-serif'],
         // The duck assistant's retro game look.
-        pixel: ['"Press Start 2P"', 'monospace'],
-        terminal: ['VT323', 'monospace'],
+        // Pixel-art but readable: real lowercase, weights and spacing.
+        pixel: ['"Pixelify Sans"', 'system-ui', 'sans-serif'],
+        // Chunky 8-bit face, only for the title bar where it's big and short.
+        'pixel-title': ['"Press Start 2P"', 'monospace'],
       },
       fontSize: {
         // 1.25 modular scale from a 16px base

@@ -203,6 +203,8 @@ export default function RegisterPage() {
                 required
                 pattern="\d{6}"
                 maxLength={6}
+                // The email step just unmounted, so focus would otherwise fall to <body>.
+                // eslint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus
               />
             </div>

@@ -8,6 +8,8 @@ import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { sendVerificationEmail, sendPasswordResetEmail, EmailSendError } from '../services/email.js';
 import { consume, clearLimit, clientIp, tooMany, LIMITS } from '../services/rateLimit.js';
 
+import { accountAllowed } from '../services/access.js';
+
 const router = Router();
 
 // Emails are trimmed and lowercased before validation, so case and stray spaces don't matter
@@ -233,6 +235,10 @@ router.post('/login', async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
+    if (!accountAllowed(user)) {
+      return res.status(403).json({ error: 'This account does not have access. Please contact an administrator.' });
+    }
+
     await clearLimit(prisma, loginKey(email));
 
     // Check if verified
@@ -309,7 +315,7 @@ router.post('/verify', async (req: Request, res: Response) => {
     const user = await findUserByEmail(prisma, email);
 
     // Unknown and already-verified accounts get the same answer as a wrong code
-    const result = await checkCode(prisma, user && !user.isVerified ? user : null, code);
+    const result = await checkCode(prisma, user && accountAllowed(user) && !user.isVerified ? user : null, code);
     if (result === 'locked') {
       return res.status(400).json({ error: 'Too many incorrect codes. Sign in again to get a new code.' });
     }
@@ -322,7 +328,7 @@ router.post('/verify', async (req: Request, res: Response) => {
 
     // Verify user; conditional on the code so it can only be used once
     const { count } = await prisma.user.updateMany({
-      where: { id: user!.id, verificationCode: user!.verificationCode },
+      where: { id: user!.id, verificationCode: user!.verificationCode, disabledAt: null, tokenVersion: user!.tokenVersion },
       data: {
         isVerified: true,
         verificationCode: null,
@@ -390,7 +396,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
 
     // Respond the same way whether or not the account exists, so this can't be used to look up emails.
     // Past the email budget, the code already sent is still the one to use.
-    if (user && (await mayEmailCode(prisma, user.id, 'reset'))) {
+    if (user && accountAllowed(user) && (await mayEmailCode(prisma, user.id, 'reset'))) {
       const code = await issueCode(prisma, user);
       await sendPasswordResetEmail(user.email, code);
     }
@@ -422,7 +428,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
 
     const user = await findUserByEmail(prisma, email);
 
-    const result = await checkCode(prisma, user, code);
+    const result = await checkCode(prisma, user && accountAllowed(user) ? user : null, code);
     if (result === 'locked') {
       return res.status(400).json({ error: 'Too many incorrect codes. Request a new reset code.' });
     }
@@ -438,7 +444,7 @@ router.post('/reset-password', async (req: Request, res: Response) => {
     // Receiving the code proves the user owns the email, so this also verifies the account.
     // Bumping tokenVersion signs out every existing session.
     const { count } = await prisma.user.updateMany({
-      where: { id: user!.id, verificationCode: user!.verificationCode },
+      where: { id: user!.id, verificationCode: user!.verificationCode, disabledAt: null, tokenVersion: user!.tokenVersion },
       data: {
         passwordHash,
         isVerified: true,

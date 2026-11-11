@@ -230,7 +230,7 @@ export default function HousingPage() {
                   type="button"
                   onClick={() => setShowFilters((s) => !s)}
                   aria-pressed={showFilters}
-                  aria-controls="housing-filters"
+                  aria-controls={showFilters ? 'housing-filters' : undefined}
                   className={showFilters ? 'btn-primary' : 'btn-secondary'}
                 >
                   <Filter size={18} aria-hidden="true" />

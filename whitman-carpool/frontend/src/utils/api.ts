@@ -1,3 +1,5 @@
+import type { SiteFeatures, FeatureKey } from '../context/SiteSettingsContext';
+import type { AdminMember } from '../components/admin/MembersSection';
 import type { AssistantTurn, ChatMessage, ConversationDetail, ConversationSubject, ConversationSummary, CreateRideForm, Feedback, FeedbackKind, FeedbackStatus, HousingFilters, Inquiry, Item, ItemForm, Listing, ListingForm, LostFoundFilters, LostFoundForm, LostFoundPost, MarketplaceFilters, Notification, Offer, Report, ReportStatus, RideOffer } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
@@ -150,8 +152,9 @@ class ApiClient {
     });
   }
 
-  async cancelRide(id: string) {
-    return this.request(`/rides/${id}`, { method: 'DELETE' });
+  // `reason` is required when an admin removes someone else's post
+  async cancelRide(id: string, reason?: string) {
+    return this.request(`/rides/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) });
   }
 
   async cancelSeatClaim(rideId: string) {
@@ -195,8 +198,8 @@ class ApiClient {
     return this.request(`/ride-requests/${requestId}/reopen`, { method: 'POST' });
   }
 
-  async cancelRideRequest(id: string) {
-    return this.request(`/ride-requests/${id}`, { method: 'DELETE' });
+  async cancelRideRequest(id: string, reason?: string) {
+    return this.request(`/ride-requests/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) });
   }
 
   // Users
@@ -292,8 +295,8 @@ class ApiClient {
     });
   }
 
-  async removeListing(id: string) {
-    return this.request(`/housing/${id}`, { method: 'DELETE' });
+  async removeListing(id: string, reason?: string) {
+    return this.request(`/housing/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) });
   }
 
   async uploadListingPhoto(photo: Blob) {
@@ -354,8 +357,8 @@ class ApiClient {
     });
   }
 
-  async removeItem(id: string) {
-    return this.request(`/marketplace/${id}`, { method: 'DELETE' });
+  async removeItem(id: string, reason?: string) {
+    return this.request(`/marketplace/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) });
   }
 
   async uploadItemPhoto(photo: Blob) {
@@ -413,8 +416,8 @@ class ApiClient {
     });
   }
 
-  async removeLostFoundPost(id: string) {
-    return this.request(`/lost-found/${id}`, { method: 'DELETE' });
+  async removeLostFoundPost(id: string, reason?: string) {
+    return this.request(`/lost-found/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) });
   }
 
   async uploadLostFoundPhoto(photo: Blob) {
@@ -436,6 +439,7 @@ class ApiClient {
     reportedListingId?: string;
     reportedItemId?: string;
     reportedPostId?: string;
+    reportedRequestId?: string;
     reason: string;
     description?: string;
   }) {
@@ -458,6 +462,28 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify(data),
     });
+  }
+
+  getSiteSettings() { return this.request<{ features: SiteFeatures }>('/settings'); }
+
+  updateSiteSetting(key: FeatureKey, enabled: boolean) {
+    return this.request<{ features: SiteFeatures }>('/admin/settings', { method: 'PATCH', body: JSON.stringify({ key, enabled }) });
+  }
+
+  getAdminMembers(search: string, page: number) {
+    return this.request<{ users: AdminMember[]; total: number; page: number; pageSize: number }>('/admin/users', { params: { search, page: String(page) } });
+  }
+
+  addMember(data: { name: string; email: string }) {
+    return this.request<{ user: { id: string; name: string; email: string }; invitationSent: boolean }>('/admin/users', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  updateMember(id: string, data: { disabled: boolean; reason?: string }) {
+    return this.request<{ message: string }>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
+  }
+
+  resendMemberInvite(id: string) {
+    return this.request<{ message: string }>(`/admin/users/${id}/invite`, { method: 'POST' });
   }
 
   // Admin

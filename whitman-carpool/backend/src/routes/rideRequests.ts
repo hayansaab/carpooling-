@@ -5,6 +5,7 @@ import { authMiddleware, AuthenticatedRequest } from '../middleware/auth.js';
 import { dateQuery, postDate } from '../services/validation.js';
 import { notify, rideLabel } from '../services/notifications.js';
 import { routePoints, seatsFree, segmentPrice } from '../services/segments.js';
+import { afterModeratorRemoval, removalReason } from '../services/moderation.js';
 
 const router = Router();
 
@@ -82,6 +83,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 
     const where: any = {
       status: RequestStatus.OPEN,
+      requester: { disabledAt: null }, // Disabled members' requests drop out of browse
     };
 
     if (typeof destination === 'string' && destination) {
@@ -564,9 +566,12 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(404).json({ error: 'Ride request not found' });
     }
 
-    if (request.requesterId !== req.user!.id && !req.user!.isAdmin) {
+    const isRequester = request.requesterId === req.user!.id;
+    if (!isRequester && !req.user!.isAdmin) {
       return res.status(403).json({ error: 'Only the requester can cancel this request' });
     }
+    const moderation = isRequester ? null : removalReason(req.body);
+    if (moderation && 'error' in moderation) return res.status(400).json({ error: moderation.error });
 
     if (request.status === RequestStatus.CANCELLED) {
       return res.status(400).json({ error: 'Request is already cancelled' });
@@ -596,9 +601,17 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
     await notify(prisma, req.user!.id, rides.map((ride) => ({
       userId: ride.driverId,
       type: 'REQUEST_CANCELLED' as const,
-      message: `${name} cancelled their ride request (${rideLabel(ride)})`,
+      message: moderation
+        ? `${name}'s ride request (${rideLabel(ride)}) was removed by a moderator`
+        : `${name} cancelled their ride request (${rideLabel(ride)})`,
       link: '/my-rides?tab=driving',
     })));
+    if (moderation) {
+      await afterModeratorRemoval(prisma, req.user!.id, {
+        ownerId: request.requesterId, what: `ride request to ${request.destination}`, reason: moderation.reason,
+        link: '/my-rides?tab=requests', target: { reportedRequestId: request.id },
+      });
+    }
 
     res.json({ message: 'Request cancelled' });
   } catch (error) {

@@ -208,6 +208,39 @@ whitman-carpool/
 | GET | `/admin/stats` | Dashboard metrics |
 | GET | `/admin/reports` | View reports |
 
+## Admin dashboard
+
+Open `/admin` as an administrator and use the top-left menu to switch between
+Analytics, Members, Reports and feedback, and Website settings.
+
+- Members supports name/email search, paginated results, invitations, and disabling
+  or re-enabling accounts. Disabling requires a reason, revokes sessions and email
+  codes, and blocks login and password reset. Administrator accounts are protected.
+- Public registration remains restricted to `@whitman.edu`. An admin invitation
+  explicitly permits a specific outside email address. The recipient requests a
+  code through the account-setup link and chooses their own password; access still
+  requires email verification and profile setup. Invitations can be resent.
+- Reports and feedback have separate queues. Resolved items show checkmarks and
+  can be reopened. Feedback uses the existing `DONE` status for resolved items.
+- Website settings persist switches for Rides, Housing, Marketplace, Lost & found,
+  and Events. Disabled sections disappear from navigation and show an unavailable
+  page on direct visits. Service APIs and new conversations for those services are
+  blocked; existing inbox conversations remain available. Content is retained.
+  Other open tabs refresh settings every 30 seconds or when focused. Events uses
+  its existing frontend implementation and the same page/navigation switch.
+
+Before deploying this change, run `npx prisma migrate deploy` from `backend`
+against the intended database. The `20261028120000_admin_controls` migration adds
+account-access fields and website settings; existing sections default to enabled.
+Set `FRONTEND_URL` to the public website URL so invitation links point to the
+correct site, alongside the existing `RESEND_API_KEY` and `RESEND_FROM` settings.
+
+Access-control integration tests use the real API and a disposable local PostgreSQL
+database named `quack_admin_test`. Apply migrations to that database, then run
+`DATABASE_URL=postgresql://USER@127.0.0.1:PORT/quack_admin_test npm run test:admin`
+from `backend`. The tests refuse non-local or differently named databases, simulate
+email delivery, and leave test fixtures in this disposable database for inspection.
+
 ## Sustainability Metrics
 
 The platform tracks environmental impact:

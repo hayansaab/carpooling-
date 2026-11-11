@@ -61,7 +61,7 @@ export default function PhotoPicker({
       <ul className="flex flex-wrap gap-2.5" aria-label="Photos">
         {photos.map((url, i) => (
           <li key={url} className="relative h-[88px] w-[88px] overflow-hidden rounded-control bg-primary-50">
-            <img src={url} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
+            <img src={url} alt={`${i + 1} of ${photos.length}`} className="h-full w-full object-cover" />
             {i === 0 ? (
               <span className="absolute inset-x-0 bottom-0 bg-whitman-navy/75 py-0.5 text-center text-[0.6875rem] font-bold text-white">
                 Cover

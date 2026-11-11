@@ -132,7 +132,7 @@ export default function MarketplacePage() {
                 type="button"
                 onClick={() => setShowFilters((s) => !s)}
                 aria-pressed={showFilters}
-                aria-controls="marketplace-filters"
+                aria-controls={showFilters ? 'marketplace-filters' : undefined}
                 className={showFilters ? 'btn-primary' : 'btn-secondary'}
               >
                 <Filter size={18} aria-hidden="true" />

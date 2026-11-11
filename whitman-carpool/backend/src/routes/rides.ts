@@ -6,6 +6,7 @@ import { participantRange, placeMatches, routePoints, seatsFree, segmentPrice } 
 import { consume } from '../services/rateLimit.js';
 import { notify, rideLabel } from '../services/notifications.js';
 import { dateQuery, postDate } from '../services/validation.js';
+import { afterModeratorRemoval, removalReason } from '../services/moderation.js';
 
 const router = Router();
 
@@ -132,6 +133,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     const where: any = {
       status: status === 'all' ? undefined : RideStatus.ACTIVE,
       departureDate: { gte: today }, // Ensure we don't return past rides
+      driver: { disabledAt: null }, // Disabled members' rides drop out of browse
     };
 
     // Origin and destination are matched in code below, since a ride can
@@ -706,9 +708,12 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(404).json({ error: 'Ride not found' });
     }
 
-    if (ride.driverId !== req.user!.id && !req.user!.isAdmin) {
+    const isDriver = ride.driverId === req.user!.id;
+    if (!isDriver && !req.user!.isAdmin) {
       return res.status(403).json({ error: 'Only the driver can cancel this ride' });
     }
+    const moderation = isDriver ? null : removalReason(req.body);
+    if (moderation && 'error' in moderation) return res.status(400).json({ error: moderation.error });
 
     if (ride.status === RideStatus.CANCELLED) {
       return res.status(400).json({ error: 'Ride is already cancelled' });
@@ -767,9 +772,13 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
         message: `The ride ${label} was cancelled, so its offer to you is off the table`,
         link: '/my-rides?tab=requests',
       })),
-      // An admin cancelling tells the driver too
-      { userId: ride.driverId, type: 'RIDE_CANCELLED', message: `A moderator cancelled your ride ${label}`, link: '/my-rides?tab=driving' },
     ]);
+    if (moderation) {
+      await afterModeratorRemoval(prisma, req.user!.id, {
+        ownerId: ride.driverId, what: `ride ${label}`, reason: moderation.reason,
+        link: '/my-rides?tab=driving', target: { reportedRideId: ride.id },
+      });
+    }
 
     res.json({ message: 'Ride cancelled' });
   } catch (error) {

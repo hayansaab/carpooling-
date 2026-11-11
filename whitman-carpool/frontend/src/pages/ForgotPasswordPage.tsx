@@ -10,9 +10,11 @@ import { Alert, Spinner } from '../components/ui';
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const setup = params.get('setup') === '1';
   const { resetPassword } = useAuth();
 
-  const [email, setEmail] = useState<string>((location.state as { email?: string } | null)?.email ?? '');
+  const [email, setEmail] = useState<string>((location.state as { email?: string } | null)?.email ?? params.get('email') ?? '');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -52,7 +54,7 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
     try {
       await resetPassword(email, code, password);
-      navigate('/rides');
+      navigate('/');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Password reset failed');
     } finally {
@@ -67,8 +69,8 @@ export default function ForgotPasswordPage() {
     <AuthShell driving={isLoading} status={status}>
       {!codeSent ? (
         <>
-          <h1 className="text-heading">Reset your password</h1>
-          <p className="mt-1.5 text-ink-soft">Enter your Whitman email and we’ll send you a 6-digit code.</p>
+          <h1 className="text-heading">{setup ? 'Set up your account' : 'Reset your password'}</h1>
+          <p className="mt-1.5 text-ink-soft">Enter your account email and we’ll send you a 6-digit code.</p>
 
           {error && <Alert className="mt-6">{error}</Alert>}
 
@@ -128,6 +130,8 @@ export default function ForgotPasswordPage() {
                 required
                 pattern="\d{6}"
                 maxLength={6}
+                // The email step just unmounted, so focus would otherwise fall to <body>.
+                // eslint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus
               />
             </div>

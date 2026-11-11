@@ -26,6 +26,7 @@ import {
 } from '../services/housing.js';
 import { notify } from '../services/notifications.js';
 import { TOO_FAR_AHEAD, withinPostingWindow } from '../services/validation.js';
+import { afterModeratorRemoval, removalReason } from '../services/moderation.js';
 
 const router = Router();
 
@@ -183,6 +184,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 
     const and: Prisma.HousingListingWhereInput[] = [
       { status: HousingStatus.ACTIVE },
+      { owner: { disabledAt: null } },
       { OR: [{ availableTo: null }, { availableTo: { gte: startOfToday() } }] },
     ];
     if (f.view === 'wanted') {
@@ -479,6 +481,8 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
     if (!isOwner && !req.user!.isAdmin) {
       return res.status(403).json({ error: 'Only the lister can remove this listing' });
     }
+    const moderation = isOwner ? null : removalReason(req.body);
+    if (moderation && 'error' in moderation) return res.status(400).json({ error: moderation.error });
 
     // An admin removal also hides the address and contact details from
     // people the owner had accepted.
@@ -495,6 +499,12 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
     ]);
 
     await notifyDeclined(prisma, req.user!.id, closed, { ownerName: req.user!.name, listingTitle: listing.title, listingId: listing.id, reason: 'removed' });
+    if (moderation) {
+      await afterModeratorRemoval(prisma, req.user!.id, {
+        ownerId: listing.ownerId, what: `housing listing "${listing.title}"`, reason: moderation.reason,
+        link: `/housing/${listing.id}`, target: { reportedListingId: listing.id },
+      });
+    }
 
     res.json({ message: 'Listing removed' });
   } catch (error) {
