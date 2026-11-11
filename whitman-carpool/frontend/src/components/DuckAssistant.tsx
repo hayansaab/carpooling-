@@ -81,12 +81,60 @@ function Typewriter({ text, animate, onDone }: { text: string; animate: boolean;
   // Screen readers get the whole reply once instead of every few letters.
   return (
     <>
-      <span aria-hidden="true">
-        {text.slice(0, shown)}
-        {shown < text.length && <span className="pixel-caret" />}
-      </span>
-      <span className="sr-only">{text}</span>
+      <div aria-hidden="true">
+        <FormattedReply text={text.slice(0, shown)} caret={shown < text.length} />
+      </div>
+      <div className="sr-only">
+        <FormattedReply text={text} />
+      </div>
     </>
+  );
+}
+
+// Replies are plain sentences or numbered steps. Steps become a real list so
+// screen readers announce "list, 3 items" and people can scan them.
+function FormattedReply({ text, caret = false }: { text: string; caret?: boolean }) {
+  // Group lines into runs: plain text, numbered steps or bullets. A blank line
+  // starts a new paragraph.
+  type Run = { kind: 'p' | 'ol' | 'ul'; lines: string[] };
+  const runs: Run[] = [];
+  let gap = true;
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) { gap = true; continue; }
+    const kind: Run['kind'] = /^\d+[.)]\s/.test(line) ? 'ol' : /^[-•*]\s/.test(line) ? 'ul' : 'p';
+    const last = runs[runs.length - 1];
+    if (last && last.kind === kind && (kind !== 'p' || !gap)) last.lines.push(line);
+    else runs.push({ kind, lines: [line] });
+    gap = false;
+  }
+  const end = <span className="pixel-caret" />;
+  return (
+    <div className="space-y-2">
+      {runs.map((run, i) => {
+        const tail = caret && i === runs.length - 1 ? end : null;
+        if (run.kind === 'p') {
+          return (
+            <p key={i} className="whitespace-pre-line">
+              {run.lines.join('\n')}
+              {tail}
+            </p>
+          );
+        }
+        const List = run.kind;
+        return (
+          <List key={i} className={`space-y-1 pl-5 ${run.kind === 'ol' ? 'list-decimal' : 'list-disc'}`}>
+            {run.lines.map((l, j) => (
+              <li key={j} className="pl-1">
+                {l.replace(/^(\d+[.)]|[-•*])\s/, '')}
+                {j === run.lines.length - 1 && tail}
+              </li>
+            ))}
+          </List>
+        );
+      })}
+      {runs.length === 0 && caret && end}
+    </div>
   );
 }
 
@@ -257,11 +305,11 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
           id={dialogId}
           role="dialog"
           aria-label="Quackers, the Quack helper"
-          className="pixel-window pixel-pop flex max-h-[min(560px,calc(100dvh-180px))] w-[min(360px,calc(100vw-24px))] flex-col"
+          className="pixel-window pixel-pop flex max-h-[min(560px,calc(100dvh-180px))] w-[min(400px,calc(100vw-24px))] flex-col"
         >
           <div className="pixel-titlebar flex items-center gap-2 px-2 py-1.5">
             <PixelDuck size={22} />
-            <h2 className="font-pixel-title flex-1 text-[11px] leading-none tracking-wider text-[#14213d]">QUACKERS</h2>
+            <h2 className="font-pixel-title flex-1 text-[12px] uppercase leading-none tracking-wider text-[#14213d]">Quackers</h2>
             <button
               type="button"
               onClick={() => {
@@ -271,7 +319,7 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
               className="pixel-btn pixel-btn-sm"
               aria-label="Close helper"
             >
-              X
+              <span aria-hidden="true">×</span>
             </button>
           </div>
 
@@ -301,7 +349,7 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                   setTab(t);
                   setError('');
                 }}
-                className={`pixel-tab font-pixel flex-1 text-[14px] font-semibold uppercase tracking-wide ${tab === t ? 'is-active' : ''}`}
+                className={`pixel-tab font-reading flex-1 text-[15px] font-bold ${tab === t ? 'is-active' : ''}`}
               >
                 {t === 'ask' ? 'Ask me' : 'Tell the admin'}
               </button>
@@ -317,10 +365,10 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
 
           {tab === 'ask' ? (
             <>
-              <div ref={logRef} className="font-pixel min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 text-[15px] leading-[1.45]" role="log" aria-label="Conversation with Quackers">
+              <div ref={logRef} className="font-reading min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 text-[16px] leading-[1.6]" role="log" aria-label="Conversation with Quackers">
                 <div className="pixel-panel">
-                  <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#ffc93c]">
-                    You are here<span aria-hidden="true"> &gt;</span>
+                  <p className="mb-1.5 text-[14px] font-bold text-[#ffc93c]">
+                    You are here<span aria-hidden="true"> ›</span>
                     <span className="sr-only">:</span> {guide.title}
                   </p>
                   <p>
@@ -330,7 +378,8 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
 
                 {turns.map((t) =>
                   t.role === 'user' ? (
-                    <p key={t.id} className="pixel-bubble-user ml-8">
+                    <p key={t.id} className="pixel-bubble-user ml-8 whitespace-pre-line">
+                      <span className="sr-only">You: </span>
                       {t.content}
                     </p>
                   ) : (
@@ -339,11 +388,12 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                         <PixelDuck size={24} />
                       </span>
                       <div className="min-w-0">
-                        <p className="pixel-bubble-duck whitespace-pre-wrap">
+                        <div className="pixel-bubble-duck">
+                          <span className="sr-only">Quackers: </span>
                           <Typewriter text={t.content} animate={!!t.animate} onDone={scrollDown} />
-                        </p>
+                        </div>
                         {t.note && (
-                          <p className="mt-1 text-[12px] font-semibold uppercase tracking-wide text-[#7dff9b]">
+                          <p className="mt-1 text-[14px] font-bold text-[#7dff9b]">
                             <span aria-hidden="true">* </span>
                             {t.note}
                           </p>
@@ -366,7 +416,7 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                   <div className="flex flex-wrap gap-1.5">
                     {guide.asks.map((q) => (
                       <button key={q} type="button" onClick={() => ask(q)} className="pixel-chip">
-                        <span aria-hidden="true">&gt; </span>
+                        <span aria-hidden="true">› </span>
                         {q}
                       </button>
                     ))}
@@ -389,29 +439,29 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                     aria-invalid={overLimit}
                     aria-describedby={draftWords > MAX_WORDS - 20 ? `${dialogId}-count` : undefined}
                     autoComplete="off"
-                    className="pixel-input font-pixel min-w-0 flex-1 text-[15px]"
+                    className="pixel-input font-reading min-w-0 flex-1 text-[16px]"
                   />
-                  <button type="submit" className="pixel-btn font-pixel text-[14px] font-semibold uppercase" disabled={thinking || !draft.trim() || overLimit}>
+                  <button type="submit" className="pixel-btn font-reading text-[16px] font-bold" disabled={thinking || !draft.trim() || overLimit}>
                     Ask
                   </button>
                 </div>
                 {draftWords > MAX_WORDS - 20 && (
-                  <p id={`${dialogId}-count`} className={`font-pixel mt-1.5 text-right text-[12px] font-semibold ${overLimit ? 'text-[#ffb3b3]' : 'text-[#c9d6ff]'}`}>
+                  <p id={`${dialogId}-count`} className={`font-reading mt-1.5 text-right text-[14px] font-bold ${overLimit ? 'text-[#ffb3b3]' : 'text-[#c9d6ff]'}`}>
                     {overLimit ? `Too long: ${draftWords} of ${MAX_WORDS} words` : `${draftWords} of ${MAX_WORDS} words`}
                   </p>
                 )}
               </form>
             </>
           ) : (
-            <form onSubmit={onTell} className="font-pixel flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[15px] leading-[1.45]">
+            <form onSubmit={onTell} className="font-reading flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 text-[16px] leading-[1.6]">
               {sent ? (
                 <div className="pixel-panel space-y-3 text-center">
                   <div className="flex justify-center">
                     <PixelDuck size={56} />
                   </div>
-                  <p role="status" className="text-[16px] font-bold uppercase tracking-wide text-[#7dff9b]">Feedback sent!</p>
+                  <p role="status" className="text-[18px] font-bold text-[#7dff9b]">Feedback sent!</p>
                   <p>{sent}</p>
-                  <button type="button" onClick={() => setSent('')} className="pixel-btn text-[14px] font-semibold uppercase">
+                  <button type="button" onClick={() => setSent('')} className="pixel-btn text-[16px] font-bold">
                     Send more
                   </button>
                 </div>
@@ -419,7 +469,7 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                 <>
                   <p>Found a bug or have an idea? I’ll waddle it over to the admins. They’ll see which page you were on.</p>
                   <fieldset>
-                    <legend className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[#ffc93c]">What kind?</legend>
+                    <legend className="mb-2 text-[14px] font-bold text-[#ffc93c]">What kind?</legend>
                     <div className="flex flex-wrap gap-1.5">
                       {KINDS.map((k) => (
                         <label key={k.value} className={`pixel-chip cursor-pointer ${kind === k.value ? 'is-active' : ''}`}>
@@ -431,14 +481,14 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                             onChange={() => setKind(k.value)}
                             className="sr-only"
                           />
-                          {kind === k.value && <span aria-hidden="true">&gt; </span>}
+                          {kind === k.value && <span aria-hidden="true">› </span>}
                           {k.label}
                         </label>
                       ))}
                     </div>
                   </fieldset>
                   <div>
-                    <label htmlFor={`${dialogId}-fb`} className="mb-2 block text-[12px] font-semibold uppercase tracking-wide text-[#ffc93c]">
+                    <label htmlFor={`${dialogId}-fb`} className="mb-2 block text-[14px] font-bold text-[#ffc93c]">
                       Your message
                     </label>
                     <textarea
@@ -457,7 +507,7 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
                       {error}
                     </p>
                   )}
-                  <button type="submit" disabled={sending} className="pixel-btn self-end text-[14px] font-semibold uppercase">
+                  <button type="submit" disabled={sending} className="pixel-btn self-end text-[16px] font-bold">
                     {sending ? 'Sending…' : 'Send to admin'}
                   </button>
                 </>
@@ -470,7 +520,7 @@ export default function DuckAssistant({ raised }: { raised: boolean }) {
 
       <div className="group relative">
         {!open && (
-          <span role="tooltip" id={`${dialogId}-tip`} className="pixel-tooltip font-pixel">
+          <span role="tooltip" id={`${dialogId}-tip`} className="pixel-tooltip font-reading">
             How can I help?
           </span>
         )}

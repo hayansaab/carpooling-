@@ -453,7 +453,7 @@ export default function Layout() {
   const { pathname } = useLocation();
   const isHub = pathname === '/';
   const isAdmin = pathname === '/admin';
-  const { features, error: settingsError, refresh: refreshSettings } = useSiteSettings();
+  const { features, blocked, error: settingsError, refresh: refreshSettings } = useSiteSettings();
   const pageFeature = featureForPath(pathname);
   const unavailable = pageFeature && features?.[pageFeature] === false;
   const section = sectionFor(pathname) ?? rememberedSection();
@@ -571,7 +571,7 @@ export default function Layout() {
         }
       >
         <div key={pathname} className="route-enter">
-          {pageFeature && !features ? <div className="card p-6" role="status">{settingsError || 'Loading website settings…'}{settingsError && <button className="btn-secondary ml-3" onClick={refreshSettings}>Retry</button>}</div> : unavailable ? <section className="card p-8"><h1 className="text-heading">{FEATURE_LABELS[pageFeature]} is currently turned off</h1><p className="mt-3 text-ink-soft">This section is unavailable. Please check back later.</p><Link to="/" className="btn-primary mt-6">Back to home</Link></section> : <Outlet />}
+          {pageFeature && !features ? <div className="card p-6" role="status">{settingsError || 'Loading website settings…'}{settingsError && <button className="btn-secondary ml-3" onClick={refreshSettings}>Retry</button>}</div> : unavailable ? <section className="card p-8">{blocked.includes(pageFeature) ? <><h1 className="text-heading">You don’t have access to {FEATURE_LABELS[pageFeature]}</h1><p className="mt-3 text-ink-soft">A Quack admin has limited which sections your account can use. Contact an admin if you think this is a mistake.</p></> : <><h1 className="text-heading">{FEATURE_LABELS[pageFeature]} is currently turned off</h1><p className="mt-3 text-ink-soft">This section is unavailable. Please check back later.</p></>}<Link to="/" className="btn-primary mt-6">Back to home</Link></section> : <Outlet />}
         </div>
       </main>
 

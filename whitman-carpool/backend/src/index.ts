@@ -17,6 +17,7 @@ import lostFoundRoutes from './routes/lostFound.js';
 import notificationRoutes from './routes/notifications.js';
 import conversationRoutes from './routes/conversations.js';
 import { getFeatures, requireFeature } from './services/features.js';
+import { optionalUser } from './middleware/auth.js';
 import assistantRoutes from './routes/assistant.js';
 
 dotenv.config();
@@ -61,9 +62,12 @@ app.get('/api/health', healthCheck);
 app.get('/health', healthCheck);
 
 // API Routes
-app.get('/api/settings', async (_req, res, next) => {
+// Site-wide sections, plus the sections an admin blocked for the signed-in member
+app.get('/api/settings', async (req, res, next) => {
   try {
-    res.set('Cache-Control', 'no-store').json({ features: await getFeatures(prisma) });
+    const user = await optionalUser(req);
+    const blockedFeatures = user && !user.isAdmin ? user.blockedFeatures : [];
+    res.set('Cache-Control', 'no-store').json({ features: await getFeatures(prisma), blockedFeatures });
   } catch (error) { next(error); }
 });
 app.use('/api/auth', authRoutes);

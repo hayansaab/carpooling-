@@ -29,6 +29,7 @@ model User {
   externalAccessAllowed     Boolean   @default(false) // Explicit admin exception to Whitman-only access
   disabledAt                DateTime?
   disabledReason            String?
+  blockedFeatures           String[]  @default([]) // Sections an admin turned off for this member; empty means full access
   emailNotifications        Boolean   @default(true) // Email ride activity alongside in-app notifications
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt

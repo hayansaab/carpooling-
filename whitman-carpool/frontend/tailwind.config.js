@@ -90,6 +90,9 @@ export default {
         // The duck assistant's retro game look.
         // Pixel-art but readable: real lowercase, weights and spacing.
         pixel: ['"Pixelify Sans"', 'system-ui', 'sans-serif'],
+        // Body text in the duck assistant. Designed by the Braille Institute so
+        // similar letters (I l 1, O 0, b d) are easy to tell apart.
+        reading: ['"Atkinson Hyperlegible"', 'Overpass', 'system-ui', 'sans-serif'],
         // Chunky 8-bit face, only for the title bar where it's big and short.
         'pixel-title': ['"Press Start 2P"', 'monospace'],
       },

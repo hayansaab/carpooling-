@@ -11,7 +11,42 @@ export interface AuthenticatedRequest extends Request {
     isAdmin: boolean;
     isVerified: boolean;
     avatarUrl: string | null;
+    blockedFeatures: string[];
   };
+}
+
+// The signed-in user behind a Bearer token, or null when there is none or it's
+// no longer valid. Used where signing in is optional.
+export async function optionalUser(req: Request): Promise<AuthenticatedRequest['user'] | null> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith('Bearer ')) return null;
+  try {
+    const decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET!, { algorithms: ['HS256'] }) as { userId: string; tv?: number };
+    const user = await loadUser(req.app.locals.prisma, decoded.userId);
+    if (!user || !accountAllowed(user) || !user.isVerified || (decoded.tv ?? 0) !== user.tokenVersion) return null;
+    const { tokenVersion, externalAccessAllowed, disabledAt, ...rest } = user;
+    return rest;
+  } catch {
+    return null;
+  }
+}
+
+function loadUser(prisma: PrismaClient, id: string) {
+  return prisma.user.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      isAdmin: true,
+      isVerified: true,
+      avatarUrl: true,
+      tokenVersion: true,
+      externalAccessAllowed: true,
+      disabledAt: true,
+      blockedFeatures: true,
+    },
+  });
 }
 
 export const authMiddleware = async (
@@ -20,6 +55,9 @@ export const authMiddleware = async (
   next: NextFunction
 ) => {
   try {
+    // Already checked earlier in this request (e.g. by a section gate)
+    if (req.user) return next();
+
     const authHeader = req.headers.authorization;
     
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -29,21 +67,7 @@ export const authMiddleware = async (
     const token = authHeader.split(' ')[1];
     const decoded = jwt.verify(token, process.env.JWT_SECRET!, { algorithms: ['HS256'] }) as { userId: string; tv?: number };
     
-    const prisma: PrismaClient = req.app.locals.prisma;
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        isAdmin: true,
-        isVerified: true,
-        avatarUrl: true,
-        tokenVersion: true,
-        externalAccessAllowed: true,
-        disabledAt: true,
-      },
-    });
+    const user = await loadUser(req.app.locals.prisma, decoded.userId);
 
     if (!user) {
       return res.status(401).json({ error: 'User not found' });
@@ -54,7 +78,7 @@ export const authMiddleware = async (
       return res.status(401).json({ error: 'Your session has ended. Please sign in again.' });
     }
 
-    const { tokenVersion, ...rest } = user;
+    const { tokenVersion, externalAccessAllowed, disabledAt, ...rest } = user;
     req.user = rest;
     next();
   } catch (error) {

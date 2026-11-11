@@ -464,7 +464,7 @@ class ApiClient {
     });
   }
 
-  getSiteSettings() { return this.request<{ features: SiteFeatures }>('/settings'); }
+  getSiteSettings() { return this.request<{ features: SiteFeatures; blockedFeatures?: FeatureKey[] }>('/settings'); }
 
   updateSiteSetting(key: FeatureKey, enabled: boolean) {
     return this.request<{ features: SiteFeatures }>('/admin/settings', { method: 'PATCH', body: JSON.stringify({ key, enabled }) });
@@ -480,6 +480,14 @@ class ApiClient {
 
   updateMember(id: string, data: { disabled: boolean; reason?: string }) {
     return this.request<{ message: string }>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
+  }
+
+  // Sections in neither list are left as they are
+  updateMemberAccess(userIds: string[], allow: FeatureKey[], block: FeatureKey[]) {
+    return this.request<{ updated: number; unchanged: number; skippedAdmins: number; notFound: number }>('/admin/users/access', {
+      method: 'PATCH',
+      body: JSON.stringify({ userIds, allow, block }),
+    });
   }
 
   resendMemberInvite(id: string) {

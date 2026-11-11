@@ -4,7 +4,7 @@ import { FEATURE_LABELS, FeatureKey, useSiteSettings } from '../../context/SiteS
 import { Alert, PageHeader } from '../ui';
 
 export default function WebsiteSettings() {
-  const { features, error: loadError, refresh, save } = useSiteSettings();
+  const { siteFeatures: features, error: loadError, refresh, save } = useSiteSettings();
   const [busy, setBusy] = useState<FeatureKey | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');

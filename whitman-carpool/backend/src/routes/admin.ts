@@ -383,6 +383,7 @@ router.get('/users', async (req: AuthenticatedRequest, res: Response) => {
         externalAccessAllowed: true,
         disabledAt: true,
         disabledReason: true,
+        blockedFeatures: true,
         createdAt: true,
         _count: {
           select: {
@@ -452,6 +453,52 @@ router.post('/users/:id/invite', async (req: AuthenticatedRequest, res: Response
     res.json({ message: 'Invitation sent' });
   } catch (error) {
     res.status(502).json({ error: 'Could not send invitation. Try again later.' });
+  }
+});
+
+// PATCH /admin/users/access - Open or close sections for one or more members.
+// Sections in neither list are left as they are, so the same call serves one
+// member ("only housing": allow housing, block the rest) and bulk changes.
+// Admins always keep full access and are skipped.
+const featureList = z.array(z.enum(FEATURE_KEYS)).max(FEATURE_KEYS.length).default([]);
+const accessSchema = z.object({
+  userIds: z.array(z.string().uuid()).min(1, 'Choose at least one member').max(500, 'Choose at most 500 members at a time'),
+  allow: featureList,
+  block: featureList,
+}).strict().refine((d) => d.allow.length + d.block.length > 0, { message: 'Choose at least one section to change' })
+  .refine((d) => !d.allow.some((key) => d.block.includes(key)), { message: 'A section can’t be both allowed and blocked' });
+
+router.patch('/users/access', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const prisma: PrismaClient = req.app.locals.prisma;
+    const parsed = accessSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0]?.message ?? 'Invalid access change' });
+    const { allow, block } = parsed.data;
+    const userIds = [...new Set(parsed.data.userIds)];
+
+    const members = await prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, isAdmin: true, blockedFeatures: true },
+    });
+    const editable = members.filter((m) => !m.isAdmin);
+    const changes = editable
+      .map((m) => {
+        const next = FEATURE_KEYS.filter((key) => block.includes(key) || (m.blockedFeatures.includes(key) && !allow.includes(key)));
+        const same = next.length === m.blockedFeatures.length && next.every((key) => m.blockedFeatures.includes(key));
+        return same ? null : prisma.user.update({ where: { id: m.id }, data: { blockedFeatures: next } });
+      })
+      .filter((u): u is NonNullable<typeof u> => u !== null);
+    if (changes.length) await prisma.$transaction(changes);
+
+    res.json({
+      updated: changes.length,
+      unchanged: editable.length - changes.length,
+      skippedAdmins: members.length - editable.length,
+      notFound: userIds.length - members.length,
+    });
+  } catch (error) {
+    console.error('Update member access error:', error);
+    res.status(500).json({ error: 'Could not update member access' });
   }
 });
 
